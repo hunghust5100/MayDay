@@ -141,7 +141,7 @@ export function UserDetailScreen() {
       {user && (
         <>
           <Card padding="lg" className="items-center gap-2">
-            <Avatar name={user.full_name} size="lg" />
+            <Avatar uri={user.avatar_url} name={user.full_name} size="lg" />
             <Text variant="h2" align="center" className="mt-1">
               {user.full_name}
             </Text>

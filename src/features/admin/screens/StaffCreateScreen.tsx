@@ -7,6 +7,7 @@ import { applyFieldErrors } from '@/core/api';
 import { ROLE_IDS } from '@/core/auth';
 import { GENDER_OPTIONS } from '@/shared/constants';
 import { FormField, PasswordField, PhoneField, RadioGroup, TextField, useZodForm } from '@/shared/form';
+import { useUnsavedChangesGuard } from '@/shared/hooks';
 import { AppHeader, Button, Screen, Text, toast } from '@/shared/ui';
 
 import { RoleSelect } from '../components/RoleSelect';
@@ -31,6 +32,7 @@ export function StaffCreateScreen() {
     },
   });
   const { control, formState } = form;
+  const { confirmDialog, allowExit } = useUnsavedChangesGuard(formState.isDirty);
   const [branchId, departmentId, roomId] = useWatch({ control, name: ['branch_id', 'department_id', 'room_id'] });
 
   const submit = form.handleSubmit(({ gender, ...values }) =>
@@ -38,6 +40,7 @@ export function StaffCreateScreen() {
       { ...values, gender: gender ?? undefined },
       {
         onSuccess: (staff) => {
+          allowExit();
           toast.success('Đã thêm nhân viên.');
           router.replace(`/admin/users/${staff.user_id}`);
         },
@@ -90,13 +93,14 @@ export function StaffCreateScreen() {
           value={{ branch_id: branchId, department_id: departmentId, room_id: roomId }}
           onChange={(next) => {
             const validate = formState.isSubmitted;
-            form.setValue('branch_id', next.branch_id, { shouldValidate: validate });
-            form.setValue('department_id', next.department_id, { shouldValidate: validate });
-            form.setValue('room_id', next.room_id);
+            form.setValue('branch_id', next.branch_id, { shouldValidate: validate, shouldDirty: true });
+            form.setValue('department_id', next.department_id, { shouldValidate: validate, shouldDirty: true });
+            form.setValue('room_id', next.room_id, { shouldDirty: true });
           }}
           errors={{ branch_id: formState.errors.branch_id?.message, department_id: formState.errors.department_id?.message }}
         />
       </View>
+      {confirmDialog}
     </Screen>
   );
 }

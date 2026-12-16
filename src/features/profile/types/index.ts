@@ -8,6 +8,7 @@ export type PatientProfile = {
   full_name: string;
   phone: string;
   role_id: number;
+  avatar_url?: string | null;
   is_active: number;
   gender: Gender | null;
   year_of_birth: number | null;

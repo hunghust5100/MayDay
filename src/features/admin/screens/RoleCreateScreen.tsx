@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { applyFieldErrors } from '@/core/api';
 import { FormField, SelectField, TextField, useZodForm } from '@/shared/form';
+import { useUnsavedChangesGuard } from '@/shared/hooks';
 import { AppHeader, Button, Screen, toast } from '@/shared/ui';
 
 import { roleTitle, useCreateRole, useRoles } from '../hooks/useRbac';
@@ -16,12 +17,14 @@ export function RoleCreateScreen() {
   const { data: roles = [] } = useRoles();
   const form = useZodForm(roleSchema, { defaultValues: { name: '', description: '', parent_role_id: null } });
   const { control } = form;
+  const { confirmDialog, allowExit } = useUnsavedChangesGuard(form.formState.isDirty);
 
   const submit = form.handleSubmit(({ description, parent_role_id, ...values }) =>
     create.mutate(
       { ...values, description: description || undefined, parent_role_id: parent_role_id ?? undefined },
       {
         onSuccess: (role) => {
+          allowExit();
           toast.success('Đã tạo vai trò.');
           router.replace(`/admin/roles/${role.id}`);
         },
@@ -72,6 +75,7 @@ export function RoleCreateScreen() {
           )}
         />
       </View>
+      {confirmDialog}
     </Screen>
   );
 }

@@ -4,9 +4,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { canCreatePatient, useSession } from '@/core/auth';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { GENDER_OPTIONS } from '@/shared/constants';
+import { GENDER_OPTIONS, genderLabel } from '@/shared/constants';
 import { NumberField, SearchBar } from '@/shared/form';
-import { BottomSheet, Button, IconButton, ListItem, PaginatedList, Screen, ScreenTitle, SegmentedControl, Text } from '@/shared/ui';
+import { BottomSheet, Button, Chip, IconButton, ListItem, PaginatedList, Screen, ScreenTitle, SegmentedControl, Text } from '@/shared/ui';
 import { usePatients } from '../hooks/usePatients';
 import { patientFilterSchema } from '../schemas';
 import type { PatientFilters } from '../types';
@@ -25,6 +25,32 @@ export function PatientSearchScreen() {
   const [error, setError] = useState('');
   const query = usePatients({ ...filters, keyword: keyword || undefined });
   const activeFilters = Number(Boolean(filters.gender)) + Number(filters.min_year != null || filters.max_year != null);
+  const yearChipLabel =
+    filters.min_year != null && filters.max_year != null
+      ? filters.min_year === filters.max_year
+        ? `Năm sinh ${filters.min_year}`
+        : `Năm sinh ${filters.min_year}–${filters.max_year}`
+      : filters.min_year != null
+        ? `Từ năm ${filters.min_year}`
+        : filters.max_year != null
+          ? `Đến năm ${filters.max_year}`
+          : null;
+  const filterChips = [
+    filters.gender
+      ? {
+          key: 'gender',
+          label: `Giới tính: ${genderLabel(filters.gender) ?? filters.gender}`,
+          onRemove: () => setFilters((prev) => ({ ...prev, gender: undefined })),
+        }
+      : null,
+    yearChipLabel
+      ? {
+          key: 'year',
+          label: yearChipLabel,
+          onRemove: () => setFilters((prev) => ({ ...prev, min_year: undefined, max_year: undefined })),
+        }
+      : null,
+  ].filter((chip): chip is { key: string; label: string; onRemove: () => void } => chip !== null);
   const openFilters = () => {
     setGender(filters.gender ?? '');
     setMin(filters.min_year ?? null);
@@ -62,6 +88,16 @@ export function PatientSearchScreen() {
           <Button title={activeFilters ? `Bộ lọc (${activeFilters})` : 'Bộ lọc'} size="sm" leftIcon={SlidersHorizontal} variant="soft" onPress={openFilters} />
           {query.data && <Text variant="caption" tone="muted" accessibilityLiveRegion="polite">{query.total} bệnh nhân</Text>}
         </View>
+        {filterChips.length > 0 && (
+          <View className="flex-row flex-wrap items-center gap-2">
+            {filterChips.map((chip) => (
+              <Chip key={chip.key} variant="soft" label={chip.label} onRemove={chip.onRemove} />
+            ))}
+            {filterChips.length > 1 && (
+              <Button title="Xóa tất cả" size="sm" variant="ghost" onPress={() => setFilters({})} />
+            )}
+          </View>
+        )}
       </View>
       <PaginatedList
         {...query.listProps}

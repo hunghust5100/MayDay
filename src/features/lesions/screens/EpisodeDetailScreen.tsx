@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { useRecordDetail } from '@/features/medical-records';
+import { useUnsavedChangesGuard } from '@/shared/hooks';
 import {
   AppHeader,
   Button,
@@ -30,6 +31,7 @@ export function EpisodeDetailScreen() {
   const locations = useLocations(episodeId ?? '');
   const record = useRecordDetail(episode.data?.medical_record_id ?? 0);
   const [modal, setModal] = useState<'episode' | 'location' | null>(null);
+  const [modalDirty, setModalDirty] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const edit = useLesionMutation((body: Omit<EpisodeInput, 'medical_record_id'>) =>
     lesionsApi.editEpisode(episodeId, body),
@@ -37,8 +39,13 @@ export function EpisodeDetailScreen() {
   const createLocation = useLesionMutation((body: LocationInput) => lesionsApi.createLocation(body));
   const remove = useLesionMutation(() => lesionsApi.deleteEpisode(episodeId));
   const writable = record.data?.status === 'pending' || record.data?.status === 'in_progress';
+  const { confirmDialog, allowExit, guardAction } = useUnsavedChangesGuard(modal !== null && modalDirty);
   const close = () => {
-    if (!edit.isPending && !createLocation.isPending) setModal(null);
+    if (edit.isPending || createLocation.isPending) return;
+    guardAction(() => {
+      setModalDirty(false);
+      setModal(null);
+    });
   };
   return (
     <Screen
@@ -87,8 +94,21 @@ export function EpisodeDetailScreen() {
           {record.data && !writable && <Text tone="muted">Bệnh án đã đóng. Chỉ có thể xem dữ liệu.</Text>}
           {writable && (
             <>
-              <Button title="Sửa đợt tổn thương" variant="soft" onPress={() => setModal('episode')} />
-              <Button title="Thêm vị trí" onPress={() => setModal('location')} />
+              <Button
+                title="Sửa đợt tổn thương"
+                variant="soft"
+                onPress={() => {
+                  setModalDirty(false);
+                  setModal('episode');
+                }}
+              />
+              <Button
+                title="Thêm vị trí"
+                onPress={() => {
+                  setModalDirty(false);
+                  setModal('location');
+                }}
+              />
             </>
           )}
           <Text variant="h3">Vị trí tổn thương</Text>
@@ -129,13 +149,14 @@ export function EpisodeDetailScreen() {
         title={modal === 'episode' ? 'Sửa đợt tổn thương' : 'Thêm vị trí'}
         onClose={close}
       >
-        <ScrollView keyboardShouldPersistTaps="handled">
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 16 }}>
           {modal && (
             <ObservationForm
               key={modal}
               mode={modal === 'episode' ? 'episode' : 'location'}
               initial={modal === 'episode' ? episode.data : undefined}
               loading={edit.isPending || createLocation.isPending}
+              onDirtyChange={setModalDirty}
               onCancel={close}
               onSubmit={(values) => {
                 const common = observationPayload(values);
@@ -150,6 +171,8 @@ export function EpisodeDetailScreen() {
                     },
                     {
                       onSuccess: () => {
+                        allowExit();
+                        setModalDirty(false);
                         setModal(null);
                         toast.success('Đã cập nhật đợt tổn thương.');
                       },
@@ -166,6 +189,8 @@ export function EpisodeDetailScreen() {
                     },
                     {
                       onSuccess: (location) => {
+                        allowExit();
+                        setModalDirty(false);
                         setModal(null);
                         router.push({
                           pathname: '/patient/lesions/[episodeId]/locations/[locationId]',
@@ -179,6 +204,7 @@ export function EpisodeDetailScreen() {
           )}
         </ScrollView>
       </ContentModal>
+      {confirmDialog}
       <ConfirmDialog
         visible={confirm}
         title="Xóa cả đợt tổn thương?"

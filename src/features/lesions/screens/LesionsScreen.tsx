@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { RecordSelector, useRecordDetail } from '@/features/medical-records';
+import { useUnsavedChangesGuard } from '@/shared/hooks';
 import {
   AppHeader,
   Button,
@@ -28,10 +29,22 @@ export function LesionsScreen() {
     initialId && /^[1-9][0-9]*$/.test(initialId) ? Number(initialId) : null,
   );
   const [open, setOpen] = useState(false);
+  const [modalDirty, setModalDirty] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(12);
   const episodes = useEpisodes(recordId ?? undefined);
   const record = useRecordDetail(recordId ?? 0);
   const create = useLesionMutation((body: EpisodeInput) => lesionsApi.createEpisode(body));
   const writable = record.data?.status === 'pending' || record.data?.status === 'in_progress';
+  const { confirmDialog, allowExit, guardAction } = useUnsavedChangesGuard(open && modalDirty);
+  const closeModal = () => {
+    if (create.isPending) return;
+    guardAction(() => {
+      setModalDirty(false);
+      setOpen(false);
+    });
+  };
+  const episodeRows = episodes.data ?? [];
+  const visibleEpisodes = episodeRows.slice(0, visibleCount);
   return (
     <Screen
       header={
@@ -58,49 +71,61 @@ export function LesionsScreen() {
         <Button
           title="Ghi nhận đợt tổn thương"
           disabled={!recordId || !writable}
-          onPress={() => setOpen(true)}
+          onPress={() => {
+            setModalDirty(false);
+            setOpen(true);
+          }}
         />
         {episodes.isLoading ? (
           <Spinner />
         ) : episodes.isError ? (
           <ErrorState description={episodes.error.message} onRetry={() => episodes.refetch()} />
-        ) : !episodes.data?.length ? (
+        ) : !episodeRows.length ? (
           <EmptyState title="Chưa có đợt tổn thương" />
         ) : (
-          episodes.data.map((episode) => (
-            <Card key={episode.episode_id}>
-              <ListItem
-                title={episode.name}
-                description={[
-                  episode.occurred_at ? formatDateTime(episode.occurred_at) : 'Chưa rõ thời điểm',
-                  episode.description,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-                onPress={() =>
-                  router.push({
-                    pathname: '/patient/lesions/[episodeId]',
-                    params: { episodeId: episode.episode_id },
-                  })
-                }
+          <>
+            {visibleEpisodes.map((episode) => (
+              <Card key={episode.episode_id}>
+                <ListItem
+                  title={episode.name}
+                  description={[
+                    episode.occurred_at ? formatDateTime(episode.occurred_at) : 'Chưa rõ thời điểm',
+                    episode.description,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/patient/lesions/[episodeId]',
+                      params: { episodeId: episode.episode_id },
+                    })
+                  }
+                />
+              </Card>
+            ))}
+            {episodeRows.length > visibleCount && (
+              <Button
+                title={`Xem thêm đợt tổn thương (còn ${episodeRows.length - visibleCount})`}
+                variant="soft"
+                fullWidth
+                onPress={() => setVisibleCount((c) => c + 12)}
               />
-            </Card>
-          ))
+            )}
+          </>
         )}
       </View>
       <ContentModal
         visible={open}
         title="Ghi nhận đợt tổn thương"
-        onClose={() => {
-          if (!create.isPending) setOpen(false);
-        }}
+        onClose={closeModal}
       >
-        <ScrollView keyboardShouldPersistTaps="handled">
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 16 }}>
           {open && (
             <ObservationForm
               mode="episode"
               loading={create.isPending}
-              onCancel={() => setOpen(false)}
+              onDirtyChange={setModalDirty}
+              onCancel={closeModal}
               onSubmit={(values) => {
                 if (recordId)
                   create.mutate(
@@ -114,6 +139,8 @@ export function LesionsScreen() {
                     },
                     {
                       onSuccess: (episode) => {
+                        allowExit();
+                        setModalDirty(false);
                         setOpen(false);
                         toast.success('Đã ghi nhận đợt tổn thương.');
                         router.push({
@@ -128,6 +155,7 @@ export function LesionsScreen() {
           )}
         </ScrollView>
       </ContentModal>
+      {confirmDialog}
     </Screen>
   );
 }

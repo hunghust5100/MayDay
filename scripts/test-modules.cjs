@@ -715,6 +715,48 @@ async function test(name, action) {
     assert, test, db, expect, savedSession,
     setSession: (session) => { realSession = session; },
   });
+  await test('UI/UX fixes: enriched record names, media rename, and avatar update across roles', async () => {
+    const records = await expect(2, 'GET', '/medical_records/all?page=1&limit=10');
+    assert.ok(records.length > 0);
+    for (const row of records) {
+      assert.equal(row.patient_name, db.users.get(row.patient_id).full_name);
+      if (row.assigned_doctor_id) {
+        assert.equal(row.assigned_doctor_name, db.users.get(row.assigned_doctor_id).full_name);
+      }
+    }
+    const detail = await expect(2, 'GET', `/medical_records/${records[0].medical_record_id}`);
+    assert.equal(detail.patient_name, db.users.get(detail.patient_id).full_name);
+
+    const uploaded = await expect(
+      15,
+      'POST',
+      '/image-attachments/upload',
+      {
+        getParts: () => [
+          { fieldName: 'file', uri: 'file:///rename-test.png', type: 'image/png', name: 'origin.png' },
+        ],
+      },
+      '1001',
+    );
+    const mediaList = await expect(2, 'GET', '/image-attachments/user/15');
+    assert.ok(mediaList.some((m) => m.id === uploaded.id));
+    const renamed = await expect(2, 'PATCH', `/image-attachments/${uploaded.id}`, {
+      file_name: 'Anh ton thuong da doi ten.jpg',
+    });
+    assert.equal(renamed.file_name, 'Anh ton thuong da doi ten.jpg');
+    await expect(2, 'PATCH', `/image-attachments/${uploaded.id}`, { file_name: '   ' }, '2003');
+    await expect(17, 'PATCH', `/image-attachments/${uploaded.id}`, { file_name: 'Khong duoc phep' }, '3106');
+
+    for (const userId of [1, 2, 15]) {
+      const updated = await expect(userId, 'PUT', '/auth/avatar', { avatar_url: `https://example.com/u-${userId}.jpg` });
+      assert.equal(updated.avatar_url, `https://example.com/u-${userId}.jpg`);
+    }
+    const profile = await expect(15, 'GET', '/profile');
+    assert.equal(profile.avatar_url, 'https://example.com/u-15.jpg');
+    const cleared = await expect(15, 'PUT', '/auth/avatar', { avatar_url: null });
+    assert.equal(cleared.avatar_url, null);
+    await expect(15, 'PUT', '/auth/avatar', { avatar_url: '   ' }, '2002');
+  });
   console.log('\n' + checks + ' contract scenarios passed.');
 })().catch((error) => {
   console.error(error);

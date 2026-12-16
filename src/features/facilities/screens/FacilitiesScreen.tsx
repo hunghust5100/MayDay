@@ -15,8 +15,8 @@ export function FacilitiesScreen() {
   const [branch, setBranch] = useState(ALL_FACILITIES);
   const [department, setDepartment] = useState(ALL_FACILITIES);
   const branches = useBranches();
-  const departments = useDepartments(branch || undefined);
-  const rooms = useRooms(department > ALL_FACILITIES ? department : undefined);
+  const departments = useDepartments(branch || undefined, kind !== 'branches');
+  const rooms = useRooms(department > ALL_FACILITIES ? department : undefined, kind === 'rooms');
   const query = kind === 'branches' ? branches : kind === 'departments' ? departments : rooms;
   const rows =
     kind === 'branches'
@@ -47,6 +47,14 @@ export function FacilitiesScreen() {
               setBranch(v);
               setDepartment(ALL_FACILITIES);
             }}
+            onClear={
+              branch !== ALL_FACILITIES
+                ? () => {
+                    setBranch(ALL_FACILITIES);
+                    setDepartment(ALL_FACILITIES);
+                  }
+                : undefined
+            }
             options={[
               { value: ALL_FACILITIES, label: 'Tất cả chi nhánh' },
               ...(branches.data ?? []).map((b) => ({ value: b.id, label: b.name })),
@@ -58,6 +66,7 @@ export function FacilitiesScreen() {
             label="Khoa"
             value={department}
             onChange={setDepartment}
+            onClear={department !== ALL_FACILITIES ? () => setDepartment(ALL_FACILITIES) : undefined}
             options={[
               { value: ALL_FACILITIES, label: 'Tất cả khoa' },
               { value: UNASSIGNED_DEPARTMENT, label: 'Phòng chưa thuộc khoa' },

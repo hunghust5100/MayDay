@@ -1,11 +1,12 @@
 import { useRouter } from 'expo-router';
 import { Activity, CheckCircle2 } from 'lucide-react-native';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { useSession } from '@/core/auth';
 import { getSeverityColor } from '@/shared/constants';
 import { FormField, ScoreScale, TextField, useZodForm, type ScoreLevel } from '@/shared/form';
+import { useUnsavedChangesGuard } from '@/shared/hooks';
 import type { Tone } from '@/shared/types';
 import {
   AppHeader,
@@ -73,6 +74,7 @@ export function Uas7Screen() {
   const form = useZodForm(uas7Schema, {
     defaultValues: { note: '' },
   });
+  const [visibleCount, setVisibleCount] = useState(14);
 
   const sortedHistory = useMemo(
     () => [...(history.data ?? [])].sort((a, b) => b.score_date.localeCompare(a.score_date)),
@@ -83,6 +85,7 @@ export function Uas7Screen() {
     () => sortedHistory.find((item) => item.score_date === todayKey),
     [sortedHistory, todayKey],
   );
+  const { confirmDialog } = useUnsavedChangesGuard(!todayScore && form.formState.isDirty);
 
   const { chartBars, weeklyTotal, recordedDays } = useMemo(() => {
     const byDate = new Map(sortedHistory.map((item) => [item.score_date, item]));
@@ -168,7 +171,7 @@ export function Uas7Screen() {
                   Đã chấm điểm hôm nay
                 </Text>
               </View>
-              <Badge label={`${todayScore.daily_score}/6 điểm`} tone={dailyTone(todayScore.daily_score)} />
+              <Badge size="md" label={`${todayScore.daily_score}/6 điểm`} tone={dailyTone(todayScore.daily_score)} />
             </View>
             <Text variant="caption" tone="success">
               Ngứa (ISS7): {todayScore.iss7} · Sẩn phù (HSS7): {todayScore.hss7}
@@ -289,14 +292,15 @@ export function Uas7Screen() {
             />
           ) : (
             <View className="gap-3">
-              {sortedHistory.map((item, idx) => (
+              {sortedHistory.slice(0, visibleCount).map((item, idx) => (
                 <View key={item.id}>
                   {idx > 0 && <Divider className="mb-3" />}
                   <View className="flex-row items-center justify-between gap-2">
                     <View className="flex-1 gap-0.5">
                       <Text weight="semibold">{formatDate(item.score_date)}</Text>
-                      <Text variant="caption" tone="muted">
-                        Ngứa (ISS7): {item.iss7} · Sẩn phù (HSS7): {item.hss7}
+                      <Text variant="body" tone="muted" className="text-sm">
+                        Ngứa (ISS7): <Text weight="bold">{item.iss7}</Text> · Sẩn phù (HSS7):{' '}
+                        <Text weight="bold">{item.hss7}</Text>
                       </Text>
                       {item.note && (
                         <Text variant="caption" tone="muted">
@@ -304,14 +308,23 @@ export function Uas7Screen() {
                         </Text>
                       )}
                     </View>
-                    <Badge label={`${item.daily_score}/6`} tone={dailyTone(item.daily_score)} />
+                    <Badge size="md" label={`${item.daily_score}/6`} tone={dailyTone(item.daily_score)} />
                   </View>
                 </View>
               ))}
+              {sortedHistory.length > visibleCount && (
+                <Button
+                  title={`Xem thêm lịch sử (còn ${sortedHistory.length - visibleCount} ngày)`}
+                  variant="soft"
+                  fullWidth
+                  onPress={() => setVisibleCount((c) => c + 14)}
+                />
+              )}
             </View>
           )}
         </Card>
       </View>
+      {confirmDialog}
     </Screen>
   );
 }

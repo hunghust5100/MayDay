@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Lock } from 'lucide-react-native';
-import { useEffect } from 'react';
-import { Pressable, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Pressable, View, type TextInputInstance } from 'react-native';
 
 import { applyFieldErrors } from '@/core/api';
 import { Checkbox, FormField, PasswordField, PhoneField, useZodForm } from '@/shared/form';
@@ -13,6 +13,7 @@ import { loginSchema } from '../schemas';
 
 export function LoginScreen() {
   const router = useRouter();
+  const passwordRef = useRef<TextInputInstance>(null);
   // Quay về từ đăng ký / đặt lại mật khẩu: điền sẵn SĐT.
   const { phone: presetPhone } = useLocalSearchParams<{ phone?: string }>();
   const login = useLogin();
@@ -57,13 +58,22 @@ export function LoginScreen() {
         <FormField
           control={form.control}
           name="phone"
-          render={(field) => <PhoneField label="Số điện thoại" returnKeyType="next" {...field} />}
+          render={(field) => (
+            <PhoneField
+              label="Số điện thoại"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => passwordRef.current?.focus()}
+              {...field}
+            />
+          )}
         />
         <FormField
           control={form.control}
           name="password"
           render={(field) => (
             <PasswordField
+              ref={passwordRef}
               label="Mật khẩu"
               leftIcon={Lock}
               placeholder="Nhập mật khẩu"

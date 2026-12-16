@@ -6,6 +6,7 @@ import { getErrorMessage } from '@/core/api';
 import { useSession } from '@/core/auth';
 import { GENDER_OPTIONS } from '@/shared/constants';
 import { FormField, RadioGroup, SwitchField, TextField, useZodForm } from '@/shared/form';
+import { useUnsavedChangesGuard } from '@/shared/hooks';
 import { AppHeader, Button, ErrorState, Screen, Spinner, toast } from '@/shared/ui';
 
 import { RoleSelect } from '../components/RoleSelect';
@@ -20,6 +21,7 @@ function EditForm({ user, isSelf }: { user: UserDetail; isSelf: boolean }) {
     defaultValues: { full_name: user.full_name, gender: user.gender, role_id: user.role_id, is_active: user.is_active === 1 },
   });
   const { control } = form;
+  const { confirmDialog, allowExit } = useUnsavedChangesGuard(form.formState.isDirty);
 
   const submit = form.handleSubmit(({ is_active, ...values }) =>
     edit.mutate(
@@ -27,6 +29,7 @@ function EditForm({ user, isSelf }: { user: UserDetail; isSelf: boolean }) {
       isSelf ? { full_name: values.full_name, gender: values.gender } : { ...values, is_active: is_active ? 1 : 0 },
       {
         onSuccess: () => {
+          allowExit();
           toast.success('Đã cập nhật người dùng.');
           router.back();
         },
@@ -78,6 +81,7 @@ function EditForm({ user, isSelf }: { user: UserDetail; isSelf: boolean }) {
           )}
         />
       </View>
+      {confirmDialog}
     </Screen>
   );
 }

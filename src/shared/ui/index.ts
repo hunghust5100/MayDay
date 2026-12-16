@@ -30,7 +30,7 @@ export { Skeleton, type SkeletonProps } from './skeleton/Skeleton';
 export { Spinner, type SpinnerProps } from './spinner/Spinner';
 export { StatCard, type StatCardProps } from './stat-card/StatCard';
 export { EmptyState, ErrorState, type EmptyStateProps, type ErrorStateProps } from './states/EmptyState';
-export { TabBar, TabScene } from './tab-bar/TabBar';
+export { AppTabsLayout, TabBar, TabScene } from './tab-bar/TabBar';
 export { Text, type TextProps, type TextTone, type TextVariant } from './text/Text';
 export { Timeline, type TimelineItem } from './timeline/Timeline';
 export { ToastHost } from './toast/ToastHost';

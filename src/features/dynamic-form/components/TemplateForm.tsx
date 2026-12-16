@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import type { z } from 'zod';
 import { View } from 'react-native';
 
@@ -9,11 +10,12 @@ import type { TemplateSummary } from '../types';
 
 export type TemplateFormValues = z.output<typeof createTemplateSchema>;
 
-export function TemplateForm({ initial, loading, errorMessage, duplicateCode, onSubmit }: {
+export function TemplateForm({ initial, loading, errorMessage, duplicateCode, onDirtyChange, onSubmit }: {
   initial?: TemplateSummary;
   loading: boolean;
   errorMessage?: string;
   duplicateCode?: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
   onSubmit: (values: TemplateFormValues) => void;
 }) {
   const form = useZodForm(initial ? updateTemplateSchema : createTemplateSchema, {
@@ -25,6 +27,9 @@ export function TemplateForm({ initial, loading, errorMessage, duplicateCode, on
       is_active: initial?.is_active ?? 1,
     },
   });
+  useEffect(() => {
+    onDirtyChange?.(form.formState.isDirty);
+  }, [form.formState.isDirty, onDirtyChange]);
   const submit = form.handleSubmit((values) => { if (!loading) onSubmit(values); });
   return (
     <View className="gap-[18px]">

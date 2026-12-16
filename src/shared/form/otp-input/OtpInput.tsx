@@ -1,11 +1,15 @@
 import { useRef, useState } from 'react';
-import { Pressable, TextInput, View, type TextInputInstance } from 'react-native';
+import { Platform, Pressable, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
 
 import { colors } from '@/shared/theme';
 import { Text } from '@/shared/ui';
 import { cn } from '@/shared/utils';
 
 import { FieldShell, type FieldBaseProps } from '../field/FieldShell';
+
+const otpRing = StyleSheet.create({
+  active: { boxShadow: `0px 0px 0px 4px ${colors.primary.soft}` },
+});
 
 export type OtpInputProps = FieldBaseProps & {
   value: string;
@@ -38,9 +42,20 @@ export function OtpInput({
     if (digits.length === length) onComplete?.(digits);
   };
 
+  const focusInput = () => {
+    const input = inputRef.current;
+    if (!input) return;
+    if (Platform.OS === 'android' && input.isFocused()) {
+      input.blur();
+      requestAnimationFrame(() => input.focus());
+      return;
+    }
+    input.focus();
+  };
+
   return (
     <FieldShell label={label} required={required} hint={hint} error={error} className={className}>
-      <Pressable accessible={false} onPress={() => inputRef.current?.focus()}>
+      <Pressable accessible={false} onPress={focusInput}>
         <View aria-hidden className="flex-row justify-between gap-2">
           {Array.from({ length }, (_, index) => {
             const char = value[index] ?? '';
@@ -54,7 +69,7 @@ export function OtpInput({
                   active && 'border-primary',
                   error && 'border-danger',
                 )}
-                style={active ? { boxShadow: `0px 0px 0px 4px ${colors.primary.soft}` } : undefined}>
+                style={active ? otpRing.active : undefined}>
                 <Text variant="h2">{char}</Text>
               </View>
             );

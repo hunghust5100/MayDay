@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Activity, ChevronRight, Images, ScanFace, type LucideIcon } from 'lucide-react-native';
+import { Activity, ChevronRight, ScanFace, type LucideIcon } from 'lucide-react-native';
 import { View } from 'react-native';
 
 import { Card, Icon, IconTile, Screen, ScreenTitle, Text, type IconTileTone } from '@/shared/ui';
@@ -29,7 +29,7 @@ function TrackingCard({
   );
 }
 
-/** Tab "Theo dõi" của bệnh nhân — lối vào UAS7, tổn thương da, kho ảnh. */
+/** Tab "Theo dõi" của bệnh nhân — lối vào UAS7, tổn thương da. */
 export function PatientTrackingScreen() {
   const router = useRouter();
   return (
@@ -48,12 +48,6 @@ export function PatientTrackingScreen() {
           title="Theo dõi tổn thương da"
           description="Ghi đợt, vị trí và ảnh"
           onPress={() => router.push('/patient/lesions')}
-        />
-        <TrackingCard
-          icon={Images}
-          tone="indigo"
-          title="Kho ảnh"
-          onPress={() => router.push('/patient/media')}
         />
       </View>
     </Screen>

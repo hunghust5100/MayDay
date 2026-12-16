@@ -1,5 +1,5 @@
 import { Minus, Plus, type LucideIcon } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Icon, Text } from '@/shared/ui';
@@ -29,17 +29,22 @@ export function NumberField({
   className,
   value,
   onChange,
+  onFocus,
+  onBlur,
   decimal = false,
   unit,
   ...inputProps
 }: NumberFieldProps) {
-  const [text, setText] = useState(value == null ? '' : String(value));
-
-  // Giá trị đổi từ bên ngoài (reset form...) → cập nhật lại chuỗi đang hiển thị.
   const external = value ?? null;
-  if (parse(text) !== external && !(Number.isNaN(parse(text)) && external === null)) {
-    setText(external == null ? '' : String(external));
-  }
+  const [text, setText] = useState(external == null ? '' : String(external));
+  const focusedRef = useRef(false);
+
+  // Chỉ đồng bộ từ ngoài khi không đang gõ để tránh reset ký tự trung gian / khi xóa.
+  useEffect(() => {
+    if (!focusedRef.current) {
+      setText(external == null ? '' : String(external));
+    }
+  }, [external]);
 
   const handleChange = (raw: string) => {
     const cleaned = decimal ? raw.replace(/[^\d.,]/g, '') : raw.replace(/\D/g, '');
@@ -53,6 +58,15 @@ export function NumberField({
       <Input
         value={text}
         onChangeText={handleChange}
+        onFocus={(event) => {
+          focusedRef.current = true;
+          onFocus?.(event);
+        }}
+        onBlur={(event) => {
+          focusedRef.current = false;
+          setText(external == null ? '' : String(external));
+          onBlur?.(event);
+        }}
         keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
         invalid={Boolean(error)}
         accessibilityLabel={label}

@@ -16,6 +16,7 @@ import {
   type FormValues,
 } from '@/features/dynamic-form';
 import { AppHeader, Button, EmptyState, ErrorState, Screen, Spinner, Text, toast } from '@/shared/ui';
+import { useUnsavedChangesGuard } from '@/shared/hooks';
 import { recordsApi } from '../api/records-api';
 import { useCreateRecord } from '../hooks/useRecords';
 import { createRecordSchema } from '../schemas';
@@ -58,6 +59,13 @@ export function MedicalRecordCreateScreen() {
   const create = useCreateRecord();
   const actor = patient ? 'patient' : 'doctor';
   const classifier = useMemo(() => buildClassifierTemplate(questions.data ?? []), [questions.data]);
+  const hasDraft =
+    !createdId &&
+    (Boolean(classify.data) ||
+      Object.keys(classification).length > 0 ||
+      Object.keys(values).length > 0 ||
+      Object.keys(images).length > 0);
+  const { confirmDialog, allowExit, guardAction } = useUnsavedChangesGuard(hasDraft);
   if (!user) return null;
   const allowed = patient || (canCreatePatient(user.role_id) && /^[1-9]\d*$/.test(patientId ?? ''));
   const submit = async () => {
@@ -86,6 +94,7 @@ export function MedicalRecordCreateScreen() {
       } else if (body.answers.length) await recordsApi.saveAnswers(id, body.answers);
       await saveRecordImages(id, template.data, values, desired, actor);
       toast.success('Đã tạo bệnh án.');
+      allowExit();
       router.replace(`/${patient ? 'patient' : 'doctor'}/records/${id}`);
     } catch (error) {
       if (id)
@@ -209,15 +218,20 @@ export function MedicalRecordCreateScreen() {
                 title="Quay lại phân loại"
                 variant="ghost"
                 disabled={create.isPending || finishing || createdId !== null}
-                onPress={() => {
-                  classify.reset();
-                  setErrors({});
-                }}
+                onPress={() =>
+                  guardAction(() => {
+                    classify.reset();
+                    setValues({});
+                    setImages({});
+                    setErrors({});
+                  })
+                }
               />
             </>
           )}
         </View>
       )}
+      {confirmDialog}
     </Screen>
   );
 }

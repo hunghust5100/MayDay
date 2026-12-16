@@ -1,15 +1,18 @@
 import { useRouter } from 'expo-router';
-import { Phone, UserRound } from 'lucide-react-native';
-import { View } from 'react-native';
+import { Camera, Phone, UserRound } from 'lucide-react-native';
+import { useRef, useState } from 'react';
+import { Pressable, View, type TextInputInstance } from 'react-native';
 import { z } from 'zod';
 
 import { getErrorMessage } from '@/core/api';
 import { DateField, FormField, NumberField, RadioGroup, rules, TextField, useZodForm } from '@/shared/form';
 import { GENDER_OPTIONS } from '@/shared/constants';
-import { AppHeader, Button, ErrorState, Screen, Spinner, Text, toast } from '@/shared/ui';
+import { useUnsavedChangesGuard } from '@/shared/hooks';
+import { AppHeader, Avatar, Button, Card, ErrorState, Screen, Spinner, Text, toast } from '@/shared/ui';
 import { isValidPhone } from '@/shared/utils';
 
-import { useProfile, useUpdateProfile } from '../hooks/useProfile';
+import { AvatarPickerSheet } from '../components/AvatarPickerSheet';
+import { useProfile, useUpdateAvatar, useUpdateProfile } from '../hooks/useProfile';
 import type { PatientProfile } from '../types';
 
 const text = () => z.string().trim();
@@ -59,25 +62,44 @@ function SectionTitle({ children }: { children: string }) {
 function EditForm({ profile }: { profile: PatientProfile }) {
   const router = useRouter();
   const update = useUpdateProfile();
+  const updateAvatar = useUpdateAvatar();
+  const [avatarSheet, setAvatarSheet] = useState(false);
   const form = useZodForm(schema, { defaultValues: toForm(profile) });
   const { control } = form;
+  const { confirmDialog, allowExit } = useUnsavedChangesGuard(form.formState.isDirty);
+  const refs = useRef<Partial<Record<keyof FormValues, TextInputInstance | null>>>({});
+  const setRef = (key: keyof FormValues) => (node: TextInputInstance | null) => {
+    refs.current[key] = node;
+  };
 
   const submit = form.handleSubmit((values) => {
     // Chuỗi rỗng → null (xóa giá trị); API là cập nhật một phần nên gửi đủ để đơn giản.
     const body = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v === '' ? null : v]));
     update.mutate(body, {
       onSuccess: () => {
+        allowExit();
         toast.success('Đã cập nhật hồ sơ.');
         router.back();
       },
     });
   });
 
-  const textField = (name: keyof FormValues, label: string, placeholder?: string) => (
+  const textField = (name: keyof FormValues, label: string, placeholder?: string, nextKey?: keyof FormValues) => (
     <FormField
       control={control}
       name={name}
-      render={(field) => <TextField label={label} placeholder={placeholder} {...field} value={(field.value as string) ?? ''} />}
+      render={(field) => (
+        <TextField
+          ref={setRef(name)}
+          label={label}
+          placeholder={placeholder}
+          returnKeyType={nextKey ? 'next' : 'done'}
+          submitBehavior={nextKey ? 'submit' : 'blurAndSubmit'}
+          onSubmitEditing={nextKey ? () => refs.current[nextKey]?.focus() : undefined}
+          {...field}
+          value={(field.value as string) ?? ''}
+        />
+      )}
     />
   );
 
@@ -86,11 +108,44 @@ function EditForm({ profile }: { profile: PatientProfile }) {
       header={<AppHeader title="Sửa hồ sơ" onBack={() => router.canGoBack() ? router.back() : router.replace('/patient/account')} />}
       footer={<Button title="Lưu thay đổi" fullWidth loading={update.isPending} onPress={() => submit()} />}>
       <View className="gap-[18px] pb-4">
+        <Card padding="lg" className="flex-row items-center gap-4">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Đổi ảnh đại diện"
+            disabled={updateAvatar.isPending}
+            onPress={() => setAvatarSheet(true)}
+            className="active:opacity-80"
+          >
+            <Avatar uri={profile.avatar_url} name={profile.full_name} size="lg" />
+          </Pressable>
+          <View className="flex-1 gap-2">
+            <Text variant="label">Ảnh đại diện</Text>
+            <Button
+              title={updateAvatar.isPending ? 'Đang cập nhật…' : 'Đổi ảnh đại diện'}
+              size="sm"
+              variant="soft"
+              leftIcon={Camera}
+              disabled={updateAvatar.isPending}
+              onPress={() => setAvatarSheet(true)}
+            />
+          </View>
+        </Card>
         <SectionTitle>Thông tin cơ bản</SectionTitle>
         <FormField
           control={control}
           name="full_name"
-          render={(field) => <TextField label="Họ và tên" required leftIcon={UserRound} autoCapitalize="words" {...field} />}
+          render={(field) => (
+            <TextField
+              label="Họ và tên"
+              required
+              leftIcon={UserRound}
+              autoCapitalize="words"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => refs.current.year_of_birth?.focus()}
+              {...field}
+            />
+          )}
         />
         <FormField
           control={control}
@@ -102,19 +157,30 @@ function EditForm({ profile }: { profile: PatientProfile }) {
         <FormField
           control={control}
           name="year_of_birth"
-          render={(field) => <NumberField label="Năm sinh" placeholder="VD: 1990" maxLength={4} {...field} />}
+          render={(field) => (
+            <NumberField
+              ref={setRef('year_of_birth')}
+              label="Năm sinh"
+              placeholder="VD: 1990"
+              maxLength={4}
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => refs.current.ethnic?.focus()}
+              {...field}
+            />
+          )}
         />
-        {textField('ethnic', 'Dân tộc', 'VD: Kinh')}
-        {textField('career', 'Nghề nghiệp')}
-        {textField('work_place', 'Nơi làm việc')}
+        {textField('ethnic', 'Dân tộc', 'VD: Kinh', 'career')}
+        {textField('career', 'Nghề nghiệp', undefined, 'work_place')}
+        {textField('work_place', 'Nơi làm việc', undefined, 'hamlet_address')}
 
         <SectionTitle>Địa chỉ</SectionTitle>
-        {textField('hamlet_address', 'Thôn / xóm / số nhà')}
-        {textField('commune_address', 'Xã / phường')}
-        {textField('city_address', 'Tỉnh / thành phố')}
+        {textField('hamlet_address', 'Thôn / xóm / số nhà', undefined, 'commune_address')}
+        {textField('commune_address', 'Xã / phường', undefined, 'city_address')}
+        {textField('city_address', 'Tỉnh / thành phố', undefined, 'health_insurance_number')}
 
         <SectionTitle>Bảo hiểm y tế</SectionTitle>
-        {textField('health_insurance_number', 'Số thẻ BHYT')}
+        {textField('health_insurance_number', 'Số thẻ BHYT', undefined, 'next_of_kin_name')}
         <FormField
           control={control}
           name="health_insurance_validate"
@@ -122,15 +188,31 @@ function EditForm({ profile }: { profile: PatientProfile }) {
         />
 
         <SectionTitle>Người nhà</SectionTitle>
-        {textField('next_of_kin_name', 'Họ tên người nhà')}
+        {textField('next_of_kin_name', 'Họ tên người nhà', undefined, 'next_of_kin_phone')}
         <FormField
           control={control}
           name="next_of_kin_phone"
           render={(field) => (
-            <TextField label="Số điện thoại người nhà" leftIcon={Phone} keyboardType="phone-pad" maxLength={10} {...field} />
+            <TextField
+              ref={setRef('next_of_kin_phone')}
+              label="Số điện thoại người nhà"
+              leftIcon={Phone}
+              keyboardType="phone-pad"
+              maxLength={10}
+              returnKeyType="done"
+              {...field}
+            />
           )}
         />
       </View>
+      <AvatarPickerSheet
+        visible={avatarSheet}
+        hasAvatar={Boolean(profile.avatar_url)}
+        loading={updateAvatar.isPending}
+        onClose={() => setAvatarSheet(false)}
+        onSelect={(avatarUrl) => updateAvatar.mutate(avatarUrl)}
+      />
+      {confirmDialog}
     </Screen>
   );
 }

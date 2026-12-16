@@ -222,6 +222,18 @@ function updateProfile(req: MockRequest) {
   return ok(toPatientProfile(user));
 }
 
+/** Đổi ảnh đại diện cho mọi vai trò (mở rộng mock ngoài đặc tả). */
+function updateAvatar(req: MockRequest) {
+  const { user } = authenticate(req);
+  const body = readBody(req);
+  if (!('avatar_url' in body)) reject('2001');
+  const raw = body.avatar_url;
+  if (raw !== null && (typeof raw !== 'string' || !raw.trim())) reject('2002');
+  user.avatar_url = typeof raw === 'string' ? raw.trim() : null;
+  user.updated_at = nowString();
+  return ok(toUserInfo(user));
+}
+
 export const authRoutes: RouteDef[] = [
   ['POST', '/auth/signup', signup],
   ['POST', '/auth/login', login],
@@ -229,6 +241,7 @@ export const authRoutes: RouteDef[] = [
   ['POST', '/auth/forgot-password', forgotPassword],
   ['POST', '/auth/reset-password', resetPassword],
   ['PUT', '/auth/change-password', changePassword],
+  ['PUT', '/auth/avatar', updateAvatar],
   ['POST', '/auth/admin/create-staff', createStaff],
   ['GET', '/profile', getProfile],
   ['PUT', '/profile', updateProfile],

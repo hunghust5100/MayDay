@@ -49,7 +49,7 @@ export function ProfileScreen() {
       {profile && (
         <>
           <Card padding="lg" className="flex-row items-center gap-4">
-            <Avatar name={profile.full_name} size="lg" />
+            <Avatar uri={profile.avatar_url} name={profile.full_name} size="lg" />
             <View className="flex-1 gap-0.5">
               <Text variant="h3">{profile.full_name}</Text>
               <Text variant="caption" tone="muted">

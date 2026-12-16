@@ -9,6 +9,7 @@ export type UserListItem = {
   full_name: string;
   phone: string;
   role_id: number;
+  avatar_url?: string | null;
   is_active: number;
   created_at: string;
 };
@@ -22,6 +23,7 @@ export type Staff = {
   phone: string;
   gender: Gender | null;
   role_id: number;
+  avatar_url?: string | null;
   branch_id: number | null;
   department_id: number | null;
   room_id: number | null;

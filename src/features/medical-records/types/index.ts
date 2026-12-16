@@ -12,6 +12,7 @@ export type MedicalRecord = {
   updated_at?: string;
   completed_at?: string | null;
   patient_name?: string;
+  assigned_doctor_name?: string | null;
 };
 export type RecordSummary = {
   medical_record_id: number;

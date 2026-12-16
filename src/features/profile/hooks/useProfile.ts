@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { session } from '@/core/auth';
+import { toast } from '@/shared/ui';
 import { shortName } from '@/shared/utils';
 
 import { profileApi } from '../api/profile-api';
@@ -19,6 +20,23 @@ export function useUpdateProfile() {
     onSuccess: async (profile) => {
       queryClient.setQueryData(PROFILE_KEY, profile);
       await session.updateUser({ full_name: profile.full_name, display_name: shortName(profile.full_name) });
+    },
+  });
+}
+
+/** Cập nhật ảnh đại diện cho tài khoản hiện tại. */
+export function useUpdateAvatar() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: profileApi.updateAvatar,
+    onSuccess: async (updated) => {
+      const avatarUrl = updated.avatar_url ?? null;
+      await session.updateUser({ avatar_url: avatarUrl });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: PROFILE_KEY }),
+        queryClient.invalidateQueries({ queryKey: ['admin', 'users'] }),
+      ]);
+      toast.success(avatarUrl ? 'Đã cập nhật ảnh đại diện.' : 'Đã xóa ảnh đại diện.');
     },
   });
 }

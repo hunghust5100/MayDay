@@ -1,23 +1,27 @@
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
-import { KeyRound, LogOut, UserRoundPen } from 'lucide-react-native';
+import { Camera, KeyRound, LogOut, UserRoundPen } from 'lucide-react-native';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { getRoleGroup, ROLE_GROUP_LABELS, useSession } from '@/core/auth';
 import { useLogout } from '@/features/auth';
 import { APP_NAME } from '@/shared/constants';
-import { Avatar, Badge, Button, Card, ConfirmDialog, Divider, Screen, ScreenTitle, Text } from '@/shared/ui';
+import { Avatar, Badge, Button, Card, ConfirmDialog, Divider, Icon, Screen, ScreenTitle, Text } from '@/shared/ui';
 import { formatPhone } from '@/shared/utils';
 
+import { AvatarPickerSheet } from '../components/AvatarPickerSheet';
 import { MenuItem } from '../components/MenuItem';
+import { useUpdateAvatar } from '../hooks/useProfile';
 
 /** Tab "Tài khoản" — dùng chung cho bệnh nhân, nhân viên y tế và admin. */
 export function AccountScreen() {
   const router = useRouter();
   const auth = useSession();
   const logout = useLogout();
+  const updateAvatar = useUpdateAvatar();
   const [confirming, setConfirming] = useState(false);
+  const [avatarSheet, setAvatarSheet] = useState(false);
   if (auth.status !== 'signedIn') return null;
 
   const { user } = auth;
@@ -26,7 +30,18 @@ export function AccountScreen() {
   return (
     <Screen header={<ScreenTitle title="Tài khoản" />}>
       <Card padding="lg" className="flex-row items-center gap-4">
-        <Avatar name={user.full_name} size="lg" />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Đổi ảnh đại diện"
+          disabled={updateAvatar.isPending}
+          onPress={() => setAvatarSheet(true)}
+          className="relative active:opacity-80"
+        >
+          <Avatar uri={user.avatar_url} name={user.full_name} size="lg" />
+          <View className="absolute -bottom-0.5 -right-0.5 h-6 w-6 items-center justify-center rounded-full border-2 border-surface bg-primary">
+            <Icon as={Camera} size={12} color="on-primary" />
+          </View>
+        </Pressable>
         <View className="flex-1 gap-1">
           <Text variant="h3" numberOfLines={1}>
             {user.full_name}
@@ -53,6 +68,13 @@ export function AccountScreen() {
             <Divider />
           </>
         )}
+        <MenuItem
+          icon={Camera}
+          title="Đổi ảnh đại diện"
+          description={updateAvatar.isPending ? 'Đang cập nhật…' : 'Cập nhật ảnh hiển thị của tài khoản'}
+          onPress={() => setAvatarSheet(true)}
+        />
+        <Divider />
         <MenuItem icon={KeyRound} title="Đổi mật khẩu" onPress={() => router.push('/change-password')} />
       </Card>
 
@@ -77,6 +99,13 @@ export function AccountScreen() {
         loading={logout.isPending}
         onCancel={() => setConfirming(false)}
         onConfirm={() => logout.mutate()}
+      />
+      <AvatarPickerSheet
+        visible={avatarSheet}
+        hasAvatar={Boolean(user.avatar_url)}
+        loading={updateAvatar.isPending}
+        onClose={() => setAvatarSheet(false)}
+        onSelect={(avatarUrl) => updateAvatar.mutate(avatarUrl)}
       />
     </Screen>
   );

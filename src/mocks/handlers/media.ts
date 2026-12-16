@@ -93,6 +93,21 @@ async function upload(req: MockRequest) {
   db.media_attachments.set(id, row);
   return created(row);
 }
+function rename(req: MockRequest) {
+  const { user } = authenticate(req);
+  const row = db.media_attachments.get(req.params.id);
+  if (!row) reject('6005');
+  const canViewRecords = [...db.permissions.values()].find((p) => p.name === 'view_medical_records');
+  const isStaffReader =
+    user.role_id !== ROLE.PATIENT &&
+    db.role_permissions.some((p) => p.role_id === user.role_id && p.permission_id === canViewRecords?.id);
+  if (row.user_id !== user.user_id && user.role_id !== ROLE.ADMIN && !isStaffReader) reject('3106');
+  const body = readBody(req);
+  const nextName = reqString(body, 'file_name').trim();
+  if (!nextName || nextName.length > 120) reject('2003');
+  row.file_name = nextName;
+  return ok(row);
+}
 function remove(req: MockRequest) {
   const { user } = authenticate(req);
   const row = db.media_attachments.get(req.params.id);
@@ -140,6 +155,7 @@ export const mediaRoutes: RouteDef[] = [
       );
     },
   ],
+  ['PATCH', '/image-attachments/:id', rename],
   ['DELETE', '/image-attachments/:id', remove],
   [
     'POST',

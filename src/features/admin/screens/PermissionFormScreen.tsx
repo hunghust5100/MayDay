@@ -5,6 +5,7 @@ import { View } from 'react-native';
 
 import { applyFieldErrors } from '@/core/api';
 import { FormField, TextField, useZodForm } from '@/shared/form';
+import { useUnsavedChangesGuard } from '@/shared/hooks';
 import { AppHeader, Button, ConfirmDialog, Screen, Spinner, Text, toast } from '@/shared/ui';
 
 import { useCreatePermission, useDeletePermission, useEditPermission, usePermissions } from '../hooks/useRbac';
@@ -23,11 +24,13 @@ function PermissionForm({ permission }: { permission?: Permission }) {
   });
   const { control } = form;
   const saving = create.isPending || edit.isPending;
+  const { confirmDialog, allowExit } = useUnsavedChangesGuard(form.formState.isDirty);
 
   const submit = form.handleSubmit((values) => {
     const body = { name: values.name, description: values.description || null };
     const onError = (error: unknown) => applyFieldErrors(error, form.setError, { '2003': ['name', 'Tên định danh đã tồn tại'] });
     const onSuccess = () => {
+      allowExit();
       toast.success(isEdit ? 'Đã cập nhật quyền.' : 'Đã tạo quyền.');
       router.back();
     };
@@ -85,6 +88,7 @@ function PermissionForm({ permission }: { permission?: Permission }) {
           permission &&
           remove.mutate(permission.id, {
             onSuccess: () => {
+              allowExit();
               setConfirmDelete(false);
               toast.success('Đã xóa quyền.');
               router.back();
@@ -92,6 +96,7 @@ function PermissionForm({ permission }: { permission?: Permission }) {
           })
         }
       />
+      {confirmDialog}
     </Screen>
   );
 }

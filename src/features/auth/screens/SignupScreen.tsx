@@ -1,7 +1,9 @@
 import { Lock, UserRound } from 'lucide-react-native';
-import { View } from 'react-native';
+import { useRef } from 'react';
+import { View, type TextInputInstance } from 'react-native';
 
 import { applyFieldErrors } from '@/core/api';
+import { useUnsavedChangesGuard } from '@/shared/hooks';
 import {
   FormField,
   NumberField,
@@ -23,15 +25,20 @@ import { signupSchema } from '../schemas';
 export function SignupScreen() {
   const backToLogin = useBackToLogin();
   const signup = useSignup();
+  const phoneRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
+  const confirmRef = useRef<TextInputInstance>(null);
   const form = useZodForm(signupSchema, {
     defaultValues: { full_name: '', phone: '', password: '', confirm_password: '', gender: null, year_of_birth: null },
   });
+  const { confirmDialog, allowExit } = useUnsavedChangesGuard(form.formState.isDirty);
 
   const submit = form.handleSubmit(({ confirm_password: _, gender, year_of_birth, ...values }) =>
     signup.mutate(
       { ...values, gender: gender ?? undefined, year_of_birth: year_of_birth ?? undefined },
       {
         onSuccess: (user) => {
+          allowExit();
           toast.success('Đăng ký thành công. Mời bạn đăng nhập.');
           backToLogin(user.phone);
         },
@@ -61,6 +68,9 @@ export function SignupScreen() {
               placeholder="VD: Nguyễn Văn A"
               autoCapitalize="words"
               autoComplete="name"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => phoneRef.current?.focus()}
               {...field}
             />
           )}
@@ -68,20 +78,50 @@ export function SignupScreen() {
         <FormField
           control={form.control}
           name="phone"
-          render={(field) => <PhoneField label="Số điện thoại" required hint="Dùng để đăng nhập" {...field} />}
+          render={(field) => (
+            <PhoneField
+              ref={phoneRef}
+              label="Số điện thoại"
+              required
+              hint="Dùng để đăng nhập"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => passwordRef.current?.focus()}
+              {...field}
+            />
+          )}
         />
         <FormField
           control={form.control}
           name="password"
           render={(field) => (
-            <PasswordField label="Mật khẩu" required leftIcon={Lock} placeholder="Tối thiểu 6 ký tự" autoComplete="new-password" {...field} />
+            <PasswordField
+              ref={passwordRef}
+              label="Mật khẩu"
+              required
+              leftIcon={Lock}
+              placeholder="Tối thiểu 6 ký tự"
+              autoComplete="new-password"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => confirmRef.current?.focus()}
+              {...field}
+            />
           )}
         />
         <FormField
           control={form.control}
           name="confirm_password"
           render={(field) => (
-            <PasswordField label="Nhập lại mật khẩu" required leftIcon={Lock} autoComplete="new-password" {...field} />
+            <PasswordField
+              ref={confirmRef}
+              label="Nhập lại mật khẩu"
+              required
+              leftIcon={Lock}
+              autoComplete="new-password"
+              returnKeyType="next"
+              {...field}
+            />
           )}
         />
         <FormField
@@ -98,6 +138,7 @@ export function SignupScreen() {
         />
         <Button title="Đăng ký" fullWidth loading={signup.isPending} onPress={() => submit()} className="mt-1" />
       </View>
+      {confirmDialog}
     </AuthScaffold>
   );
 }

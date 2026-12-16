@@ -1,10 +1,11 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { View } from 'react-native';
 
 import { canCreatePatient, useSession } from '@/core/auth';
-import { RecordList } from '@/features/medical-records';
+import { RecordList, useRecords } from '@/features/medical-records';
 import { genderLabel } from '@/shared/constants';
 import { AppHeader, Button, Card, Divider, EmptyState, InfoRow, Screen } from '@/shared/ui';
 import { formatDate, formatPhone } from '@/shared/utils';
@@ -18,8 +19,11 @@ export function PatientHistoryScreen() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/doctor/patients'));
   const client = useQueryClient();
   const { user } = useSession();
-  const patient = client.getQueryData<Patient>(['patients', 'selected', Number(id)]);
-  if (!/^[1-9]\d*$/.test(id ?? ''))
+  const patientIdNum = /^[1-9]\d*$/.test(id ?? '') ? Number(id) : undefined;
+  const patient = patientIdNum ? client.getQueryData<Patient>(['patients', 'selected', patientIdNum]) : undefined;
+  const recordsPreview = useRecords({}, patientIdNum);
+  const patientName = patient?.full_name ?? recordsPreview.items[0]?.patient_name;
+  if (!patientIdNum)
     return (
       <Screen header={<AppHeader title="Bệnh nhân" onBack={back} />}>
         <EmptyState title="Bệnh nhân không hợp lệ" />
@@ -50,17 +54,15 @@ export function PatientHistoryScreen() {
       ).filter(([, value]) => value != null && value !== '')
     : [];
 
-  const historyHeader = (
+  const historyHeader = infoRows.length > 0 ? (
     <View className="gap-3">
-      {infoRows.length > 0 && (
-        <Button
-          title={showProfile ? 'Thu gọn thông tin bệnh nhân' : 'Xem thông tin bệnh nhân'}
-          variant="soft"
-          accessibilityState={{ expanded: showProfile }}
-          onPress={() => setShowProfile(!showProfile)}
-        />
-      )}
-      {showProfile && infoRows.length > 0 && (
+      <Button
+        title={showProfile ? 'Thu gọn thông tin bệnh nhân' : 'Xem thông tin bệnh nhân'}
+        variant="soft"
+        accessibilityState={{ expanded: showProfile }}
+        onPress={() => setShowProfile(!showProfile)}
+      />
+      {showProfile && (
         <Card className="py-1">
           {infoRows.map(([label, value], index) => (
             <View key={label}>
@@ -70,20 +72,28 @@ export function PatientHistoryScreen() {
           ))}
         </Card>
       )}
-      {user && canCreatePatient(user.role_id) && (
-        <Button
-          title="Tạo bệnh án"
-          onPress={() => router.push({ pathname: '/doctor/records/new', params: { patientId: id } })}
-        />
-      )}
     </View>
-  );
+  ) : undefined;
   return (
     <Screen
       scroll={false}
-      header={<AppHeader title={patient?.full_name ?? `Bệnh nhân #${id}`} onBack={back} />}
+      header={<AppHeader title={patientName ?? `Bệnh nhân #${id}`} onBack={back} />}
     >
-      <RecordList patientId={Number(id)} group="doctor" header={historyHeader} />
+      <RecordList
+        patientId={patientIdNum}
+        group="doctor"
+        header={historyHeader}
+        toolbarAction={
+          user && canCreatePatient(user.role_id) ? (
+            <Button
+              title="Tạo bệnh án"
+              size="sm"
+              leftIcon={Plus}
+              onPress={() => router.push({ pathname: '/doctor/records/new', params: { patientId: id } })}
+            />
+          ) : undefined
+        }
+      />
     </Screen>
   );
 }

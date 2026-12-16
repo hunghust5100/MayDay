@@ -127,6 +127,15 @@ function persistAnswers(recordId: number, answers: AnswerInput[], userId: number
     });
   }
 }
+function enrichRecord<T extends { patient_id: number; assigned_doctor_id: number | null }>(row: T) {
+  return {
+    ...row,
+    patient_name: db.users.get(row.patient_id)?.full_name,
+    assigned_doctor_name: row.assigned_doctor_id
+      ? (db.users.get(row.assigned_doctor_id)?.full_name ?? null)
+      : null,
+  };
+}
 function listRecords(req: MockRequest, patientId?: number) {
   const { user } = authenticate(req);
   if (patientId !== undefined && user.role_id === ROLE.PATIENT) {
@@ -139,7 +148,7 @@ function listRecords(req: MockRequest, patientId?: number) {
     .filter((r) => (patient === undefined || r.patient_id === patient) && (!status || r.status === status))
     .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.medical_record_id - a.medical_record_id);
   const { offset, limit } = readPaging(req);
-  return ok(rows.slice(offset, offset + limit), rows.length);
+  return ok(rows.slice(offset, offset + limit).map(enrichRecord), rows.length);
 }
 function searchPatients(req: MockRequest) {
   requirePermission(req, 'view_medical_records');
@@ -347,7 +356,7 @@ export const medicalRoutes: RouteDef[] = [
       record.assigned_doctor_id = user.user_id;
       record.status = 'in_progress';
       record.updated_at = nowString();
-      return ok(record);
+      return ok(enrichRecord(record));
     },
   ],
   [
@@ -399,7 +408,7 @@ export const medicalRoutes: RouteDef[] = [
       record.status = status;
       record.updated_at = nowString();
       record.completed_at = status === 'completed' ? nowString() : null;
-      return ok(record);
+      return ok(enrichRecord(record));
     },
   ],
   [
@@ -415,5 +424,5 @@ export const medicalRoutes: RouteDef[] = [
       return ok();
     },
   ],
-  ['GET', '/medical_records/:id', (req) => ok(readRecord(req).record)],
+  ['GET', '/medical_records/:id', (req) => ok(enrichRecord(readRecord(req).record))],
 ];

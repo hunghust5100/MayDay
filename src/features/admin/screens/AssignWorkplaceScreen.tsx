@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 
 import { getErrorMessage } from '@/core/api';
+import { useUnsavedChangesGuard } from '@/shared/hooks';
 import { AppHeader, Button, Card, ErrorState, Screen, Spinner, Text, toast } from '@/shared/ui';
 
 import { WorkplaceFields, type WorkplaceValue } from '../components/WorkplaceFields';
@@ -17,6 +18,11 @@ function AssignForm({ staff }: { staff: Staff }) {
     room_id: staff.room_id,
   });
   const [errors, setErrors] = useState<Partial<Record<keyof WorkplaceValue, string>>>({});
+  const dirty =
+    value.branch_id !== staff.branch_id ||
+    value.department_id !== staff.department_id ||
+    value.room_id !== staff.room_id;
+  const { confirmDialog, allowExit } = useUnsavedChangesGuard(dirty);
 
   const submit = () => {
     if (value.branch_id === null || value.department_id === null) {
@@ -30,6 +36,7 @@ function AssignForm({ staff }: { staff: Staff }) {
       { branch_id: value.branch_id, department_id: value.department_id, room_id: value.room_id },
       {
         onSuccess: () => {
+          allowExit();
           toast.success('Đã cập nhật vị trí công tác.');
           router.back();
         },
@@ -55,6 +62,7 @@ function AssignForm({ staff }: { staff: Staff }) {
         }}
         errors={errors}
       />
+      {confirmDialog}
     </Screen>
   );
 }

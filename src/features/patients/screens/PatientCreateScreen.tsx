@@ -1,8 +1,11 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { View } from 'react-native';
+import { useRef } from 'react';
+import { View, type TextInputInstance } from 'react-native';
 import { applyFieldErrors } from '@/core/api';
 import { canCreatePatient, useSession } from '@/core/auth';
 import { GENDER_OPTIONS } from '@/shared/constants';
+import { useUnsavedChangesGuard } from '@/shared/hooks';
 import {
   DateField,
   FormField,
@@ -29,8 +32,14 @@ const EXTRA_FIELDS = [
 ] as const;
 export function PatientCreateScreen() {
   const router = useRouter();
+  const client = useQueryClient();
   const create = useCreatePatient();
   const { user } = useSession();
+  const phoneRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
+  const yearRef = useRef<TextInputInstance>(null);
+  const extraRefs = useRef<(TextInputInstance | null)[]>([]);
+  const kinPhoneRef = useRef<TextInputInstance>(null);
   const form = useZodForm(patientSchema, {
     defaultValues: {
       full_name: '',
@@ -50,9 +59,12 @@ export function PatientCreateScreen() {
       next_of_kin_phone: '',
     },
   });
+  const { confirmDialog, allowExit } = useUnsavedChangesGuard(form.formState.isDirty);
   const submit = form.handleSubmit((values) =>
     create.mutate(values, {
       onSuccess: (patient) => {
+        allowExit();
+        client.setQueryData(['patients', 'selected', patient.user_id], patient);
         toast.success('Đã tạo bệnh nhân.');
         router.replace(`/doctor/patients/${patient.user_id}`);
       },
@@ -79,17 +91,46 @@ export function PatientCreateScreen() {
         <FormField
           control={form.control}
           name="full_name"
-          render={(field) => <TextField label="Họ và tên" required {...field} />}
+          render={(field) => (
+            <TextField
+              label="Họ và tên"
+              required
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => phoneRef.current?.focus()}
+              {...field}
+            />
+          )}
         />
         <FormField
           control={form.control}
           name="phone"
-          render={(field) => <PhoneField label="Số điện thoại" required {...field} />}
+          render={(field) => (
+            <PhoneField
+              ref={phoneRef}
+              label="Số điện thoại"
+              required
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => passwordRef.current?.focus()}
+              {...field}
+            />
+          )}
         />
         <FormField
           control={form.control}
           name="password"
-          render={(field) => <PasswordField label="Mật khẩu khởi tạo" required {...field} />}
+          render={(field) => (
+            <PasswordField
+              ref={passwordRef}
+              label="Mật khẩu khởi tạo"
+              required
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => yearRef.current?.focus()}
+              {...field}
+            />
+          )}
         />
         <FormField
           control={form.control}
@@ -99,21 +140,46 @@ export function PatientCreateScreen() {
         <FormField
           control={form.control}
           name="year_of_birth"
-          render={(field) => <NumberField label="Năm sinh" maxLength={4} {...field} />}
+          render={(field) => (
+            <NumberField
+              ref={yearRef}
+              label="Năm sinh"
+              maxLength={4}
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => extraRefs.current[0]?.focus()}
+              {...field}
+            />
+          )}
         />
         <Text variant="h3">Thông tin hồ sơ (tùy chọn)</Text>
-        {EXTRA_FIELDS.map(([name, label]) => (
+        {EXTRA_FIELDS.map(([name, label], index) => (
           <FormField
             key={name}
             control={form.control}
             name={name}
-            render={(field) => <TextField label={label} {...field} />}
+            render={(field) => (
+              <TextField
+                ref={(node) => {
+                  extraRefs.current[index] = node;
+                }}
+                label={label}
+                returnKeyType="next"
+                submitBehavior="submit"
+                onSubmitEditing={() =>
+                  index + 1 < EXTRA_FIELDS.length
+                    ? extraRefs.current[index + 1]?.focus()
+                    : kinPhoneRef.current?.focus()
+                }
+                {...field}
+              />
+            )}
           />
         ))}
         <FormField
           control={form.control}
           name="next_of_kin_phone"
-          render={(field) => <PhoneField label="SĐT người nhà" {...field} />}
+          render={(field) => <PhoneField ref={kinPhoneRef} label="SĐT người nhà" {...field} />}
         />
         <FormField
           control={form.control}
@@ -121,6 +187,7 @@ export function PatientCreateScreen() {
           render={(field) => <DateField label="Hạn BHYT" {...field} />}
         />
       </View>
+      {confirmDialog}
     </Screen>
   );
 }

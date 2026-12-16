@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { useRecordDetail } from '@/features/medical-records';
+import { useUnsavedChangesGuard } from '@/shared/hooks';
 import {
   AppHeader,
   Button,
@@ -38,6 +39,8 @@ export function LocationDetailScreen() {
   const record = useRecordDetail(episode.data?.medical_record_id ?? 0);
   const location = locations.data?.find((l) => l.lesion_location_id === locationId);
   const [modal, setModal] = useState<'location' | 'photo' | null>(null);
+  const [modalDirty, setModalDirty] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(12);
   const [photoDraft, setPhotoDraft] = useState<LesionPhoto | undefined>();
   const [confirm, setConfirm] = useState<{ kind: 'location' | 'photo'; id: string } | null>(null);
   const [viewer, setViewer] = useState<number | null>(null);
@@ -51,10 +54,16 @@ export function LocationDetailScreen() {
     target.kind === 'location' ? lesionsApi.deleteLocation(target.id) : lesionsApi.deletePhoto(target.id),
   );
   const writable = record.data?.status === 'pending' || record.data?.status === 'in_progress';
+  const { confirmDialog, allowExit, guardAction } = useUnsavedChangesGuard(modal !== null && modalDirty);
   const close = () => {
-    if (!editLocation.isPending && !savePhoto.isPending) setModal(null);
+    if (editLocation.isPending || savePhoto.isPending) return;
+    guardAction(() => {
+      setModalDirty(false);
+      setModal(null);
+    });
   };
   const rows = photos.data ?? [];
+  const visibleRows = rows.slice(0, visibleCount);
   return (
     <Screen
       header={<AppHeader title="Vị trí tổn thương" onBack={back} />}
@@ -109,10 +118,18 @@ export function LocationDetailScreen() {
           {record.data && !writable && <Text tone="muted">Bệnh án đã đóng. Ảnh và điểm số chỉ đọc.</Text>}
           {writable && (
             <>
-              <Button title="Sửa thông tin vị trí" variant="soft" onPress={() => setModal('location')} />
+              <Button
+                title="Sửa thông tin vị trí"
+                variant="soft"
+                onPress={() => {
+                  setModalDirty(false);
+                  setModal('location');
+                }}
+              />
               <Button
                 title="Thêm ảnh tiến triển"
                 onPress={() => {
+                  setModalDirty(false);
                   setPhotoDraft(undefined);
                   setModal('photo');
                 }}
@@ -164,7 +181,7 @@ export function LocationDetailScreen() {
               description="Chọn ảnh từ kho hoặc tải ảnh mới cho vị trí này."
             />
           ) : (
-            rows.map((photo, index) => (
+            visibleRows.map((photo, index) => (
               <Card key={photo.photo_id} className="gap-3">
                 <Text weight="semibold">{MILESTONES.find((m) => m.value === photo.milestone)?.label}</Text>
                 <ImageThumbnailGrid
@@ -190,6 +207,7 @@ export function LocationDetailScreen() {
                       title="Sửa mốc và điểm số"
                       variant="soft"
                       onPress={() => {
+                        setModalDirty(false);
                         setPhotoDraft(photo);
                         setModal('photo');
                       }}
@@ -203,6 +221,14 @@ export function LocationDetailScreen() {
                 )}
               </Card>
             ))
+          )}
+          {rows.length > visibleCount && (
+            <Button
+              title={`Xem thêm ảnh (còn ${rows.length - visibleCount})`}
+              variant="soft"
+              fullWidth
+              onPress={() => setVisibleCount((c) => c + 12)}
+            />
           )}
           {writable && (
             <Button
@@ -227,12 +253,13 @@ export function LocationDetailScreen() {
         }
         onClose={close}
       >
-        <ScrollView keyboardShouldPersistTaps="handled">
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 16 }}>
           {modal === 'location' && (
             <ObservationForm
               mode="location"
               initial={location}
               loading={editLocation.isPending}
+              onDirtyChange={setModalDirty}
               onCancel={close}
               onSubmit={(values) =>
                 editLocation.mutate(
@@ -244,6 +271,8 @@ export function LocationDetailScreen() {
                   },
                   {
                     onSuccess: () => {
+                      allowExit();
+                      setModalDirty(false);
                       setModal(null);
                       toast.success('Đã cập nhật vị trí.');
                     },
@@ -260,10 +289,13 @@ export function LocationDetailScreen() {
               recordId={episode.data.medical_record_id}
               initial={photoDraft}
               loading={savePhoto.isPending}
+              onDirtyChange={setModalDirty}
               onCancel={close}
               onSubmit={(value) =>
                 savePhoto.mutate(value, {
                   onSuccess: () => {
+                    allowExit();
+                    setModalDirty(false);
                     setModal(null);
                     toast.success('Đã lưu ảnh tiến triển.');
                   },
@@ -273,6 +305,7 @@ export function LocationDetailScreen() {
           )}
         </ScrollView>
       </ContentModal>
+      {confirmDialog}
       <ConfirmDialog
         visible={confirm !== null}
         title={confirm?.kind === 'location' ? 'Xóa vị trí tổn thương?' : 'Gỡ ảnh tiến triển?'}

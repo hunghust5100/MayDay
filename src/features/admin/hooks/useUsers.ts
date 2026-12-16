@@ -13,6 +13,7 @@ export function useUsers(filters: UserFilters) {
   return usePaginatedQuery({
     queryKey: [...USERS, 'list', filters],
     queryFn: ({ page, limit, signal }) => adminApi.users({ ...filters, page, limit }, signal),
+    pageErrorFeedback: true,
   });
 }
 

@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { applyFieldErrors } from '@/core/api';
 import { GENDER_OPTIONS } from '@/shared/constants';
 import { FormField, PasswordField, PhoneField, RadioGroup, SwitchField, TextField, useZodForm } from '@/shared/form';
+import { useUnsavedChangesGuard } from '@/shared/hooks';
 import { AppHeader, Button, Screen, toast } from '@/shared/ui';
 
 import { RoleSelect } from '../components/RoleSelect';
@@ -19,12 +20,14 @@ export function UserCreateScreen() {
     defaultValues: { full_name: '', phone: '', password: '', gender: null, role_id: null, is_active: true },
   });
   const { control } = form;
+  const { confirmDialog, allowExit } = useUnsavedChangesGuard(form.formState.isDirty);
 
   const submit = form.handleSubmit(({ gender, is_active, ...values }) =>
     create.mutate(
       { ...values, gender: gender ?? undefined, is_active: is_active ? 1 : 0 },
       {
         onSuccess: (user) => {
+          allowExit();
           toast.success('Đã thêm người dùng.');
           router.replace(`/admin/users/${user.user_id}`);
         },
@@ -75,6 +78,7 @@ export function UserCreateScreen() {
           )}
         />
       </View>
+      {confirmDialog}
     </Screen>
   );
 }

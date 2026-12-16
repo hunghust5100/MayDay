@@ -7,6 +7,7 @@ export function useRecords(filters: RecordFilters, patientId?: number, enabled =
   return usePaginatedQuery({
     queryKey: ['medical-records', 'list', patientId ?? 'all', filters],
     enabled,
+    pageErrorFeedback: true,
     queryFn: ({ page, limit, signal }) =>
       patientId
         ? recordsApi.history(patientId, page, limit, filters.status, signal)

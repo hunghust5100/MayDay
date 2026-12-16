@@ -39,15 +39,26 @@ function AssignSheet({ roleId, assigned, visible, onClose }: { roleId: number; a
   const { data: permissions = [] } = usePermissions();
   const assign = useAssignPermissions(roleId);
   const [selected, setSelected] = useState<number[]>([]);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const available = permissions.filter((p) => !assigned.includes(p.id));
 
   const close = () => {
     setSelected([]);
+    setConfirmDiscard(false);
     onClose();
   };
 
+  const requestClose = () => {
+    if (assign.isPending) return;
+    if (selected.length > 0) {
+      setConfirmDiscard(true);
+      return;
+    }
+    close();
+  };
+
   return (
-    <BottomSheet visible={visible} onClose={close} title="Cấp quyền" fixedHeight>
+    <BottomSheet visible={visible} onClose={requestClose} title="Cấp quyền" fixedHeight>
       {available.length === 0 ? (
         <EmptyState icon={KeyRound} title="Vai trò đã có tất cả các quyền" className="py-8" />
       ) : (
@@ -76,6 +87,16 @@ function AssignSheet({ roleId, assigned, visible, onClose }: { roleId: number; a
           />
         </View>
       )}
+      <ConfirmDialog
+        visible={confirmDiscard}
+        title="Hủy chọn quyền?"
+        description="Các quyền bạn vừa chọn chưa được cấp."
+        confirmLabel="Thoát"
+        cancelLabel="Tiếp tục chọn"
+        destructive
+        onCancel={() => setConfirmDiscard(false)}
+        onConfirm={close}
+      />
     </BottomSheet>
   );
 }

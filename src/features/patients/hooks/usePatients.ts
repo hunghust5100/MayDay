@@ -6,6 +6,7 @@ export function usePatients(filters: PatientFilters, enabled = true) {
   return usePaginatedQuery({
     queryKey: ['patients', 'search', filters],
     enabled,
+    pageErrorFeedback: true,
     queryFn: ({ page, limit, signal }) => patientsApi.search({ ...filters, page, limit }, signal),
   });
 }

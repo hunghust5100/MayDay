@@ -79,7 +79,7 @@ export function ScoreScale({
                   </Text>
                 )}
                 {item.description && (
-                  <Text variant="tiny" tone="muted" align="center" className="text-[11px]" numberOfLines={2}>
+                  <Text variant="tiny" tone="muted" align="center" numberOfLines={2}>
                     {item.description}
                   </Text>
                 )}

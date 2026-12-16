@@ -1,10 +1,16 @@
 import type { LucideIcon } from 'lucide-react-native';
-import { useState, type ReactNode, type Ref } from 'react';
-import { TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
+import { useCallback, useContext, useRef, useState, type ReactNode, type Ref } from 'react';
+import { Platform, Pressable, StyleSheet, TextInput, View, type PressableInstance, type TextInputInstance, type TextInputProps } from 'react-native';
 
 import { colors } from '@/shared/theme';
 import { Icon } from '@/shared/ui';
+import { ScreenScrollContext, type MeasurableNode } from '@/shared/ui/screen/Screen';
 import { cn } from '@/shared/utils';
+
+const focusRing = StyleSheet.create({
+  primary: { boxShadow: `0px 0px 0px 4px ${colors.primary.soft}` },
+  danger: { boxShadow: `0px 0px 0px 4px ${colors.danger.soft}` },
+});
 
 export type InputProps = Omit<TextInputProps, 'editable'> & {
   ref?: Ref<TextInputInstance>;
@@ -32,9 +38,29 @@ export function Input({
   ...props
 }: InputProps) {
   const [focused, setFocused] = useState(false);
+  const containerRef = useRef<PressableInstance>(null);
+  const innerRef = useRef<TextInputInstance | null>(null);
+  const screenScroll = useContext(ScreenScrollContext);
+
+  const setInputRef = useCallback(
+    (node: TextInputInstance | null) => {
+      innerRef.current = node;
+      if (typeof ref === 'function') ref(node);
+      else if (ref && typeof ref === 'object') {
+        (ref as { current: TextInputInstance | null }).current = node;
+      }
+    },
+    [ref],
+  );
 
   return (
-    <View
+    <Pressable
+      ref={containerRef}
+      accessible={false}
+      disabled={disabled}
+      onPress={() => {
+        if (!disabled) innerRef.current?.focus();
+      }}
       className={cn(
         'min-w-0 flex-row gap-2.5 rounded-input border-[1.5px] border-border bg-surface px-3 roomy:px-4',
         multiline
@@ -45,28 +71,26 @@ export function Input({
         disabled && 'bg-surface-2',
         containerClassName,
       )}
-      style={
-        focused
-          ? { boxShadow: `0px 0px 0px 4px ${invalid ? colors.danger.soft : colors.primary.soft}` }
-          : undefined
-      }
+      style={focused ? (invalid ? focusRing.danger : focusRing.primary) : undefined}
     >
       {leftIcon && <Icon as={leftIcon} size={20} color={focused ? 'primary' : 'muted'} />}
       <TextInput
-        ref={ref}
+        ref={setInputRef}
         editable={!disabled}
         multiline={multiline}
         textAlignVertical={multiline ? 'top' : undefined}
         placeholderTextColor={colors.subtle}
         selectionColor={colors.primary.DEFAULT}
         className={cn(
-          'min-w-0 flex-1 py-0 font-sans text-md text-text outline-none',
+          'min-w-0 flex-1 py-0 font-sans text-md text-text',
+          Platform.OS === 'web' && 'outline-none',
           multiline ? 'min-h-20 roomy:min-h-24' : 'min-h-[44px] py-1.5',
           disabled && 'text-muted',
           className,
         )}
         onFocus={(event) => {
           setFocused(true);
+          screenScroll?.scrollToNode(containerRef.current as unknown as MeasurableNode | null);
           onFocus?.(event);
         }}
         onBlur={(event) => {
@@ -76,6 +100,6 @@ export function Input({
         {...props}
       />
       {right && <View className="shrink-0">{right}</View>}
-    </View>
+    </Pressable>
   );
 }

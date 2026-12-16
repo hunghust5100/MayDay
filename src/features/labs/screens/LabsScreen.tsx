@@ -7,6 +7,7 @@ import { View } from 'react-native';
 import { canEditClinicalRecord, useSession } from '@/core/auth';
 import { RecordSelector } from '@/features/medical-records';
 import { FormField, TextField, useZodForm } from '@/shared/form';
+import { useUnsavedChangesGuard } from '@/shared/hooks';
 import {
   AppHeader,
   Badge,
@@ -59,6 +60,7 @@ export function LabsScreen() {
   });
 
   const { isDirty } = form.formState;
+  const { confirmDialog } = useUnsavedChangesGuard(isDirty);
   const selectRecord = (nextId: number) => {
     if (nextId === recordId || submitting.current) return;
     if (recordId !== null && isDirty) {
@@ -253,6 +255,7 @@ export function LabsScreen() {
           setNextRecordId(null);
         }}
       />
+      {confirmDialog}
     </Screen>
   );
 }

@@ -32,7 +32,7 @@ export function ScoreBarChart({
   data,
   max,
   colorFor,
-  height = 120,
+  height = 132,
   showValues = true,
   className,
 }: ScoreBarChartProps) {
@@ -41,7 +41,7 @@ export function ScoreBarChart({
       {data.map((bar, index) => {
         const empty = bar.value === null;
         const ratio = empty ? 1 : Math.min(Math.max(bar.value! / max, 0), 1);
-        const barHeight = empty ? height * 0.35 : Math.max(height * ratio, 6);
+        const barHeight = empty ? height * 0.35 : Math.max(height * ratio, 8);
         const color = empty ? undefined : (colorFor?.(bar.value!) ?? colors.primary.DEFAULT);
         return (
           <View
@@ -49,22 +49,26 @@ export function ScoreBarChart({
             accessibilityLabel={`${bar.label}: ${empty ? 'chưa có' : bar.value}`}
             className="items-center gap-1.5">
             {showValues && (
-              <Text variant="tiny" weight="bold" tone={empty ? 'subtle' : 'default'}>
+              <Text
+                weight="extrabold"
+                tone={empty ? 'subtle' : 'default'}
+                className="text-base leading-5"
+              >
                 {empty ? '–' : bar.value}
               </Text>
             )}
             <View
               className={cn(
-                'w-[26px] rounded-lg',
+                'w-[30px] rounded-lg roomy:w-[34px]',
                 empty && 'border-[1.5px] border-dashed',
                 empty && (bar.highlight ? 'border-primary bg-primary-soft' : 'border-border'),
               )}
               style={{ height: barHeight, backgroundColor: color }}
             />
             <Text
-              variant="tiny"
+              variant="caption"
               weight={bar.highlight ? 'extrabold' : 'semibold'}
-              className={cn('text-[11px]', bar.highlight ? 'text-primary' : 'text-muted')}>
+              className={bar.highlight ? 'text-primary' : 'text-muted'}>
               {bar.label}
             </Text>
           </View>

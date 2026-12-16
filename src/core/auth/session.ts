@@ -9,6 +9,7 @@ export type SessionUser = {
   display_name: string;
   phone: string;
   role_id: number;
+  avatar_url?: string | null;
 };
 
 export type SessionState =

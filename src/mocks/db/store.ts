@@ -17,6 +17,7 @@ export type UserRow = {
   password: string;
   gender: Gender | null;
   role_id: number;
+  avatar_url?: string | null;
   is_active: 0 | 1;
   /** Tăng lên khi đặt lại mật khẩu → mọi token cũ của tài khoản mất hiệu lực. */
   token_version: number;
@@ -162,6 +163,7 @@ export const toUserInfo = (user: UserRow) => ({
   display_name: shortName(user.full_name),
   phone: user.phone,
   role_id: user.role_id,
+  avatar_url: user.avatar_url ?? null,
 });
 
 /** Một dòng trong danh sách người dùng (admin02). */
@@ -170,6 +172,7 @@ export const toUserListItem = (user: UserRow) => ({
   full_name: user.full_name,
   phone: user.phone,
   role_id: user.role_id,
+  avatar_url: user.avatar_url ?? null,
   is_active: user.is_active,
   created_at: user.created_at,
 });
@@ -182,6 +185,7 @@ export function toPatientProfile(user: UserRow) {
     full_name: user.full_name,
     phone: user.phone,
     role_id: user.role_id,
+    avatar_url: user.avatar_url ?? null,
     is_active: user.is_active,
     gender: user.gender,
     ...patient,
@@ -198,6 +202,7 @@ export function toStaff(user: UserRow) {
     phone: user.phone,
     gender: user.gender,
     role_id: user.role_id,
+    avatar_url: user.avatar_url ?? null,
     branch_id: staff?.branch_id ?? null,
     department_id: staff?.department_id ?? null,
     room_id: staff?.room_id ?? null,

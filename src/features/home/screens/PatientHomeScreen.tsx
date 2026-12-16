@@ -4,7 +4,6 @@ import {
   Bell,
   ClipboardPlus,
   FlaskConical,
-  Images,
   Pill,
   ScanFace,
   UserRoundPen,
@@ -105,7 +104,6 @@ export function PatientHomeScreen() {
               },
               { label: 'Đơn thuốc', icon: Pill, onPress: () => router.push('/patient/prescriptions') },
               { label: 'Xét nghiệm', icon: FlaskConical, onPress: () => router.push('/patient/labs') },
-              { label: 'Kho ảnh', icon: Images, onPress: () => router.push('/patient/media') },
               { label: 'Hồ sơ cá nhân', icon: UserRoundPen, onPress: () => router.push('/patient/profile') },
             ]}
           />

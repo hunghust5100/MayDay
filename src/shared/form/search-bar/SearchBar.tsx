@@ -59,19 +59,24 @@ export function SearchBar({
       autoCorrect={false}
       returnKeyType="search"
       onSubmitEditing={() => searchNow(value.trim())}
-      containerClassName={cn('min-h-[46px] gap-2 roomy:min-h-[50px]', value.length > 0 && 'pr-1 roomy:pr-1', className)}
-      right={value.length > 0 && (
+      containerClassName={cn('min-h-[46px] gap-2 pr-1 roomy:min-h-[50px] roomy:pr-1', className)}
+      right={
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Xóa từ khóa"
-          className="h-11 w-11 items-center justify-center rounded-btn active:bg-surface-2"
+          disabled={value.length === 0}
+          pointerEvents={value.length > 0 ? 'auto' : 'none'}
+          className={cn(
+            'h-11 w-11 items-center justify-center rounded-btn active:bg-surface-2',
+            value.length === 0 && 'opacity-0',
+          )}
           onPress={() => {
             onChange('');
             searchNow('');
           }}>
           <Icon as={X} size={18} color="muted" />
         </Pressable>
-      )}
+      }
     />
   );
 }

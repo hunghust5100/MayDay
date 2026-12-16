@@ -6,6 +6,7 @@ import { View } from 'react-native';
 import { SearchBar } from '@/shared/form';
 import {
   BottomSheet,
+  Chip,
   Icon,
   IconButton,
   ListItem,
@@ -47,6 +48,8 @@ export function AdminUsersScreen() {
     { value: 'locked' as const, label: 'Đã khóa' },
     ...roles.map((role) => ({ value: `role:${role.id}` as const, label: roleTitle(role) })),
   ];
+  const activeFilterLabel =
+    filter !== 'all' ? filterOptions.find((option) => option.value === filter)?.label : undefined;
 
   const go = (href: '/admin/users/new' | '/admin/users/new-staff') => {
     setAdding(false);
@@ -66,6 +69,11 @@ export function AdminUsersScreen() {
       <View className="gap-3 pb-3">
         <SearchBar value={search} onChange={setSearch} onSearch={setKeyword} placeholder="Tìm theo tên, số điện thoại…" />
         <SegmentedControl options={filterOptions} value={filter} onChange={setFilter} />
+        {activeFilterLabel && (
+          <View className="flex-row items-center gap-2">
+            <Chip variant="soft" label={`Lọc: ${activeFilterLabel}`} onRemove={() => setFilter('all')} />
+          </View>
+        )}
       </View>
       <PaginatedList
         {...listProps}

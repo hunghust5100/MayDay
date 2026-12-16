@@ -13,6 +13,14 @@ const badge = tv({
     label: 'min-w-0 shrink font-sans-semibold text-xs',
   },
   variants: {
+    size: {
+      sm: {},
+      md: {
+        base: 'min-h-[30px] gap-2 px-3 py-1',
+        dot: 'h-2 w-2',
+        label: 'font-sans-bold text-sm',
+      },
+    },
     tone: {
       neutral: { base: 'bg-neutral-soft', dot: 'bg-neutral-strong', label: 'text-neutral-strong' },
       primary: { base: 'bg-primary-soft', dot: 'bg-primary-strong', label: 'text-primary-strong' },
@@ -22,19 +30,20 @@ const badge = tv({
       info: { base: 'bg-info-soft', dot: 'bg-info-strong', label: 'text-info-strong' },
     },
   },
-  defaultVariants: { tone: 'neutral' },
+  defaultVariants: { tone: 'neutral', size: 'sm' },
 });
 
 export type BadgeProps = {
   label: string;
   tone?: Tone;
+  size?: 'sm' | 'md';
   /** Chấm tròn phía trước nhãn (mặc định có). */
   dot?: boolean;
   className?: string;
 };
 
-export function Badge({ label, tone = 'neutral', dot = true, className }: BadgeProps) {
-  const styles = badge({ tone });
+export function Badge({ label, tone = 'neutral', size = 'sm', dot = true, className }: BadgeProps) {
+  const styles = badge({ tone, size });
   return (
     <View className={styles.base({ className })}>
       {dot && <View className={styles.dot()} />}

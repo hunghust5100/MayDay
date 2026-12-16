@@ -19,6 +19,13 @@ export function useUploadMedia() {
     onSuccess: () => client.invalidateQueries({ queryKey: ['media', 'library'] }),
   });
 }
+export function useRenameMedia() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, fileName }: { id: string; fileName: string }) => mediaApi.rename(id, fileName),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['media'] }),
+  });
+}
 export function useDeleteMedia() {
   const client = useQueryClient();
   return useMutation({

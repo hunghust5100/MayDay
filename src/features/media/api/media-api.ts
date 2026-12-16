@@ -22,6 +22,12 @@ export const mediaApi = {
     const form = await createFormData({ ...context, media_type: 'image' }, { file });
     return normalizeAttachment(await api.upload<MediaAttachment>('/image-attachments/upload', form));
   },
+  rename: async (id: string, fileName: string) =>
+    normalizeAttachment(
+      await api.patch<MediaAttachment>(`/image-attachments/${encodeURIComponent(id)}`, {
+        file_name: fileName,
+      }),
+    ),
   remove: (id: string) => api.delete(`/image-attachments/${encodeURIComponent(id)}`),
   answerImages: async (answerId: number, signal?: AbortSignal) =>
     (await api.get<AnswerImage[]>(`/answer-images/${answerId}`, { signal })).map((row) => ({

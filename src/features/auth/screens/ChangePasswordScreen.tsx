@@ -1,9 +1,11 @@
 import { useRouter } from 'expo-router';
 import { Info, Lock } from 'lucide-react-native';
-import { View } from 'react-native';
+import { useRef } from 'react';
+import { View, type TextInputInstance } from 'react-native';
 
 import { applyFieldErrors } from '@/core/api';
 import { FormField, PasswordField, useZodForm } from '@/shared/form';
+import { useUnsavedChangesGuard } from '@/shared/hooks';
 import { AppHeader, Button, Card, Icon, Screen, Text, toast } from '@/shared/ui';
 
 import { useChangePassword } from '../hooks/useAuthMutations';
@@ -13,13 +15,19 @@ import { changePasswordSchema } from '../schemas';
 export function ChangePasswordScreen() {
   const router = useRouter();
   const change = useChangePassword();
+  const newPasswordRef = useRef<TextInputInstance>(null);
+  const confirmPasswordRef = useRef<TextInputInstance>(null);
   const form = useZodForm(changePasswordSchema, {
     defaultValues: { old_password: '', new_password: '', confirm_password: '' },
   });
+  const { confirmDialog, allowExit } = useUnsavedChangesGuard(form.formState.isDirty);
 
   const submit = form.handleSubmit((values) =>
     change.mutate(values, {
-      onSuccess: () => toast.success('Đổi mật khẩu thành công. Vui lòng đăng nhập lại.'),
+      onSuccess: () => {
+        allowExit();
+        toast.success('Đổi mật khẩu thành công. Vui lòng đăng nhập lại.');
+      },
       onError: (error) =>
         applyFieldErrors(error, form.setError, {
           '3009': ['old_password', 'Mật khẩu hiện tại không đúng'],
@@ -41,23 +49,52 @@ export function ChangePasswordScreen() {
         <FormField
           control={form.control}
           name="old_password"
-          render={(field) => <PasswordField label="Mật khẩu hiện tại" leftIcon={Lock} autoComplete="current-password" {...field} />}
+          render={(field) => (
+            <PasswordField
+              label="Mật khẩu hiện tại"
+              leftIcon={Lock}
+              autoComplete="current-password"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => newPasswordRef.current?.focus()}
+              {...field}
+            />
+          )}
         />
         <FormField
           control={form.control}
           name="new_password"
           render={(field) => (
-            <PasswordField label="Mật khẩu mới" leftIcon={Lock} placeholder="Tối thiểu 6 ký tự" autoComplete="new-password" {...field} />
+            <PasswordField
+              ref={newPasswordRef}
+              label="Mật khẩu mới"
+              leftIcon={Lock}
+              placeholder="Tối thiểu 6 ký tự"
+              autoComplete="new-password"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => confirmPasswordRef.current?.focus()}
+              {...field}
+            />
           )}
         />
         <FormField
           control={form.control}
           name="confirm_password"
           render={(field) => (
-            <PasswordField label="Nhập lại mật khẩu mới" leftIcon={Lock} autoComplete="new-password" {...field} />
+            <PasswordField
+              ref={confirmPasswordRef}
+              label="Nhập lại mật khẩu mới"
+              leftIcon={Lock}
+              autoComplete="new-password"
+              returnKeyType="go"
+              onSubmitEditing={() => submit()}
+              {...field}
+            />
           )}
         />
       </View>
+      {confirmDialog}
     </Screen>
   );
 }

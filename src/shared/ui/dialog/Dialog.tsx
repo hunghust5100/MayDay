@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { shadowStyle } from '@/shared/theme';
 
+import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
 import { Button } from '../button/Button';
 import { Icon } from '../icon/Icon';
 import { Text } from '../text/Text';
@@ -35,6 +36,8 @@ export function Dialog({
   actions,
 }: DialogProps) {
   const insets = useSafeAreaInsets();
+  const { keyboardHeight } = useKeyboardHeight();
+  const bottomPad = Platform.OS === 'android' && keyboardHeight > 0 ? keyboardHeight : insets.bottom;
   return (
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       <KeyboardAvoidingView
@@ -42,7 +45,7 @@ export function Dialog({
         className="flex-1 items-center justify-center px-3 roomy:px-4"
         style={{
           paddingTop: insets.top + 8,
-          paddingBottom: insets.bottom + 8,
+          paddingBottom: bottomPad + 8,
           paddingLeft: insets.left ? insets.left + 12 : undefined,
           paddingRight: insets.right ? insets.right + 12 : undefined,
         }}

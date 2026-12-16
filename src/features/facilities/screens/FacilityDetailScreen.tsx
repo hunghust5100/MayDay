@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { FormField, SelectField, TextField, useZodForm } from '@/shared/form';
+import { useUnsavedChangesGuard } from '@/shared/hooks';
 import {
   AppHeader,
   Button,
@@ -38,6 +39,7 @@ function FacilityForm({ kind, row }: { kind: FacilityKind; row?: Facility }) {
       parentId: row && 'branch_id' in row ? row.branch_id : row && 'department_id' in row ? row.department_id : null,
     },
   });
+  const { confirmDialog, allowExit, guardAction } = useUnsavedChangesGuard(editing && form.formState.isDirty);
   const submit = form.handleSubmit(({ name, address, phone, description, parentId }) =>
     save.mutate(
       {
@@ -51,9 +53,13 @@ function FacilityForm({ kind, row }: { kind: FacilityKind; row?: Facility }) {
       },
       {
         onSuccess: (result) => {
+          allowExit();
           toast.success('Đã lưu thông tin cơ sở.');
           if (!row) router.replace(`/admin/facilities/${kind}/${result.id}`);
-          else setEditing(false);
+          else {
+            form.reset(form.getValues());
+            setEditing(false);
+          }
         },
       },
     ),
@@ -164,10 +170,12 @@ function FacilityForm({ kind, row }: { kind: FacilityKind; row?: Facility }) {
                 title="Hủy sửa"
                 variant="ghost"
                 disabled={save.isPending}
-                onPress={() => {
-                  form.reset();
-                  setEditing(false);
-                }}
+                onPress={() =>
+                  guardAction(() => {
+                    form.reset();
+                    setEditing(false);
+                  })
+                }
               />
             )}
           </>
@@ -187,12 +195,14 @@ function FacilityForm({ kind, row }: { kind: FacilityKind; row?: Facility }) {
         onConfirm={() =>
           remove.mutate(undefined, {
             onSuccess: () => {
+              allowExit();
               toast.success('Đã xóa.');
               router.back();
             },
           })
         }
       />
+      {confirmDialog}
     </Screen>
   );
 }
@@ -206,7 +216,7 @@ function ExistingFacility({ kind, id }: { kind: FacilityKind; id: number }) {
       </Screen>
     );
   return query.data ? (
-    <FacilityForm key={`${kind}-${id}-${query.data.updated_at}`} kind={kind} row={query.data} />
+    <FacilityForm key={`${kind}-${id}`} kind={kind} row={query.data} />
   ) : (
     <EmptyState title="Không tìm thấy" />
   );
