@@ -34,7 +34,10 @@ export function LesionsScreen() {
   const episodes = useEpisodes(recordId ?? undefined);
   const record = useRecordDetail(recordId ?? 0);
   const create = useLesionMutation((body: EpisodeInput) => lesionsApi.createEpisode(body));
-  const writable = record.data?.status === 'pending' || record.data?.status === 'in_progress';
+  const writable =
+    record.data?.status === 'pending' ||
+    record.data?.status === 'in_progress' ||
+    record.data?.status === 'draft';
   const { confirmDialog, allowExit, guardAction } = useUnsavedChangesGuard(open && modalDirty);
   const closeModal = () => {
     if (create.isPending) return;

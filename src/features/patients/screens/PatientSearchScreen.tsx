@@ -73,7 +73,7 @@ export function PatientSearchScreen() {
   };
   return (
     <Screen scroll={false} header={
-      <ScreenTitle title="Bệnh nhân" right={user && canCreatePatient(user.role_id) && (
+      <ScreenTitle title="Bệnh nhân" right={user && canCreatePatient(user.role_id, user.role_name) && (
         <IconButton icon={UserPlus} variant="soft" accessibilityLabel="Thêm bệnh nhân" onPress={() => router.push('/doctor/patients/new')} />
       )} />
     }>

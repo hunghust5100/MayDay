@@ -12,7 +12,7 @@ import { formatPhone } from '@/shared/utils';
 
 import { AvatarPickerSheet } from '../components/AvatarPickerSheet';
 import { MenuItem } from '../components/MenuItem';
-import { useUpdateAvatar } from '../hooks/useProfile';
+import { useEmployeeProfile, useUpdateAvatar } from '../hooks/useProfile';
 
 /** Tab "Tài khoản" — dùng chung cho bệnh nhân, nhân viên y tế và admin. */
 export function AccountScreen() {
@@ -20,12 +20,13 @@ export function AccountScreen() {
   const auth = useSession();
   const logout = useLogout();
   const updateAvatar = useUpdateAvatar();
+  const employee = useEmployeeProfile();
   const [confirming, setConfirming] = useState(false);
   const [avatarSheet, setAvatarSheet] = useState(false);
   if (auth.status !== 'signedIn') return null;
 
   const { user } = auth;
-  const group = getRoleGroup(user.role_id);
+  const group = getRoleGroup(user.role_id, user.role_name);
 
   return (
     <Screen header={<ScreenTitle title="Tài khoản" />}>
@@ -49,7 +50,12 @@ export function AccountScreen() {
           <Text variant="caption" tone="muted">
             {formatPhone(user.phone)}
           </Text>
-          <Badge label={ROLE_GROUP_LABELS[group]} tone="primary" dot={false} className="mt-1" />
+          <View className="mt-1 flex-row flex-wrap items-center gap-1.5">
+            <Badge label={ROLE_GROUP_LABELS[group]} tone="primary" dot={false} />
+            {group !== 'patient' && employee.data?.branch_id ? (
+              <Badge label={`Chi nhánh #${employee.data.branch_id}`} tone="neutral" dot={false} />
+            ) : null}
+          </View>
         </View>
       </Card>
 
@@ -105,7 +111,7 @@ export function AccountScreen() {
         hasAvatar={Boolean(user.avatar_url)}
         loading={updateAvatar.isPending}
         onClose={() => setAvatarSheet(false)}
-        onSelect={(avatarUrl) => updateAvatar.mutate(avatarUrl)}
+        onSelect={(file) => updateAvatar.mutate(file)}
       />
     </Screen>
   );

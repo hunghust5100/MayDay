@@ -51,7 +51,12 @@ export function ResetPasswordScreen() {
 
   const submit = form.handleSubmit((values) =>
     reset.mutate(
-      { phone, ...values },
+      {
+        phone_number: phone,
+        reset_token: values.otp,
+        new_password: values.new_password,
+        confirm_password: values.confirm_password,
+      },
       {
         onSuccess: () => {
           allowExit();

@@ -2,7 +2,6 @@ import { isRunningInExpoGo } from 'expo';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
-import { env } from '@/core/config';
 import { secureStorage } from '@/core/storage';
 
 export { getPushTransport } from './push-transport';
@@ -12,7 +11,7 @@ export type PushBinding = { userId: number; scope: string; token: string };
 
 export const pushDevice = Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : null;
 export const pushAvailable = Boolean(
-  pushDevice && !env.apiMock && !isRunningInExpoGo() && Constants.expoConfig?.extra?.firebasePush?.[pushDevice],
+  pushDevice && !isRunningInExpoGo() && Constants.expoConfig?.extra?.firebasePush?.[pushDevice],
 );
 
 export function loadPushBinding() {

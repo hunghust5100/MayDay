@@ -1,10 +1,10 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Lock } from 'lucide-react-native';
+import { Lock, UserRound } from 'lucide-react-native';
 import { useEffect, useRef } from 'react';
 import { Pressable, View, type TextInputInstance } from 'react-native';
 
 import { applyFieldErrors } from '@/core/api';
-import { Checkbox, FormField, PasswordField, PhoneField, useZodForm } from '@/shared/form';
+import { Checkbox, FormField, PasswordField, TextField, useZodForm } from '@/shared/form';
 import { Button, Text } from '@/shared/ui';
 
 import { AuthScaffold } from '../components/AuthScaffold';
@@ -18,21 +18,26 @@ export function LoginScreen() {
   const { phone: presetPhone } = useLocalSearchParams<{ phone?: string }>();
   const login = useLogin();
   const form = useZodForm(loginSchema, {
-    defaultValues: { phone: presetPhone ?? '', password: '', remember: true },
+    defaultValues: { login_identifier: presetPhone ?? '', password: '', remember: true },
   });
 
   useEffect(() => {
-    if (presetPhone) form.reset({ phone: presetPhone, password: '', remember: form.getValues('remember') });
+    if (presetPhone) {
+      form.reset({ login_identifier: presetPhone, password: '', remember: form.getValues('remember') });
+    }
   }, [presetPhone, form]);
 
   const submit = form.handleSubmit((values) =>
-    !login.isPending && login.mutate(values, {
+    !login.isPending &&
+    login.mutate(values, {
       onError: (error) =>
         applyFieldErrors(error, form.setError, {
-          '2004': ['phone', 'Số điện thoại không hợp lệ'],
-          '3007': ['phone', 'Số điện thoại chưa được đăng ký'],
+          '1006': ['login_identifier', 'Thông tin đăng nhập không hợp lệ'],
+          '1007': ['password', 'Tài khoản hoặc mật khẩu không đúng'],
+          '2004': ['login_identifier', 'Số điện thoại không hợp lệ'],
+          '3007': ['login_identifier', 'Tài khoản chưa được đăng ký'],
           '3008': ['password', 'Mật khẩu không đúng'],
-          '3101': ['phone', 'Tài khoản đã bị khóa. Vui lòng liên hệ cơ sở khám.'],
+          '3101': ['login_identifier', 'Tài khoản đã bị khóa. Vui lòng liên hệ cơ sở khám.'],
         }),
     }),
   );
@@ -57,10 +62,15 @@ export function LoginScreen() {
       <View className="gap-3 roomy:gap-[18px]">
         <FormField
           control={form.control}
-          name="phone"
+          name="login_identifier"
           render={(field) => (
-            <PhoneField
-              label="Số điện thoại"
+            <TextField
+              label="Số điện thoại hoặc tên đăng nhập"
+              leftIcon={UserRound}
+              placeholder="VD: 0912345678"
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="username"
               returnKeyType="next"
               submitBehavior="submit"
               onSubmitEditing={() => passwordRef.current?.focus()}
@@ -95,7 +105,7 @@ export function LoginScreen() {
             accessibilityRole="link"
             hitSlop={8}
             onPress={() =>
-              router.push({ pathname: '/forgot-password', params: { phone: form.getValues('phone') } })
+              router.push({ pathname: '/forgot-password', params: { phone: form.getValues('login_identifier') } })
             }
           >
             <Text variant="caption" weight="semibold" tone="primary">

@@ -27,7 +27,14 @@ import {
 } from '@/shared/ui';
 import { addDays, formatDate, parseApiDate, toApiDate, weekdayShort } from '@/shared/utils';
 
-import { useCreateUas7Score, useUas7Eligibility, useUas7History } from '../hooks/useUas7';
+import {
+  useCreateUas7Cycle,
+  useCreateUas7Score,
+  useUas7Cycles,
+  useUas7Eligibility,
+  useUas7History,
+  useUpdateUas7Score,
+} from '../hooks/useUas7';
 import { uas7Schema, type Uas7FormValues } from '../schemas';
 
 const ISS7_LEVELS: readonly ScoreLevel[] = [
@@ -63,11 +70,15 @@ function dailyTone(score: number): Tone {
 export function Uas7Screen() {
   const router = useRouter();
   const auth = useSession();
-  const patientId = auth.status === 'signedIn' ? auth.user.user_id : undefined;
+  const patientId = auth.status === 'signedIn' ? (auth.user.person_id ?? auth.user.user_id) : undefined;
 
   const eligibility = useUas7Eligibility(Boolean(patientId));
   const history = useUas7History(patientId);
+  const cycles = useUas7Cycles(patientId);
   const submitMutation = useCreateUas7Score();
+  const updateMutation = useUpdateUas7Score();
+  const createCycleMutation = useCreateUas7Cycle(patientId);
+  const [editingToday, setEditingToday] = useState(false);
 
   const todayKey = toApiDate(new Date());
 
@@ -135,6 +146,23 @@ export function Uas7Screen() {
   }
 
   const onSubmit = form.handleSubmit((values: Uas7FormValues) => {
+    if (todayScore && editingToday) {
+      updateMutation.mutate(
+        {
+          scoreId: todayScore.id,
+          iss7: values.iss7,
+          hss7: values.hss7,
+          note: values.note?.trim() || undefined,
+        },
+        {
+          onSuccess: () => {
+            setEditingToday(false);
+            form.reset({ note: '' });
+          },
+        },
+      );
+      return;
+    }
     const recordId = eligibility.data?.medical_record_id;
     if (!recordId) return;
     submitMutation.mutate(
@@ -162,7 +190,7 @@ export function Uas7Screen() {
           <Spinner />
         ) : history.isError ? (
           <ErrorState title="Chưa tải được điểm hôm nay" onRetry={() => void history.refetch()} />
-        ) : todayScore ? (
+        ) : todayScore && !editingToday ? (
           <Card padding="lg" className="gap-2 border-success/30 bg-success-soft">
             <View className="flex-row flex-wrap items-center justify-between gap-2">
               <View className="flex-row items-center gap-2">
@@ -175,19 +203,35 @@ export function Uas7Screen() {
             </View>
             <Text variant="caption" tone="success">
               Ngứa (ISS7): {todayScore.iss7} · Sẩn phù (HSS7): {todayScore.hss7}
+              {eligibility.data?.current_day_in_cycle ? ` · Ngày ${eligibility.data.current_day_in_cycle}/7` : ''}
             </Text>
             {todayScore.note && (
               <Text variant="caption" tone="muted">
                 Ghi chú: {todayScore.note}
               </Text>
             )}
+            <Button
+              title="Cập nhật điểm hôm nay"
+              variant="soft"
+              size="sm"
+              className="mt-1 self-start"
+              onPress={() => {
+                form.reset({
+                  iss7: todayScore.iss7,
+                  hss7: todayScore.hss7,
+                  note: todayScore.note ?? '',
+                });
+                setEditingToday(true);
+              }}
+            />
           </Card>
         ) : eligibility.data?.eligible ? (
           <Card padding="lg" className="gap-3 roomy:gap-4">
             <View className="gap-1">
-              <Text variant="h2">Chấm điểm hôm nay</Text>
+              <Text variant="h2">{editingToday ? 'Cập nhật điểm hôm nay' : 'Chấm điểm hôm nay'}</Text>
               <Text variant="caption" tone="muted">
                 Ngày {formatDate(todayKey)} · Bệnh án #{eligibility.data.medical_record_id}
+                {eligibility.data.current_day_in_cycle ? ` · Ngày ${eligibility.data.current_day_in_cycle}/7 chu kỳ` : ''}
               </Text>
             </View>
 
@@ -237,22 +281,47 @@ export function Uas7Screen() {
               )}
             />
 
-            <Button
-              title={submitMutation.isPending ? 'Đang gửi...' : 'Gửi kết quả hôm nay'}
-              fullWidth
-              loading={submitMutation.isPending}
-              onPress={() => void onSubmit()}
-            />
+            <View className="gap-2">
+              <Button
+                title={
+                  submitMutation.isPending || updateMutation.isPending
+                    ? 'Đang gửi...'
+                    : editingToday
+                      ? 'Lưu cập nhật'
+                      : 'Gửi kết quả hôm nay'
+                }
+                fullWidth
+                loading={submitMutation.isPending || updateMutation.isPending}
+                onPress={() => void onSubmit()}
+              />
+              {editingToday && (
+                <Button
+                  title="Hủy chỉnh sửa"
+                  variant="ghost"
+                  size="sm"
+                  onPress={() => setEditingToday(false)}
+                />
+              )}
+            </View>
           </Card>
         ) : (
-          <Card padding="lg" className="border-warning/40 bg-warning-soft">
+          <Card padding="lg" className="gap-2 border-warning/40 bg-warning-soft">
             <Text weight="semibold" tone="warning">
               Chưa đủ điều kiện chấm điểm UAS7
             </Text>
-            <Text variant="caption" tone="muted" className="mt-1">
-              Bạn cần có bệnh án mề đay mạn tính đang chờ tiếp nhận hoặc đang điều trị để ghi nhận điểm hằng
-              ngày.
+            <Text variant="caption" tone="muted">
+              Bạn cần có bệnh án mề đay mạn tính đang hoạt động và chu kỳ 7 ngày để ghi nhận điểm hằng ngày.
             </Text>
+            {patientId && (cycles.data?.length ?? 0) === 0 && (
+              <Button
+                title="Bắt đầu chu kỳ 7 ngày"
+                variant="soft"
+                size="sm"
+                className="self-start"
+                loading={createCycleMutation.isPending}
+                onPress={() => createCycleMutation.mutate(todayKey)}
+              />
+            )}
           </Card>
         )}
 

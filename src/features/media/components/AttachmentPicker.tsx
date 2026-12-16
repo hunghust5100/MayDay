@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, View } from 'react-native';
 
-import { ROLE_IDS, useSession } from '@/core/auth';
+import { isPatientUser, useSession } from '@/core/auth';
 import { SearchBar } from '@/shared/form';
 import { removeDiacritics } from '@/shared/utils';
 import {
@@ -37,11 +37,14 @@ export function AttachmentPicker({
   max?: number;
 }) {
   const { user } = useSession();
-  const isPatient = user?.role_id === ROLE_IDS.PATIENT;
+  const isPatient = isPatientUser(user);
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [uploading, setUploading] = useState(false);
-  const library = useMedia(open && !disabled && !isPatient ? user?.user_id : undefined);
+  const library = useMedia(
+    open && !disabled && !isPatient ? user?.user_id : undefined,
+    context?.medical_record_id,
+  );
   const [viewer, setViewer] = useState<number | null>(null);
   const latest = useRef(value);
   useEffect(() => {

@@ -3,7 +3,7 @@ import { File, Paths } from 'expo-file-system';
 import { AppState, Platform } from 'react-native';
 
 import { queryClient } from '@/core/api';
-import { ROLE_IDS, session } from '@/core/auth';
+import { isPatientUser, session } from '@/core/auth';
 import { env } from '@/core/config';
 import { secureStorage } from '@/core/storage';
 import { canKeepOffline, OFFLINE_MAX_SIZE, OFFLINE_TTL, selectOfflineEntries, type OfflineEntry } from '@/core/storage/offline-snapshot';
@@ -17,11 +17,15 @@ type Snapshot = { scope: string; entries: OfflineEntry[] };
 function currentOwner() {
   const auth = session.getState();
   if (auth.status !== 'signedIn' || !session.isRemembered()) return null;
-  return { token: auth.token, id: auth.user.user_id, patient: auth.user.role_id === ROLE_IDS.PATIENT };
+  return {
+    token: auth.token,
+    id: auth.user.person_id ?? auth.user.user_id,
+    patient: isPatientUser(auth.user),
+  };
 }
 
 async function scope(token: string) {
-  return digestStringAsync(CryptoDigestAlgorithm.SHA256, JSON.stringify([env.apiUrl, env.apiMock, token]));
+  return digestStringAsync(CryptoDigestAlgorithm.SHA256, JSON.stringify([env.apiUrl, token]));
 }
 
 async function clearSnapshot() {

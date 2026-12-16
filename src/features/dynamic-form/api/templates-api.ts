@@ -4,10 +4,15 @@ import type {
   CreateQuestionRequest,
   CreateSectionRequest,
   CreateTemplateRequest,
+  Flag,
+  OptionInput,
+  QuestionOption,
   QuestionResult,
   SectionResult,
   TemplateDetail,
   TemplateFilters,
+  TemplateQuestion,
+  TemplateSection,
   TemplateSummary,
   UpdateQuestionRequest,
   UpdateSectionRequest,
@@ -17,29 +22,138 @@ import type {
 const segment = encodeURIComponent;
 type Empty = Record<string, never>;
 
+const toFlag = (v: unknown): Flag => (v === true || v === 1 || v === '1' ? 1 : 0);
+const toBool = (v: unknown): boolean | undefined => (v === undefined ? undefined : v === true || v === 1 || v === '1');
+
+function normalizeOption(raw: QuestionOption): QuestionOption {
+  return {
+    ...raw,
+    trigger_image_upload: toFlag(raw.trigger_image_upload),
+  };
+}
+
+function normalizeQuestion(raw: TemplateQuestion): TemplateQuestion {
+  return {
+    ...raw,
+    is_required: toFlag(raw.is_required),
+    allow_image: toFlag(raw.allow_image),
+    options: Array.isArray(raw.options) ? raw.options.map(normalizeOption) : [],
+  };
+}
+
+function normalizeSection(raw: TemplateSection): TemplateSection {
+  return {
+    ...raw,
+    is_required: toFlag(raw.is_required),
+    questions: Array.isArray(raw.questions) ? raw.questions.map(normalizeQuestion) : [],
+  };
+}
+
+function normalizeTemplateSummary(raw: TemplateSummary): TemplateSummary {
+  return {
+    ...raw,
+    is_active: toFlag(raw.is_active),
+  };
+}
+
+function normalizeTemplateDetail(raw: TemplateDetail): TemplateDetail {
+  return {
+    ...raw,
+    is_active: toFlag(raw.is_active),
+    sections: Array.isArray(raw.sections) ? raw.sections.map(normalizeSection) : [],
+  };
+}
+
+function mapOptionsToBackend(options?: (Omit<OptionInput, 'id'> | (Omit<OptionInput, 'order'> & { order?: number }))[]) {
+  return options?.map((opt, idx) => ({
+    ...opt,
+    order: opt.order ?? idx + 1,
+    trigger_image_upload: toBool(opt.trigger_image_upload) ?? false,
+  }));
+}
+
 export const templatesApi = {
-  list: ({ signal, ...query }: TemplateFilters & { page: number; limit: number; signal?: AbortSignal }) =>
-    api.getPage<TemplateSummary>('/templates/all', { query, signal }),
+  list: async ({ signal, ...query }: TemplateFilters & { page: number; limit: number; signal?: AbortSignal }) => {
+    const res = await api.getPage<TemplateSummary>('/templates/all', {
+      query: {
+        page: query.page,
+        limit: query.limit,
+        is_active: query.is_active === undefined ? undefined : Boolean(query.is_active),
+      },
+      signal,
+    });
+    return { ...res, items: res.items.map(normalizeTemplateSummary) };
+  },
+
   getDetail: async (id: string, signal?: AbortSignal) => {
-    const template = await api.get<TemplateDetail>(`/templates/${segment(id)}`, { signal });
+    const raw = await api.get<TemplateDetail>(`/templates/${segment(id)}`, { signal });
     // The shared read endpoint also serves legacy clinical fixtures. They are not editable builder DTOs.
-    if (!template || typeof template.version !== 'string' || !Array.isArray(template.sections) ||
-      template.sections.some((section) => typeof section.section_id !== 'number' || !Array.isArray(section.questions) ||
-        section.questions.some((question) => !Array.isArray(question.options)))) {
+    if (
+      !raw ||
+      typeof raw.version !== 'string' ||
+      !Array.isArray(raw.sections) ||
+      raw.sections.some((section) => typeof section.section_id !== 'number' || !Array.isArray(section.questions))
+    ) {
       throw new ApiError('BAD_RESPONSE', { serverMessage: 'Template does not support the builder contract' });
     }
-    return template;
+    return normalizeTemplateDetail(raw);
   },
-  createTemplate: (body: CreateTemplateRequest) => api.post<TemplateSummary>('/templates', body),
-  updateTemplate: (id: string, body: UpdateTemplateRequest) => api.put<TemplateSummary>(`/templates/${segment(id)}`, body),
+
+  createTemplate: async (body: CreateTemplateRequest) =>
+    normalizeTemplateSummary(
+      await api.post<TemplateSummary>('/templates', {
+        ...body,
+        is_active: toBool(body.is_active),
+      }),
+    ),
+
+  updateTemplate: async (id: string, body: UpdateTemplateRequest) =>
+    normalizeTemplateSummary(
+      await api.put<TemplateSummary>(`/templates/${segment(id)}`, {
+        ...body,
+        is_active: toBool(body.is_active),
+      }),
+    ),
+
   deleteTemplate: (id: string) => api.delete<Empty>(`/templates/${segment(id)}`),
-  createSection: (templateId: string, body: CreateSectionRequest) =>
-    api.post<SectionResult>(`/templates/${segment(templateId)}/sections`, body),
-  updateSection: (id: number, body: UpdateSectionRequest) => api.put<SectionResult>(`/templates/sections/${id}`, body),
+
+  createSection: async (templateId: string, body: CreateSectionRequest) => {
+    const raw = await api.post<SectionResult>(`/templates/${segment(templateId)}/sections`, {
+      ...body,
+      is_required: toBool(body.is_required),
+    });
+    return { ...raw, is_required: toFlag(raw.is_required) };
+  },
+
+  updateSection: async (id: number, body: UpdateSectionRequest) => {
+    const raw = await api.put<SectionResult>(`/templates/sections/${id}`, {
+      ...body,
+      is_required: toBool(body.is_required),
+    });
+    return { ...raw, is_required: toFlag(raw.is_required) };
+  },
+
   deleteSection: (id: number) => api.delete<Empty>(`/templates/sections/${id}`),
-  createQuestion: (sectionId: number, body: CreateQuestionRequest) =>
-    api.post<QuestionResult>(`/templates/sections/${sectionId}/questions`, body),
-  updateQuestion: (id: string, body: UpdateQuestionRequest) =>
-    api.put<QuestionResult>(`/templates/questions/${segment(id)}`, body),
+
+  createQuestion: async (sectionId: number, body: CreateQuestionRequest) => {
+    const raw = await api.post<QuestionResult>(`/templates/sections/${sectionId}/questions`, {
+      ...body,
+      is_required: toBool(body.is_required),
+      allow_image: toBool(body.allow_image),
+      options: mapOptionsToBackend(body.options),
+    });
+    return { ...normalizeQuestion(raw), section_id: raw.section_id };
+  },
+
+  updateQuestion: async (id: string, body: UpdateQuestionRequest) => {
+    const raw = await api.put<QuestionResult>(`/templates/questions/${segment(id)}`, {
+      ...body,
+      is_required: toBool(body.is_required),
+      allow_image: toBool(body.allow_image),
+      options: mapOptionsToBackend(body.options),
+    });
+    return { ...normalizeQuestion(raw), section_id: raw.section_id };
+  },
+
   deleteQuestion: (id: string) => api.delete<Empty>(`/templates/questions/${segment(id)}`),
 };

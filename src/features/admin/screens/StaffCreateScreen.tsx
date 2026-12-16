@@ -4,7 +4,6 @@ import { useWatch } from 'react-hook-form';
 import { View } from 'react-native';
 
 import { applyFieldErrors } from '@/core/api';
-import { ROLE_IDS } from '@/core/auth';
 import { GENDER_OPTIONS } from '@/shared/constants';
 import { FormField, PasswordField, PhoneField, RadioGroup, TextField, useZodForm } from '@/shared/form';
 import { useUnsavedChangesGuard } from '@/shared/hooks';
@@ -15,7 +14,7 @@ import { WorkplaceFields } from '../components/WorkplaceFields';
 import { useCreateStaff } from '../hooks/useUsers';
 import { createStaffSchema } from '../schemas';
 
-/** auth07 — Admin tạo tài khoản nhân viên y tế kèm vị trí công tác. */
+/** auth07 — Admin tạo tài khoản nhân viên y tế kèm chi nhánh công tác. */
 export function StaffCreateScreen() {
   const router = useRouter();
   const create = useCreateStaff();
@@ -27,78 +26,102 @@ export function StaffCreateScreen() {
       gender: null,
       role_id: null,
       branch_id: null,
-      department_id: null,
-      room_id: null,
     },
   });
   const { control, formState } = form;
-  const { confirmDialog, allowExit } = useUnsavedChangesGuard(formState.isDirty);
-  const [branchId, departmentId, roomId] = useWatch({ control, name: ['branch_id', 'department_id', 'room_id'] });
+  const { confirmDialog, allowExit } = useUnsavedChangesGuard(form.formState.isDirty);
+  const branchId = useWatch({ control, name: 'branch_id' });
 
   const submit = form.handleSubmit(({ gender, ...values }) =>
     create.mutate(
       { ...values, gender: gender ?? undefined },
       {
-        onSuccess: (staff) => {
+        onSuccess: (created) => {
           allowExit();
-          toast.success('Đã thêm nhân viên.');
-          router.replace(`/admin/users/${staff.user_id}`);
+          toast.success('Đã tạo tài khoản nhân viên.');
+          router.replace(`/admin/users/${created.user_id}`);
         },
-        onError: (error) =>
-          applyFieldErrors(error, form.setError, {
-            '2004': ['phone', 'Số điện thoại không hợp lệ'],
-            '3006': ['phone', 'Số điện thoại đã được đăng ký'],
-            '2003': ['department_id', 'Vị trí công tác không hợp lệ'],
+        onError: (err) =>
+          applyFieldErrors(err, form.setError, {
+            '1103': ['phone', 'Số điện thoại đã được sử dụng'],
           }),
       },
     ),
   );
 
   return (
-    <Screen
-      header={<AppHeader title="Thêm nhân viên y tế" onBack={() => router.canGoBack() ? router.back() : router.replace('/admin/users')} />}
-      footer={<Button title="Tạo tài khoản nhân viên" fullWidth loading={create.isPending} onPress={() => submit()} />}>
-      <View className="gap-[18px] pb-4">
-        <Text variant="h3">Tài khoản</Text>
+    <Screen header={<AppHeader title="Thêm nhân viên" onBack={() => router.back()} />}>
+      <View className="gap-4">
         <FormField
           control={control}
           name="full_name"
-          render={(field) => <TextField label="Họ và tên" required leftIcon={UserRound} autoCapitalize="words" {...field} />}
+          render={({ value, onChange, onBlur, error }) => (
+            <TextField
+              label="Họ và tên"
+              required
+              leftIcon={UserRound}
+              value={value}
+              onChange={onChange}
+              onBlur={onBlur}
+              error={error}
+            />
+          )}
         />
-        <FormField control={control} name="phone" render={(field) => <PhoneField label="Số điện thoại" required {...field} />} />
+        <FormField
+          control={control}
+          name="phone"
+          render={({ value, onChange, onBlur, error }) => (
+            <PhoneField label="Số điện thoại" required value={value} onChange={onChange} onBlur={onBlur} error={error} />
+          )}
+        />
         <FormField
           control={control}
           name="password"
-          render={(field) => <PasswordField label="Mật khẩu khởi tạo" required leftIcon={Lock} placeholder="Tối thiểu 6 ký tự" {...field} />}
+          render={({ value, onChange, onBlur, error }) => (
+            <PasswordField
+              label="Mật khẩu khởi tạo"
+              required
+              leftIcon={Lock}
+              value={value}
+              onChange={onChange}
+              onBlur={onBlur}
+              error={error}
+            />
+          )}
         />
         <FormField
           control={control}
           name="gender"
           render={({ value, onChange, error }) => (
-            <RadioGroup label="Giới tính" direction="row" options={GENDER_OPTIONS} value={value} onChange={onChange} error={error} />
+            <RadioGroup label="Giới tính" value={value} onChange={onChange} options={GENDER_OPTIONS} error={error} />
           )}
         />
         <FormField
           control={control}
           name="role_id"
           render={({ value, onChange, error }) => (
-            <RoleSelect value={value} onChange={onChange} error={error} exclude={[ROLE_IDS.PATIENT]} />
+            <RoleSelect
+              value={value}
+              onChange={onChange}
+              error={error}
+              excludePatient
+            />
           )}
         />
-
-        <Text variant="h3" className="mt-2">
-          Vị trí công tác
+        <Text variant="label" tone="muted" className="mt-2">
+          Chi nhánh công tác
         </Text>
         <WorkplaceFields
-          value={{ branch_id: branchId, department_id: departmentId, room_id: roomId }}
+          value={{ branch_id: branchId }}
           onChange={(next) => {
-            const validate = formState.isSubmitted;
-            form.setValue('branch_id', next.branch_id, { shouldValidate: validate, shouldDirty: true });
-            form.setValue('department_id', next.department_id, { shouldValidate: validate, shouldDirty: true });
-            form.setValue('room_id', next.room_id, { shouldDirty: true });
+            form.setValue('branch_id', next.branch_id, {
+              shouldValidate: formState.isSubmitted,
+              shouldDirty: true,
+            });
           }}
-          errors={{ branch_id: formState.errors.branch_id?.message, department_id: formState.errors.department_id?.message }}
+          errors={{ branch_id: formState.errors.branch_id?.message }}
         />
+        <Button title="Tạo tài khoản nhân viên" fullWidth loading={create.isPending} onPress={() => void submit()} className="mt-2" />
       </View>
       {confirmDialog}
     </Screen>

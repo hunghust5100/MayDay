@@ -9,8 +9,8 @@ export type MedicalRecordStatus = 'draft' | 'pending' | 'in_progress' | 'complet
 /** Mức độ trên thang 0–3 (UAS7: ngứa ISS7, sẩn phù HSS7). */
 export type SeverityLevel = 0 | 1 | 2 | 3;
 
-/** Giới tính theo enum của API. */
-export type Gender = 'male' | 'female' | 'other';
+/** Giới tính theo backend (`Nam` | `Nu`) và tương thích dữ liệu cũ (`male` | `female` | `other`). */
+export type Gender = 'Nam' | 'Nu' | 'male' | 'female' | 'other';
 
 export type {
   AnswerInput,

@@ -4,6 +4,7 @@ import { useRef } from 'react';
 import { View, type TextInputInstance } from 'react-native';
 import { applyFieldErrors } from '@/core/api';
 import { canCreatePatient, useSession } from '@/core/auth';
+import { OCCUPATION_OPTIONS } from '@/features/profile';
 import { GENDER_OPTIONS } from '@/shared/constants';
 import { useUnsavedChangesGuard } from '@/shared/hooks';
 import {
@@ -13,6 +14,7 @@ import {
   PasswordField,
   PhoneField,
   RadioGroup,
+  SelectField,
   TextField,
   useZodForm,
 } from '@/shared/form';
@@ -21,12 +23,10 @@ import { useCreatePatient } from '../hooks/usePatients';
 import { patientSchema } from '../schemas';
 
 const EXTRA_FIELDS = [
-  ['career', 'Nghề nghiệp'],
   ['ethnic', 'Dân tộc'],
   ['hamlet_address', 'Thôn / xóm / số nhà'],
   ['commune_address', 'Xã / phường'],
   ['city_address', 'Tỉnh / thành phố'],
-  ['work_place', 'Nơi làm việc'],
   ['health_insurance_number', 'Số thẻ BHYT'],
   ['next_of_kin_name', 'Họ tên người nhà'],
 ] as const;
@@ -70,12 +70,13 @@ export function PatientCreateScreen() {
       },
       onError: (e) =>
         applyFieldErrors(e, form.setError, {
+          '1005': ['phone', 'Số điện thoại đã được đăng ký'],
           '3006': ['phone', 'Số điện thoại đã được đăng ký'],
           '2004': ['phone', 'Số điện thoại không hợp lệ'],
         }),
     }),
   );
-  if (!user || !canCreatePatient(user.role_id))
+  if (!user || !canCreatePatient(user.role_id, user.role_name))
     return (
       <Screen header={<AppHeader title="Thêm bệnh nhân" onBack={() => router.canGoBack() ? router.back() : router.replace('/doctor/patients')} />}>
         <EmptyState title="Bạn không có quyền tạo bệnh nhân" />
@@ -153,6 +154,20 @@ export function PatientCreateScreen() {
           )}
         />
         <Text variant="h3">Thông tin hồ sơ (tùy chọn)</Text>
+        <FormField
+          control={form.control}
+          name="career"
+          render={({ value, onChange, error }) => (
+            <SelectField
+              label="Nghề nghiệp"
+              placeholder="Chọn nghề nghiệp"
+              value={value || null}
+              onChange={(next) => onChange(next ?? '')}
+              options={[...OCCUPATION_OPTIONS]}
+              error={error}
+            />
+          )}
+        />
         {EXTRA_FIELDS.map(([name, label], index) => (
           <FormField
             key={name}

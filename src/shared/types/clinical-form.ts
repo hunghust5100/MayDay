@@ -1,4 +1,4 @@
-/** Hợp đồng đọc mẫu dùng chung giữa renderer, bệnh án và mock. */
+/** Hợp đồng đọc mẫu dùng chung giữa renderer và bệnh án. */
 export type ConditionOperator = 'eq' | 'neq' | 'in' | 'not_in' | 'gt' | 'gte' | 'lt' | 'lte';
 
 export type ConditionRule = {

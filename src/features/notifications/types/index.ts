@@ -9,8 +9,9 @@ export type Notification = {
   body: string;
   type: NotificationType;
   avatar?: string | null;
-  reference_id?: number | null;
+  reference_id?: number | string | null;
   is_read: 0 | 1;
+  read_at?: string | null;
   created_at: string;
   updated_at: string;
 };

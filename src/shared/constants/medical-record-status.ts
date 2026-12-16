@@ -8,3 +8,10 @@ export const MEDICAL_RECORD_STATUS: Record<MedicalRecordStatus, { label: string;
   completed: { label: 'Hoàn thành', tone: 'success' },
   cancelled: { label: 'Đã hủy', tone: 'neutral' },
 };
+
+export function getRecordStatusMeta(status?: string | null): { label: string; tone: Tone } {
+  if (status && status in MEDICAL_RECORD_STATUS) {
+    return MEDICAL_RECORD_STATUS[status as MedicalRecordStatus];
+  }
+  return { label: status || 'Không rõ', tone: 'neutral' };
+}

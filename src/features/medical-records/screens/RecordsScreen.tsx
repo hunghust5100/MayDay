@@ -13,8 +13,8 @@ export function RecordsScreen() {
   const router = useRouter();
   const { status } = useLocalSearchParams<{ status?: string }>();
   if (!user) return null;
-  const group = getRoleGroup(user.role_id);
-  const canCreate = group === 'patient' || canCreatePatient(user.role_id);
+  const group = getRoleGroup(user.role_id, user.role_name);
+  const canCreate = group === 'patient' || canCreatePatient(user.role_id, user.role_name);
 
   return (
     <Screen

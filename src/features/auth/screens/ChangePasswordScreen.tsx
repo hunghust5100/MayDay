@@ -18,7 +18,7 @@ export function ChangePasswordScreen() {
   const newPasswordRef = useRef<TextInputInstance>(null);
   const confirmPasswordRef = useRef<TextInputInstance>(null);
   const form = useZodForm(changePasswordSchema, {
-    defaultValues: { old_password: '', new_password: '', confirm_password: '' },
+    defaultValues: { current_password: '', new_password: '', confirm_password: '' },
   });
   const { confirmDialog, allowExit } = useUnsavedChangesGuard(form.formState.isDirty);
 
@@ -30,7 +30,8 @@ export function ChangePasswordScreen() {
       },
       onError: (error) =>
         applyFieldErrors(error, form.setError, {
-          '3009': ['old_password', 'Mật khẩu hiện tại không đúng'],
+          '1007': ['current_password', 'Mật khẩu hiện tại không đúng'],
+          '3009': ['current_password', 'Mật khẩu hiện tại không đúng'],
         }),
     }),
   );
@@ -48,7 +49,7 @@ export function ChangePasswordScreen() {
       <View className="mt-5 gap-3 roomy:gap-[18px]">
         <FormField
           control={form.control}
-          name="old_password"
+          name="current_password"
           render={(field) => (
             <PasswordField
               label="Mật khẩu hiện tại"

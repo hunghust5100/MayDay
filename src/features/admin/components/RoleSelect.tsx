@@ -15,9 +15,10 @@ type RoleSelectProps = {
   hint?: string;
   /** Bỏ bớt vai trò khỏi danh sách (VD vai trò Bệnh nhân khi tạo nhân viên). */
   exclude?: number[];
+  excludePatient?: boolean;
 };
 
-export function RoleSelect({ value, onChange, error, label = 'Vai trò', required = true, disabled, hint, exclude = [] }: RoleSelectProps) {
+export function RoleSelect({ value, onChange, error, label = 'Vai trò', required = true, disabled, hint, exclude = [], excludePatient = false }: RoleSelectProps) {
   const { data: roles = [], isLoading, isError, refetch } = useRoles();
   if (isError && roles.length === 0) {
     return <Button title="Tải lại vai trò" variant="soft" onPress={() => void refetch()} />;
@@ -30,7 +31,9 @@ export function RoleSelect({ value, onChange, error, label = 'Vai trò', require
       disabled={disabled || isLoading}
       leftIcon={ShieldCheck}
       placeholder={isLoading ? 'Đang tải…' : 'Chọn vai trò'}
-      options={roles.filter((r) => !exclude.includes(r.id)).map((r) => ({ value: r.id, label: roleTitle(r) }))}
+      options={roles
+        .filter((r) => !exclude.includes(r.id) && (!excludePatient || (r.role_name !== 'benh_nhan' && r.role_name !== 'patient')))
+        .map((r) => ({ value: r.id, label: roleTitle(r) }))}
       value={value}
       onChange={onChange}
       error={error}

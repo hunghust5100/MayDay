@@ -24,7 +24,7 @@ export function UserCreateScreen() {
 
   const submit = form.handleSubmit(({ gender, is_active, ...values }) =>
     create.mutate(
-      { ...values, gender: gender ?? undefined, is_active: is_active ? 1 : 0 },
+      { ...values, gender: gender ?? undefined, is_active },
       {
         onSuccess: (user) => {
           allowExit();

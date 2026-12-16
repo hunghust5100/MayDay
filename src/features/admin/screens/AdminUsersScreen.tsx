@@ -27,7 +27,7 @@ type FilterValue = 'all' | 'locked' | `role:${number}`;
 function toFilters(filter: FilterValue, keyword: string): UserFilters {
   return {
     keyword: keyword || undefined,
-    is_active: filter === 'locked' ? 0 : undefined,
+    is_active: filter === 'locked' ? false : undefined,
     role_id: filter.startsWith('role:') ? Number(filter.slice(5)) : undefined,
   };
 }

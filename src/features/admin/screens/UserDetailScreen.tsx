@@ -66,20 +66,14 @@ function PatientInfo({ profile }: { profile: PatientProfile }) {
 }
 
 function StaffInfo({ staff, onAssign }: { staff: Staff; onAssign: () => void }) {
-  const workplace = useWorkplaceText(staff.branch_id, staff.department_id, staff.room_id);
+  const workplace = useWorkplaceText(staff.branch_id);
   return (
     <>
       <Section
         title="Vị trí công tác"
         action={<Button title="Phân công công tác" variant="soft" size="sm" leftIcon={MapPinned} fullWidth onPress={onAssign} className="my-2" />}>
         {workplace ? (
-          <>
-            <InfoRow label="Chi nhánh" value={workplace.branch} />
-            <Divider />
-            <InfoRow label="Khoa" value={workplace.department} />
-            <Divider />
-            <InfoRow label="Phòng" value={workplace.room ?? 'Không cố định'} />
-          </>
+          <InfoRow label="Chi nhánh" value={staff.branch_name || workplace.branch} />
         ) : (
           <Text tone="muted" className="py-2">
             Chưa được phân công vị trí công tác.
@@ -109,7 +103,7 @@ export function UserDetailScreen() {
 
   const toggleLock = () =>
     edit.mutate(
-      { is_active: locked ? 1 : 0 },
+      { is_active: locked },
       {
         onSuccess: () => {
           setDialog(null);
@@ -156,9 +150,23 @@ export function UserDetailScreen() {
           </Card>
 
           {isPatientDetail(user) ? (
-            <PatientInfo profile={user} />
+            <PatientInfo profile={user.profile} />
           ) : (
-            <StaffInfo staff={user} onAssign={() => router.push(`/admin/users/${id}/assign`)} />
+            <StaffInfo
+              staff={
+                user.profile && 'branch_id' in user.profile
+                  ? user.profile
+                  : {
+                      user_id: user.user_id,
+                      person_id: user.person_id,
+                      full_name: user.full_name,
+                      gender: user.gender ?? null,
+                      branch_id: null,
+                      created_at: user.created_at,
+                    }
+              }
+              onAssign={() => router.push(`/admin/users/${id}/assign`)}
+            />
           )}
 
           {isSelf ? (

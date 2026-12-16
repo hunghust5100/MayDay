@@ -5,21 +5,21 @@ import { Pressable, View, type TextInputInstance } from 'react-native';
 import { z } from 'zod';
 
 import { getErrorMessage } from '@/core/api';
-import { DateField, FormField, NumberField, RadioGroup, rules, TextField, useZodForm } from '@/shared/form';
-import { GENDER_OPTIONS } from '@/shared/constants';
+import { DateField, FormField, NumberField, RadioGroup, rules, SelectField, TextField, useZodForm } from '@/shared/form';
+import { GENDER_OPTIONS, normalizeGender } from '@/shared/constants';
 import { useUnsavedChangesGuard } from '@/shared/hooks';
 import { AppHeader, Avatar, Button, Card, ErrorState, Screen, Spinner, Text, toast } from '@/shared/ui';
 import { isValidPhone } from '@/shared/utils';
 
 import { AvatarPickerSheet } from '../components/AvatarPickerSheet';
 import { useProfile, useUpdateAvatar, useUpdateProfile } from '../hooks/useProfile';
-import type { PatientProfile } from '../types';
+import { normalizeOccupation, OCCUPATION_OPTIONS, type PatientProfile } from '../types';
 
 const text = () => z.string().trim();
 
 const schema = z.object({
   full_name: rules.required('họ và tên'),
-  gender: z.enum(['male', 'female', 'other']).nullable(),
+  gender: z.enum(['Nam', 'Nu', 'male', 'female', 'other']).nullable(),
   year_of_birth: rules.yearOfBirth().nullable(),
   ethnic: text(),
   career: text(),
@@ -37,10 +37,10 @@ type FormValues = z.input<typeof schema>;
 
 const toForm = (p: PatientProfile): FormValues => ({
   full_name: p.full_name,
-  gender: p.gender,
+  gender: normalizeGender(p.gender) ?? null,
   year_of_birth: p.year_of_birth,
   ethnic: p.ethnic ?? '',
-  career: p.career ?? '',
+  career: normalizeOccupation(p.career) ?? '',
   work_place: p.work_place ?? '',
   hamlet_address: p.hamlet_address ?? '',
   commune_address: p.commune_address ?? '',
@@ -170,9 +170,21 @@ function EditForm({ profile }: { profile: PatientProfile }) {
             />
           )}
         />
-        {textField('ethnic', 'Dân tộc', 'VD: Kinh', 'career')}
-        {textField('career', 'Nghề nghiệp', undefined, 'work_place')}
-        {textField('work_place', 'Nơi làm việc', undefined, 'hamlet_address')}
+        {textField('ethnic', 'Dân tộc', 'VD: Kinh', 'hamlet_address')}
+        <FormField
+          control={control}
+          name="career"
+          render={({ value, onChange, error }) => (
+            <SelectField
+              label="Nghề nghiệp"
+              placeholder="Chọn nghề nghiệp"
+              value={value || null}
+              onChange={(next) => onChange(next ?? '')}
+              options={[...OCCUPATION_OPTIONS]}
+              error={error}
+            />
+          )}
+        />
 
         <SectionTitle>Địa chỉ</SectionTitle>
         {textField('hamlet_address', 'Thôn / xóm / số nhà', undefined, 'commune_address')}
@@ -210,7 +222,7 @@ function EditForm({ profile }: { profile: PatientProfile }) {
         hasAvatar={Boolean(profile.avatar_url)}
         loading={updateAvatar.isPending}
         onClose={() => setAvatarSheet(false)}
-        onSelect={(avatarUrl) => updateAvatar.mutate(avatarUrl)}
+        onSelect={(file) => updateAvatar.mutate(file)}
       />
       {confirmDialog}
     </Screen>

@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
 import { useSession } from '@/core/auth';
-import { GENDER_OPTIONS } from '@/shared/constants';
+import { GENDER_OPTIONS, normalizeGender } from '@/shared/constants';
 import { FormField, RadioGroup, SwitchField, TextField, useZodForm } from '@/shared/form';
 import { useUnsavedChangesGuard } from '@/shared/hooks';
 import { AppHeader, Button, ErrorState, Screen, Spinner, toast } from '@/shared/ui';
@@ -18,15 +18,22 @@ function EditForm({ user, isSelf }: { user: UserDetail; isSelf: boolean }) {
   const router = useRouter();
   const edit = useEditUser(user.user_id);
   const form = useZodForm(editUserSchema, {
-    defaultValues: { full_name: user.full_name, gender: user.gender, role_id: user.role_id, is_active: user.is_active === 1 },
+    defaultValues: {
+      full_name: user.full_name,
+      gender: normalizeGender(user.gender) ?? null,
+      role_id: user.role_id,
+      is_active: user.is_active === 1,
+    },
   });
   const { control } = form;
   const { confirmDialog, allowExit } = useUnsavedChangesGuard(form.formState.isDirty);
 
   const submit = form.handleSubmit(({ is_active, ...values }) =>
     edit.mutate(
-      // Admin không được tự hạ quyền / tự khóa (API trả 3101) → không gửi 2 trường này cho chính mình.
-      isSelf ? { full_name: values.full_name, gender: values.gender } : { ...values, is_active: is_active ? 1 : 0 },
+      // Admin không được tự hạ quyền / tự khóa → không gửi role/is_active cho chính mình.
+      isSelf
+        ? { full_name: values.full_name, gender: values.gender, person_id: user.person_id }
+        : { ...values, is_active, person_id: user.person_id, current_role_id: user.role_id },
       {
         onSuccess: () => {
           allowExit();

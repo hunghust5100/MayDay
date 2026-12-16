@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { rules } from '@/shared/form';
 
 export const prescriptionItemSchema = z.object({
+  medicine_id: rules.optional(),
   medicine_name: rules.required('tên thuốc'),
   dosage: rules.optional(),
   frequency: rules.optional(),

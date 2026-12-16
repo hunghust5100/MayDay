@@ -38,7 +38,10 @@ export function EpisodeDetailScreen() {
   );
   const createLocation = useLesionMutation((body: LocationInput) => lesionsApi.createLocation(body));
   const remove = useLesionMutation(() => lesionsApi.deleteEpisode(episodeId));
-  const writable = record.data?.status === 'pending' || record.data?.status === 'in_progress';
+  const writable =
+    record.data?.status === 'pending' ||
+    record.data?.status === 'in_progress' ||
+    record.data?.status === 'draft';
   const { confirmDialog, allowExit, guardAction } = useUnsavedChangesGuard(modal !== null && modalDirty);
   const close = () => {
     if (edit.isPending || createLocation.isPending) return;

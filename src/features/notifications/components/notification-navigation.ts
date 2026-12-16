@@ -6,7 +6,10 @@ type NotificationRoute = '/patient/prescriptions' | '/doctor/prescriptions' | '/
 
 /** Route cấp module đã tồn tại; chưa có route chi tiết để diễn giải reference_id. */
 export function getNotificationRoute(notification: Notification, roleGroup: RoleGroup): NotificationRoute | null {
-  if (roleGroup === 'admin' || !Number.isInteger(notification.reference_id) || (notification.reference_id ?? 0) <= 0) return null;
+  const refNum = typeof notification.reference_id === 'number'
+    ? notification.reference_id
+    : Number(notification.reference_id);
+  if (roleGroup === 'admin' || !Number.isInteger(refNum) || refNum <= 0) return null;
   if (notification.type === 'prescription') return roleGroup === 'patient' ? '/patient/prescriptions' : '/doctor/prescriptions';
   if (notification.type === 'lab_result') return roleGroup === 'patient' ? '/patient/labs' : '/doctor/labs';
   return null;

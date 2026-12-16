@@ -28,7 +28,7 @@ export function NotificationsScreen() {
   const [opened, setOpened] = useState<Notification | null>(null);
   const busy = markRead.isPending || markAllRead.isPending || remove.isPending;
   const relatedRoute = opened && auth.status === 'signedIn'
-    ? getNotificationRoute(opened, getRoleGroup(auth.user.role_id))
+    ? getNotificationRoute(opened, getRoleGroup(auth.user.role_id, auth.user.role_name))
     : null;
 
   const openNotification = (notification: Notification) => {

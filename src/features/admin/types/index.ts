@@ -1,55 +1,63 @@
 import type { PatientProfile } from '@/features/profile';
 import type { Gender } from '@/shared/types';
 
-// Model & DTO theo tài liệu "Quản trị người dùng, Phân Quyền" (+ create_staff của tài liệu Xác thực).
+type PaginationQuery = { page: number; limit: number };
 
-/** admin02 — một dòng trong danh sách người dùng. */
-export type UserListItem = {
-  user_id: number;
-  full_name: string;
-  phone: string;
-  role_id: number;
-  avatar_url?: string | null;
-  is_active: number;
-  created_at: string;
-};
-
-export type UserFilters = { keyword?: string; role_id?: number; is_active?: 0 | 1 };
-
-/** Đối tượng Staff (JOIN `users` + `staffs`); nhân viên chưa phân công có vị trí `null`. */
 export type Staff = {
   user_id: number;
+  person_id?: number;
   full_name: string;
-  phone: string;
   gender: Gender | null;
-  role_id: number;
-  avatar_url?: string | null;
   branch_id: number | null;
-  department_id: number | null;
-  room_id: number | null;
-  is_active: number;
+  branch_name?: string | null;
+  department_id?: number | null;
+  room_id?: number | null;
   created_at: string;
 };
 
-/** admin03/admin04 — Patient Profile nếu là bệnh nhân, Staff nếu là nhân viên. */
-export type UserDetail = PatientProfile | Staff;
+export type UserListItem = {
+  user_id: number;
+  person_id?: number;
+  username?: string;
+  full_name: string;
+  phone: string;
+  role_id: number;
+  role_name?: string;
+  avatar_url?: string | null;
+  /** `1` = hoạt động, `0` = đã khóa (chuẩn hóa từ boolean của backend). */
+  is_active: number;
+  created_at: string;
+  updated_at?: string;
+};
 
-export const isPatientDetail = (detail: UserDetail): detail is PatientProfile => 'year_of_birth' in detail;
+export type UserFilters = { keyword?: string; role_id?: number; is_active?: boolean };
+export type UserListQuery = PaginationQuery & UserFilters;
 
-/** admin01 */
+export type UserDetail = UserListItem & {
+  date_of_birth?: number | null;
+  gender?: Gender | null;
+  profile: Staff | PatientProfile | null;
+};
+
+export function isPatientDetail(detail: UserDetail): detail is UserDetail & { profile: PatientProfile } {
+  return detail.profile !== null && 'health_insurance_number' in detail.profile;
+}
+
 export type CreateUserRequest = {
   full_name: string;
   phone: string;
   password: string;
   gender?: Gender;
   role_id: number;
-  is_active?: 0 | 1;
+  is_active: 0 | 1 | boolean;
+  username?: string;
 };
 
-/** admin01 — kết quả. */
-export type CreatedUser = Pick<UserListItem, 'user_id' | 'full_name' | 'phone' | 'role_id' | 'is_active' | 'created_at'>;
+export type CreatedUser = Pick<
+  UserListItem,
+  'user_id' | 'person_id' | 'username' | 'full_name' | 'phone' | 'role_id' | 'is_active' | 'created_at'
+>;
 
-/** auth07 */
 export type CreateStaffRequest = {
   full_name: string;
   phone: string;
@@ -57,32 +65,52 @@ export type CreateStaffRequest = {
   gender?: Gender;
   role_id: number;
   branch_id: number;
-  department_id: number;
-  room_id?: number | null;
 };
 
-/** admin04 — cập nhật một phần. */
-export type EditUserRequest = Partial<{ full_name: string; gender: Gender | null; role_id: number; is_active: 0 | 1 }>;
+export type EditUserRequest = Partial<{
+  full_name: string;
+  gender: Gender | null;
+  role_id: number;
+  is_active: 0 | 1 | boolean;
+  username: string;
+  person_id: number;
+  current_role_id: number;
+}>;
 
-/** admin06 */
-export type AssignWorkplaceRequest = { branch_id: number; department_id: number; room_id: number | null };
+export type AssignWorkplaceRequest = { branch_id: number; person_id?: number };
 
-export type Role = { id: number; name: string; description: string | null; parent_role_id: number | null };
+export type Role = {
+  id: number;
+  role_id: number;
+  name: string;
+  role_name: string;
+  display_name: string;
+  description: string | null;
+  role_description: string | null;
+  parent_role_id?: number | null;
+};
 
-export type CreateRoleRequest = { name: string; description?: string; parent_role_id?: number };
+export type CreateRoleRequest = { name: string; display_name?: string; description?: string };
+export type UpdateRoleRequest = Partial<CreateRoleRequest>;
 
-export type Permission = { id: number; name: string; description: string | null; created_at: string; updated_at: string };
-
-export type PermissionRequest = { name?: string; description?: string | null };
-
-/** roleperm02 */
-export type RolePermission = {
-  role_permission_id: number;
+export type Permission = {
+  id: number;
   permission_id: number;
   name: string;
+  permission_name: string;
   description: string | null;
-  assigned_at: string;
+  permission_group?: string | null;
 };
 
-/** roleperm01 — kết quả. */
+export type RolePermission = Permission & {
+  role_permission_id?: number;
+  assigned_at?: string | null;
+};
+
+export type PermissionRequest = {
+  name?: string;
+  description?: string;
+  permission_group?: string;
+};
+
 export type AssignPermissionsResult = { role_id: number; added_count: number; skipped_count: number };

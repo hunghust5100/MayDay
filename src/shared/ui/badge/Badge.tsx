@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 
-import { MEDICAL_RECORD_STATUS } from '@/shared/constants';
+import { getRecordStatusMeta } from '@/shared/constants';
 import type { MedicalRecordStatus, Tone } from '@/shared/types';
 import { tv } from '@/shared/utils';
 
@@ -53,7 +53,7 @@ export function Badge({ label, tone = 'neutral', size = 'sm', dot = true, classN
 }
 
 /** Nhãn trạng thái bệnh án — tự chọn màu và nhãn tiếng Việt. */
-export function StatusBadge({ status, className }: { status: MedicalRecordStatus; className?: string }) {
-  const { label, tone } = MEDICAL_RECORD_STATUS[status];
+export function StatusBadge({ status, className }: { status: MedicalRecordStatus | string; className?: string }) {
+  const { label, tone } = getRecordStatusMeta(status);
   return <Badge label={label} tone={tone} className={className} />;
 }

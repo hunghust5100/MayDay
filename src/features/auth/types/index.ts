@@ -1,36 +1,56 @@
 import type { SessionUser } from '@/core/auth';
 import type { Gender } from '@/shared/types';
 
-// Model & DTO theo tài liệu "Xác thực và quản lý tài khoản người dùng".
-
-/** auth01 — body đăng ký. */
+/** auth01 — body đăng ký bệnh nhân (`POST /auth/register`). */
 export type SignupRequest = {
   full_name: string;
-  phone: string;
+  phone_number: string;
+  username: string;
   password: string;
-  gender?: Gender;
-  year_of_birth?: number;
+  confirm_password: string;
+  gender?: 'Nam' | 'Nu';
+  date_of_birth?: string;
+  province_city?: string;
+  ward_commune?: string;
+  street_address?: string;
 };
 
 /** auth01 — tài khoản vừa tạo. */
 export type SignupResponse = {
   user_id: number;
+  person_id?: number;
+  username?: string;
   full_name: string;
-  phone: string;
-  gender: Gender | null;
-  role_id: number;
-  is_active: number;
+  phone_number?: string;
+  phone?: string;
+  gender?: Gender | null;
+  role_id?: number;
+  role_name?: string;
+  is_active: boolean | number;
   created_at: string;
 };
 
-/** auth02 — body đăng nhập. */
-export type LoginRequest = { phone: string; password: string };
+/** auth02 — body đăng nhập (`POST /auth/login`). */
+export type LoginRequest = { login_identifier: string; password: string };
 
-/** auth02 — JWT + thông tin tối thiểu của người dùng. */
-export type LoginResponse = { token: string; user_info: SessionUser };
+/** auth02 — JWT + thông tin người dùng (đã chuẩn hóa). */
+export type LoginResponse = {
+  token: string;
+  refreshToken: string | null;
+  user_info: SessionUser;
+};
 
 /** auth05 */
-export type ResetPasswordRequest = { phone: string; otp: string; new_password: string; confirm_password: string };
+export type ResetPasswordRequest = {
+  phone_number: string;
+  reset_token: string;
+  new_password: string;
+  confirm_password: string;
+};
 
 /** auth06 */
-export type ChangePasswordRequest = { old_password: string; new_password: string; confirm_password: string };
+export type ChangePasswordRequest = {
+  current_password: string;
+  new_password: string;
+  confirm_password: string;
+};

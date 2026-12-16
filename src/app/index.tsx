@@ -6,5 +6,5 @@ import { getRoleGroup, ROLE_HOME, useSession } from '@/core/auth';
 export default function Index() {
   const auth = useSession();
   if (auth.status !== 'signedIn') return <Redirect href="/login" />;
-  return <Redirect href={ROLE_HOME[getRoleGroup(auth.user.role_id)]} />;
+  return <Redirect href={ROLE_HOME[getRoleGroup(auth.user.role_id, auth.user.role_name)]} />;
 }

@@ -23,7 +23,7 @@ export const usePushNotifications = () => useContext(PushContext);
 function currentInbox() {
   const auth = session.getState();
   if (auth.status !== 'signedIn') return null;
-  const role = getRoleGroup(auth.user.role_id);
+  const role = getRoleGroup(auth.user.role_id, auth.user.role_name);
   if (role === 'patient') return '/patient/notifications' as const;
   if (role === 'staff') return '/doctor/notifications' as const;
   return null;

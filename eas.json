@@ -3,12 +3,19 @@
     "preview": {
       "distribution": "internal",
       "environment": "preview",
-      "env": { "EXPO_PUBLIC_API_MOCK": "true", "MAYDAY_FCM_ENABLED": "false", "EXPO_NO_CAPABILITY_SYNC": "1" }
+      "env": {
+        "EXPO_PUBLIC_API_URL": "http://160.191.46.107:8090/api/v1",
+        "MAYDAY_FCM_ENABLED": "false",
+        "EXPO_NO_CAPABILITY_SYNC": "1"
+      }
     },
     "integration": {
       "distribution": "internal",
       "environment": "production",
-      "env": { "EXPO_PUBLIC_API_MOCK": "false", "MAYDAY_FCM_ENABLED": "true" }
+      "env": {
+        "EXPO_PUBLIC_API_URL": "http://160.191.46.107:8090/api/v1",
+        "MAYDAY_FCM_ENABLED": "true"
+      }
     }
   }
 }

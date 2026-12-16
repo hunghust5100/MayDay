@@ -4,6 +4,7 @@ import {
   Building2,
   FileText,
   Lock,
+  Pill,
   ShieldCheck,
   UserPlus,
   UserRound,
@@ -54,6 +55,7 @@ export function AdminHomeScreen() {
           { label: 'Vai trò & quyền', icon: ShieldCheck, onPress: () => router.push('/admin/rbac') },
           { label: 'Cơ sở vật chất', icon: Building2, onPress: () => router.push('/admin/facilities') },
           { label: 'Mẫu phiếu khám', icon: FileText, onPress: () => router.push('/admin/templates') },
+          { label: 'Danh mục y khoa', icon: Pill, onPress: () => router.push('/admin/catalogs') },
           { label: 'Hồ sơ bệnh án', icon: FileText, onPress: () => router.push('/admin/records') },
         ]}
       />

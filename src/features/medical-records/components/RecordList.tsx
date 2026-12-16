@@ -21,6 +21,9 @@ import { formatDateTime } from '@/shared/utils';
 
 import { useRecords } from '../hooks/useRecords';
 
+const recordTypeLabel = (type?: string) =>
+  type === 'CAP' ? 'Mày đay cấp' : type === 'MAN' ? 'Mày đay mạn' : undefined;
+
 const statusOptions = [
   { value: '' as const, label: 'Tất cả' },
   ...Object.entries(MEDICAL_RECORD_STATUS).map(([value, { label }]) => ({
@@ -131,8 +134,16 @@ export function RecordList({
               }
               description={
                 group === 'patient' || patientId != null
-                  ? formatDateTime(item.created_at)
-                  : `Bệnh án #${item.medical_record_id} · ${formatDateTime(item.created_at)}`
+                  ? [recordTypeLabel(item.record_type), item.created_at ? formatDateTime(item.created_at) : null]
+                      .filter(Boolean)
+                      .join(' · ') || 'Hồ sơ bệnh án'
+                  : [
+                      `Bệnh án #${item.medical_record_id}`,
+                      recordTypeLabel(item.record_type),
+                      item.created_at ? formatDateTime(item.created_at) : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
               }
               trailing={<StatusBadge status={item.status} />}
               onPress={() => router.push(`/${group}/records/${item.medical_record_id}`)}

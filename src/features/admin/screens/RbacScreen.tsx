@@ -19,34 +19,8 @@ import {
 } from '@/shared/ui';
 
 import { roleTitle, usePermissions, useRoles } from '../hooks/useRbac';
-import type { Role } from '../types';
 
 type Tab = 'roles' | 'permissions';
-
-/** Sắp vai trò theo cây (cha trước, con thụt vào) từ `parent_role_id`. */
-function flattenTree(roles: Role[]) {
-  const ids = new Set(roles.map((r) => r.id));
-  const result: Role[] = [];
-  const seen = new Set<number>();
-  const visit = (parentId: number | null) => {
-    roles
-      .filter((r) =>
-        parentId === null
-          ? r.parent_role_id === null || !ids.has(r.parent_role_id)
-          : r.parent_role_id === parentId,
-      )
-      .sort((a, b) => a.id - b.id)
-      .forEach((role) => {
-        if (seen.has(role.id)) return;
-        seen.add(role.id);
-        result.push(role);
-        visit(role.id);
-      });
-  };
-  visit(null);
-  result.push(...roles.filter((role) => !seen.has(role.id)));
-  return result;
-}
 
 function Leading({ icon, tone }: { icon: typeof ShieldCheck; tone: 'primary' | 'info' }) {
   return (
@@ -67,24 +41,21 @@ function RolesList() {
   const { data: roles, isLoading, error, refetch } = useRoles();
   if (isLoading) return <Spinner className="mt-10" />;
   if (!roles) return <ErrorState description={getErrorMessage(error)} onRetry={() => refetch()} />;
-  const byId = new Map(roles.map((r) => [r.id, r]));
+  if (roles.length === 0) return <EmptyState icon={ShieldCheck} title="Chưa có vai trò nào" />;
 
   return (
     <Card padding="none" className="px-4">
-      {flattenTree(roles).map((role, index) => {
-        const parent = role.parent_role_id === null ? undefined : byId.get(role.parent_role_id);
-        return (
-          <Fragment key={role.id}>
-            {index > 0 && <Divider />}
-            <ListItem
-              title={roleTitle(role)}
-              description={parent ? `Thuộc ${roleTitle(parent)}` : undefined}
-              leading={<Leading icon={ShieldCheck} tone="primary" />}
-              onPress={() => router.push(`/admin/roles/${role.id}`)}
-            />
-          </Fragment>
-        );
-      })}
+      {roles.map((role, index) => (
+        <Fragment key={role.id}>
+          {index > 0 && <Divider />}
+          <ListItem
+            title={roleTitle(role)}
+            description={role.name}
+            leading={<Leading icon={ShieldCheck} tone="primary" />}
+            onPress={() => router.push(`/admin/roles/${role.id}`)}
+          />
+        </Fragment>
+      ))}
     </Card>
   );
 }
@@ -103,7 +74,11 @@ function PermissionsList() {
           {index > 0 && <Divider />}
           <ListItem
             title={permission.description || permission.name}
-            description={permission.description ? undefined : permission.name}
+            description={
+              permission.permission_group
+                ? `${permission.name} · ${permission.permission_group}`
+                : permission.name
+            }
             leading={<Leading icon={KeyRound} tone="info" />}
             onPress={() => router.push(`/admin/permissions/${permission.id}`)}
           />
@@ -124,12 +99,14 @@ export function RbacScreen() {
         <ScreenTitle
           title="Phân quyền"
           right={
-            <IconButton
-              icon={Plus}
-              variant="soft"
-              accessibilityLabel={tab === 'roles' ? 'Thêm vai trò' : 'Thêm quyền'}
-              onPress={() => router.push(tab === 'roles' ? '/admin/roles/new' : '/admin/permissions/new')}
-            />
+            tab === 'roles' ? (
+              <IconButton
+                icon={Plus}
+                variant="soft"
+                accessibilityLabel="Thêm vai trò"
+                onPress={() => router.push('/admin/roles/new')}
+              />
+            ) : undefined
           }
         />
       }

@@ -53,7 +53,10 @@ export function LocationDetailScreen() {
   const remove = useLesionMutation((target: { kind: 'location' | 'photo'; id: string }) =>
     target.kind === 'location' ? lesionsApi.deleteLocation(target.id) : lesionsApi.deletePhoto(target.id),
   );
-  const writable = record.data?.status === 'pending' || record.data?.status === 'in_progress';
+  const writable =
+    record.data?.status === 'pending' ||
+    record.data?.status === 'in_progress' ||
+    record.data?.status === 'draft';
   const { confirmDialog, allowExit, guardAction } = useUnsavedChangesGuard(modal !== null && modalDirty);
   const close = () => {
     if (editLocation.isPending || savePhoto.isPending) return;

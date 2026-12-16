@@ -1,40 +1,71 @@
 /**
  * Nhóm vai trò dùng để điều hướng (mỗi nhóm có bộ tab riêng).
- * Tài liệu API chỉ chốt `role_id = 3` là Bệnh nhân; ID Admin là giả định (khớp mock) — sửa ở đây khi backend chốt.
- * Mọi vai trò còn lại (bác sĩ, điều dưỡng, trưởng khoa…) dùng chung giao diện nhân viên y tế.
+ * Ưu tiên phân loại theo `role_name` từ backend thật (VD `admin`, `benh_nhan`, `bac_si`, ...),
+ * và fallback về `ROLE_IDS` khớp seed mặc định của backend khi thiếu `role_name`.
  */
 export const ROLE_IDS = {
   ADMIN: 1,
   DOCTOR: 2,
-  PATIENT: 3,
-  NURSE: 4,
+  NURSE: 3,
+  PATIENT: 4,
   DIRECTOR: 5,
   HEAD_OF_DEPARTMENT: 6,
   INTERN_DOCTOR: 7,
 } as const;
 
-/** Quy ước hiện tại khớp seed mock; backend luôn kiểm tra quyền cuối cùng. */
-export const canEditClinicalRecord = (roleId: number) =>
-  roleId === ROLE_IDS.DOCTOR || roleId === ROLE_IDS.HEAD_OF_DEPARTMENT;
-
-export const canCreatePatient = (roleId: number) =>
-  roleId === ROLE_IDS.DOCTOR || roleId === ROLE_IDS.NURSE || roleId === ROLE_IDS.HEAD_OF_DEPARTMENT;
-
-/** Quy ước upload_images theo seed; backend kiểm tra quyền hiện hành. */
-export const canUploadMedia = (roleId: number) =>
-  roleId === ROLE_IDS.PATIENT ||
-  roleId === ROLE_IDS.DOCTOR ||
-  roleId === ROLE_IDS.NURSE ||
-  roleId === ROLE_IDS.HEAD_OF_DEPARTMENT ||
-  roleId === ROLE_IDS.INTERN_DOCTOR;
-
 export type RoleGroup = 'admin' | 'staff' | 'patient';
 
-export function getRoleGroup(roleId: number): RoleGroup {
+function normalizeRoleName(roleName?: string | null) {
+  return roleName?.trim().toLowerCase() ?? '';
+}
+
+export function getRoleGroup(roleId: number, roleName?: string | null): RoleGroup {
+  const name = normalizeRoleName(roleName);
+  if (name === 'admin' || name === 'quan_tri' || name === 'administrator') return 'admin';
+  if (name === 'benh_nhan' || name === 'patient') return 'patient';
+  if (name) return 'staff';
   if (roleId === ROLE_IDS.ADMIN) return 'admin';
   if (roleId === ROLE_IDS.PATIENT) return 'patient';
   return 'staff';
 }
+
+export const isPatientUser = (user?: { role_id: number; role_name?: string | null } | null) =>
+  user ? getRoleGroup(user.role_id, user.role_name) === 'patient' : false;
+
+/** Quyền chỉnh sửa bệnh án / kê đơn / chỉ định xét nghiệm. */
+export const canEditClinicalRecord = (roleId: number, roleName?: string | null) => {
+  const name = normalizeRoleName(roleName);
+  if (name) {
+    return (
+      name !== 'benh_nhan' &&
+      name !== 'patient' &&
+      name !== 'admin' &&
+      name !== 'dieu_duong' &&
+      name !== 'nurse' &&
+      name !== 'bac_si_thuc_tap' &&
+      name !== 'intern_doctor'
+    );
+  }
+  return roleId === ROLE_IDS.DOCTOR || roleId === ROLE_IDS.HEAD_OF_DEPARTMENT;
+};
+
+export const canCreatePatient = (roleId: number, roleName?: string | null) => {
+  const group = getRoleGroup(roleId, roleName);
+  if (normalizeRoleName(roleName)) return group === 'staff' || group === 'admin';
+  return roleId === ROLE_IDS.DOCTOR || roleId === ROLE_IDS.NURSE || roleId === ROLE_IDS.HEAD_OF_DEPARTMENT;
+};
+
+/** Quyền tải ảnh đính kèm. */
+export const canUploadMedia = (roleId: number, roleName?: string | null) => {
+  if (normalizeRoleName(roleName)) return getRoleGroup(roleId, roleName) !== 'admin';
+  return (
+    roleId === ROLE_IDS.PATIENT ||
+    roleId === ROLE_IDS.DOCTOR ||
+    roleId === ROLE_IDS.NURSE ||
+    roleId === ROLE_IDS.HEAD_OF_DEPARTMENT ||
+    roleId === ROLE_IDS.INTERN_DOCTOR
+  );
+};
 
 export const ROLE_GROUP_LABELS: Record<RoleGroup, string> = {
   admin: 'Quản trị viên',

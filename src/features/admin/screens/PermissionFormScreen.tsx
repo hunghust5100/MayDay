@@ -1,127 +1,115 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Tag, Trash2 } from 'lucide-react-native';
-import { useState } from 'react';
+import { KeyRound, Layers } from 'lucide-react-native';
 import { View } from 'react-native';
 
-import { applyFieldErrors } from '@/core/api';
+import { applyFieldErrors, getErrorMessage } from '@/core/api';
 import { FormField, TextField, useZodForm } from '@/shared/form';
 import { useUnsavedChangesGuard } from '@/shared/hooks';
-import { AppHeader, Button, ConfirmDialog, Screen, Spinner, Text, toast } from '@/shared/ui';
+import { AppHeader, Button, EmptyState, ErrorState, Screen, Spinner, Text, toast } from '@/shared/ui';
 
-import { useCreatePermission, useDeletePermission, useEditPermission, usePermissions } from '../hooks/useRbac';
+import { useEditPermission, usePermissions } from '../hooks/useRbac';
 import { permissionSchema } from '../schemas';
 import type { Permission } from '../types';
 
-function PermissionForm({ permission }: { permission?: Permission }) {
+function PermissionForm({ permission }: { permission: Permission }) {
   const router = useRouter();
-  const isEdit = permission !== undefined;
-  const create = useCreatePermission();
-  const edit = useEditPermission(permission?.id ?? 0);
-  const remove = useDeletePermission();
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const edit = useEditPermission(permission.id);
   const form = useZodForm(permissionSchema, {
-    defaultValues: { name: permission?.name ?? '', description: permission?.description ?? '' },
+    defaultValues: {
+      permission_group: permission.permission_group ?? '',
+      description: permission.description ?? '',
+    },
   });
   const { control } = form;
-  const saving = create.isPending || edit.isPending;
   const { confirmDialog, allowExit } = useUnsavedChangesGuard(form.formState.isDirty);
 
-  const submit = form.handleSubmit((values) => {
-    const body = { name: values.name, description: values.description || null };
-    const onError = (error: unknown) => applyFieldErrors(error, form.setError, { '2003': ['name', 'Tên định danh đã tồn tại'] });
-    const onSuccess = () => {
-      allowExit();
-      toast.success(isEdit ? 'Đã cập nhật quyền.' : 'Đã tạo quyền.');
-      router.back();
-    };
-    if (isEdit) edit.mutate(body, { onSuccess, onError });
-    else create.mutate(body, { onSuccess, onError });
-  });
+  const submit = form.handleSubmit((values) =>
+    edit.mutate(
+      {
+        permission_group: values.permission_group || undefined,
+        description: values.description || undefined,
+      },
+      {
+        onSuccess: () => {
+          allowExit();
+          toast.success('Đã cập nhật quyền.');
+          router.back();
+        },
+        onError: (err) => applyFieldErrors(err, form.setError, {}),
+      },
+    ),
+  );
 
   return (
-    <Screen
-      header={<AppHeader title={isEdit ? 'Sửa quyền' : 'Thêm quyền'} onBack={() => router.canGoBack() ? router.back() : router.replace('/admin/rbac')} />}
-      footer={<Button title={isEdit ? 'Lưu thay đổi' : 'Tạo quyền'} fullWidth loading={saving} onPress={() => submit()} />}>
-      <View className="gap-[18px]">
+    <Screen header={<AppHeader title="Sửa quyền hạn" onBack={() => router.back()} />}>
+      <View className="gap-4">
+        <View className="rounded-xl bg-surface-2 px-4 py-3">
+          <Text variant="caption" tone="muted">
+            Mã quyền hệ thống
+          </Text>
+          <Text variant="h3" className="mt-0.5">
+            {permission.name}
+          </Text>
+        </View>
         <FormField
           control={control}
-          name="description"
-          render={(field) => <TextField label="Mô tả" placeholder="VD: Quản lý người dùng" {...field} />}
-        />
-        <FormField
-          control={control}
-          name="name"
-          render={(field) => (
+          name="permission_group"
+          render={({ value, onChange, onBlur, error }) => (
             <TextField
-              label="Tên định danh"
-              required
-              leftIcon={Tag}
-              placeholder="VD: manage_users"
-              autoCapitalize="none"
-              autoCorrect={false}
-              {...field}
+              label="Nhóm quyền"
+              leftIcon={Layers}
+              placeholder="VD: MEDICAL_RECORD"
+              value={value}
+              onChange={onChange}
+              onBlur={onBlur}
+              error={error}
             />
           )}
         />
-        {isEdit && (
-          <Button
-            title="Xóa quyền"
-            variant="danger-soft"
-            leftIcon={Trash2}
-            fullWidth
-            onPress={() => setConfirmDelete(true)}
-            className="mt-4"
-          />
-        )}
+        <FormField
+          control={control}
+          name="description"
+          render={({ value, onChange, onBlur, error }) => (
+            <TextField
+              label="Mô tả"
+              multiline
+              placeholder="VD: Xem và chỉnh sửa bệnh án"
+              value={value}
+              onChange={onChange}
+              onBlur={onBlur}
+              error={error}
+            />
+          )}
+        />
+        <Button title="Lưu thay đổi" fullWidth loading={edit.isPending} onPress={() => void submit()} className="mt-2" />
       </View>
-
-      <ConfirmDialog
-        visible={confirmDelete}
-        icon={Trash2}
-        destructive
-        title="Xóa quyền?"
-        description="Mọi vai trò đang có quyền này sẽ tự động mất quyền. Không thể hoàn tác."
-        confirmLabel="Xóa"
-        loading={remove.isPending}
-        onCancel={() => setConfirmDelete(false)}
-        onConfirm={() =>
-          permission &&
-          remove.mutate(permission.id, {
-            onSuccess: () => {
-              allowExit();
-              setConfirmDelete(false);
-              toast.success('Đã xóa quyền.');
-              router.back();
-            },
-          })
-        }
-      />
       {confirmDialog}
     </Screen>
   );
 }
 
-/** perm01 — Thêm quyền. */
 export function PermissionCreateScreen() {
-  return <PermissionForm />;
-}
-
-/** perm03/perm04 — Sửa, xóa quyền (tìm trong danh sách vì API không có chi tiết quyền). */
-export function PermissionEditScreen() {
   const router = useRouter();
-  const id = Number(useLocalSearchParams<{ id: string }>().id);
-  const { data: permissions, isLoading } = usePermissions();
-  const permission = permissions?.find((p) => p.id === id);
-  if (permission) return <PermissionForm permission={permission} />;
   return (
-    <Screen header={<AppHeader title="Sửa quyền" onBack={() => router.canGoBack() ? router.back() : router.replace('/admin/rbac')} />}>
-      {isLoading ? (
-        <Spinner fill />
-      ) : (
-        <Text tone="muted" align="center" className="mt-10">
-          Không tìm thấy quyền #{id}.
-        </Text>
-      )}
+    <Screen header={<AppHeader title="Quyền hệ thống" onBack={() => router.back()} />}>
+      <EmptyState
+        icon={KeyRound}
+        title="Danh mục quyền cố định"
+        description="Quyền hệ thống được backend khai báo sẵn; quản trị viên có thể chỉnh nhóm và mô tả của từng quyền."
+        actionLabel="Quay lại"
+        onAction={() => router.back()}
+      />
     </Screen>
   );
+}
+
+export function PermissionEditScreen() {
+  const id = Number(useLocalSearchParams<{ id: string }>().id);
+  const { data: permissions, isLoading, error, refetch } = usePermissions();
+  const permission = permissions?.find((p) => p.id === id);
+
+  if (isLoading) return <Spinner className="mt-10" />;
+  if (error) return <ErrorState description={getErrorMessage(error)} onRetry={() => refetch()} />;
+  if (!permission) return <ErrorState title="Không tìm thấy quyền" />;
+  return <PermissionForm permission={permission} />;
 }

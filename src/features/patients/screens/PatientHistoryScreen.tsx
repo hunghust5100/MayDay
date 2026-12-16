@@ -1,26 +1,26 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Plus } from 'lucide-react-native';
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { View } from 'react-native';
 
 import { canCreatePatient, useSession } from '@/core/auth';
 import { RecordList, useRecords } from '@/features/medical-records';
+import { occupationLabel } from '@/features/profile';
 import { genderLabel } from '@/shared/constants';
 import { AppHeader, Button, Card, Divider, EmptyState, InfoRow, Screen } from '@/shared/ui';
 import { formatDate, formatPhone } from '@/shared/utils';
 
-import type { Patient } from '../types';
+import { usePatientDetail } from '../hooks/usePatients';
 
 export function PatientHistoryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const [showProfile, setShowProfile] = useState(false);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/doctor/patients'));
-  const client = useQueryClient();
   const { user } = useSession();
   const patientIdNum = /^[1-9]\d*$/.test(id ?? '') ? Number(id) : undefined;
-  const patient = patientIdNum ? client.getQueryData<Patient>(['patients', 'selected', patientIdNum]) : undefined;
+  const patientQuery = usePatientDetail(patientIdNum);
+  const patient = patientQuery.data;
   const recordsPreview = useRecords({}, patientIdNum);
   const patientName = patient?.full_name ?? recordsPreview.items[0]?.patient_name;
   if (!patientIdNum)
@@ -40,7 +40,7 @@ export function PatientHistoryScreen() {
           ['Giới tính', genderLabel(patient.gender)],
           ['Năm sinh', patient.year_of_birth],
           ['Địa chỉ', address || null],
-          ['Nghề nghiệp', patient.career],
+          ['Nghề nghiệp', occupationLabel(patient.career)],
           ['Dân tộc', patient.ethnic],
           ['Nơi làm việc', patient.work_place],
           ['Số BHYT', patient.health_insurance_number],
@@ -84,7 +84,7 @@ export function PatientHistoryScreen() {
         group="doctor"
         header={historyHeader}
         toolbarAction={
-          user && canCreatePatient(user.role_id) ? (
+          user && canCreatePatient(user.role_id, user.role_name) ? (
             <Button
               title="Tạo bệnh án"
               size="sm"

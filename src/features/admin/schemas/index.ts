@@ -10,7 +10,7 @@ const requiredId = (label: string) =>
     .refine((v) => v !== null, `Vui lòng chọn ${label}`)
     .transform((v) => v as number);
 
-const gender = z.enum(['male', 'female', 'other']).nullable();
+const gender = z.enum(['Nam', 'Nu', 'male', 'female', 'other']).nullable();
 
 /** Định danh vai trò/quyền: chữ thường, số, gạch dưới — VD `intern_doctor`, `manage_users`. */
 const identifier = (label: string) =>
@@ -20,8 +20,6 @@ const identifier = (label: string) =>
 
 const workplace = {
   branch_id: requiredId('chi nhánh'),
-  department_id: requiredId('khoa'),
-  room_id: z.number().nullable(),
 };
 
 export const createUserSchema = z.object({
@@ -53,11 +51,11 @@ export const assignWorkplaceSchema = z.object(workplace);
 
 export const roleSchema = z.object({
   name: identifier('tên định danh'),
+  display_name: rules.required('tên hiển thị'),
   description: z.string().trim(),
-  parent_role_id: z.number().nullable(),
 });
 
 export const permissionSchema = z.object({
-  name: identifier('tên định danh'),
+  permission_group: z.string().trim(),
   description: z.string().trim(),
 });

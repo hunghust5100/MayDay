@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Activity, ChevronRight, ScanFace, type LucideIcon } from 'lucide-react-native';
+import { Activity, ChevronRight, ScanFace, ShieldAlert, type LucideIcon } from 'lucide-react-native';
 import { View } from 'react-native';
 
 import { Card, Icon, IconTile, Screen, ScreenTitle, Text, type IconTileTone } from '@/shared/ui';
@@ -35,6 +35,13 @@ export function PatientTrackingScreen() {
   return (
     <Screen header={<ScreenTitle title="Theo dõi" eyebrow="Mề đay & tổn thương da" />}>
       <View className="gap-3">
+        <TrackingCard
+          icon={ShieldAlert}
+          tone="rose"
+          title="Sàng lọc dấu hiệu cấp cứu"
+          description="Kiểm tra 4 dấu hiệu cảnh báo đỏ phản vệ"
+          onPress={() => router.push('/patient/triage')}
+        />
         <TrackingCard
           icon={Activity}
           tone="teal"

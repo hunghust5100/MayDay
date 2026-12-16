@@ -6,6 +6,7 @@ import {
   FlaskConical,
   Pill,
   ScanFace,
+  ShieldAlert,
   UserRoundPen,
 } from 'lucide-react-native';
 
@@ -32,7 +33,7 @@ export function PatientHomeScreen() {
   const router = useRouter();
   const auth = useSession();
   const user = auth.status === 'signedIn' ? auth.user : null;
-  const records = useRecords({}, user?.user_id, Boolean(user));
+  const records = useRecords({}, user ? (user.person_id ?? user.user_id) : undefined, Boolean(user));
   const latest = records.items[0];
 
   return (
@@ -92,6 +93,11 @@ export function PatientHomeScreen() {
           <SectionHeader title="Truy cập nhanh" className="mb-2 mt-0" />
           <QuickActions
             actions={[
+              {
+                label: 'Sàng lọc cấp cứu',
+                icon: ShieldAlert,
+                onPress: () => router.push('/patient/triage'),
+              },
               {
                 label: 'Khai báo bệnh án',
                 icon: ClipboardPlus,

@@ -2,6 +2,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Camera, Images, Trash2 } from 'lucide-react-native';
 import { Platform, View } from 'react-native';
 
+import type { UploadFile } from '@/core/api';
 import { IMAGE_UPLOAD } from '@/shared/constants';
 import { BottomSheet, IconTile, ListItem, toast } from '@/shared/ui';
 import { formatFileSize } from '@/shared/utils';
@@ -11,7 +12,7 @@ type AvatarPickerSheetProps = {
   hasAvatar: boolean;
   loading?: boolean;
   onClose: () => void;
-  onSelect: (avatarUrl: string | null) => void;
+  onSelect: (file: UploadFile | null) => void;
 };
 
 /** Chọn, chụp hoặc xóa ảnh đại diện (cắt vuông 1:1). */
@@ -58,7 +59,11 @@ export function AvatarPickerSheet({
         toast.warning(`Ảnh đại diện tối đa ${formatFileSize(IMAGE_UPLOAD.maxFileSize)}.`);
         return;
       }
-      onSelect(asset.uri);
+      onSelect({
+        uri: asset.uri,
+        name: asset.fileName ?? `avatar_${Date.now()}.jpg`,
+        mimeType: asset.mimeType ?? 'image/jpeg',
+      });
     } catch {
       toast.error('Không mở được ảnh. Vui lòng thử lại hoặc kiểm tra quyền.');
     }
