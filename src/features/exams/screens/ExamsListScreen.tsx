@@ -76,7 +76,7 @@ export function ExamsListScreen() {
           right={
             recordId ? (
               <Button
-                title="Thêm"
+                title="Thêm khám"
                 size="sm"
                 leftIcon={CalendarPlus}
                 onPress={() => setCreateOpen(true)}

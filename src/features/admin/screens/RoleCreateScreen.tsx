@@ -1,11 +1,10 @@
 import { useRouter } from 'expo-router';
 import { ShieldCheck, Tag } from 'lucide-react-native';
-import { View } from 'react-native';
 
 import { applyFieldErrors } from '@/core/api';
 import { FormField, TextField, useZodForm } from '@/shared/form';
 import { useUnsavedChangesGuard } from '@/shared/hooks';
-import { AppHeader, Button, Screen, toast } from '@/shared/ui';
+import { AppHeader, Button, Card, Screen, toast } from '@/shared/ui';
 
 import { useCreateRole } from '../hooks/useRbac';
 import { roleSchema } from '../schemas';
@@ -33,8 +32,11 @@ export function RoleCreateScreen() {
   );
 
   return (
-    <Screen header={<AppHeader title="Thêm vai trò" onBack={() => router.back()} />}>
-      <View className="gap-4">
+    <Screen
+      header={<AppHeader title="Thêm vai trò" onBack={() => router.back()} />}
+      footer={<Button title="Tạo vai trò" fullWidth loading={create.isPending} onPress={() => void submit()} />}
+    >
+      <Card className="gap-4">
         <FormField
           control={control}
           name="name"
@@ -45,7 +47,7 @@ export function RoleCreateScreen() {
               leftIcon={Tag}
               autoCapitalize="none"
               autoCorrect={false}
-              hint="Chữ thường không dấu, số và gạch dưới (VD: bac_si_da_lieu)"
+              placeholder="VD: bac_si_da_lieu"
               value={value}
               onChange={onChange}
               onBlur={onBlur}
@@ -84,8 +86,7 @@ export function RoleCreateScreen() {
             />
           )}
         />
-        <Button title="Tạo vai trò" fullWidth loading={create.isPending} onPress={() => void submit()} className="mt-2" />
-      </View>
+      </Card>
       {confirmDialog}
     </Screen>
   );

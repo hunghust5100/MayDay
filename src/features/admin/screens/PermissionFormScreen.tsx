@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { applyFieldErrors, getErrorMessage } from '@/core/api';
 import { FormField, TextField, useZodForm } from '@/shared/form';
 import { useUnsavedChangesGuard } from '@/shared/hooks';
-import { AppHeader, Button, EmptyState, ErrorState, Screen, Spinner, Text, toast } from '@/shared/ui';
+import { AppHeader, Button, Card, EmptyState, ErrorState, Screen, Spinner, Text, toast } from '@/shared/ui';
 
 import { useEditPermission, usePermissions } from '../hooks/useRbac';
 import { permissionSchema } from '../schemas';
@@ -41,8 +41,11 @@ function PermissionForm({ permission }: { permission: Permission }) {
   );
 
   return (
-    <Screen header={<AppHeader title="Sửa quyền hạn" onBack={() => router.back()} />}>
-      <View className="gap-4">
+    <Screen
+      header={<AppHeader title="Sửa quyền hạn" onBack={() => router.back()} />}
+      footer={<Button title="Lưu thay đổi" fullWidth loading={edit.isPending} onPress={() => void submit()} />}
+    >
+      <Card className="gap-4">
         <View className="rounded-xl bg-surface-2 px-4 py-3">
           <Text variant="caption" tone="muted">
             Mã quyền hệ thống
@@ -81,8 +84,7 @@ function PermissionForm({ permission }: { permission: Permission }) {
             />
           )}
         />
-        <Button title="Lưu thay đổi" fullWidth loading={edit.isPending} onPress={() => void submit()} className="mt-2" />
-      </View>
+      </Card>
       {confirmDialog}
     </Screen>
   );

@@ -12,9 +12,8 @@ import {
   UserPlus,
 } from 'lucide-react-native';
 
-import { getRoleGroup, ROLE_GROUP_LABELS, useSession } from '@/core/auth';
+import { useSession } from '@/core/auth';
 import { IconButton, Screen, ScreenTitle, SectionHeader } from '@/shared/ui';
-import { formatDayLabel } from '@/shared/utils';
 
 import { ActionBanner } from '../components/ActionBanner';
 import { QuickActions } from '../components/QuickActions';
@@ -29,7 +28,6 @@ export function DoctorHomeScreen() {
     <Screen
       header={
         <ScreenTitle
-          eyebrow={`${user ? ROLE_GROUP_LABELS[getRoleGroup(user.role_id, user.role_name)] : ''} · ${formatDayLabel(new Date())}`}
           title={`Xin chào, ${user?.display_name ?? ''}`}
           right={
             <IconButton

@@ -28,6 +28,7 @@ export const createUserSchema = z.object({
   password: rules.password('mật khẩu khởi tạo'),
   gender,
   role_id: requiredId('vai trò'),
+  branch_id: z.number().nullable(),
   is_active: z.boolean(),
 });
 

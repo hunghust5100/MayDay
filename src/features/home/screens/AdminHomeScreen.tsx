@@ -14,7 +14,6 @@ import { View } from 'react-native';
 
 import { useUserStats } from '@/features/admin';
 import { Screen, ScreenTitle, SectionHeader, StatCard } from '@/shared/ui';
-import { formatDayLabel } from '@/shared/utils';
 
 import { QuickActions } from '../components/QuickActions';
 
@@ -26,7 +25,7 @@ export function AdminHomeScreen() {
   const toUsers = () => router.push('/admin/users');
 
   return (
-    <Screen header={<ScreenTitle eyebrow={formatDayLabel(new Date())} title="Quản trị hệ thống" />}>
+    <Screen header={<ScreenTitle title="Quản trị hệ thống" />}>
       <SectionHeader title="Tài khoản" actionLabel="Xem danh sách" onAction={toUsers} className="mb-2 mt-0" />
       <View className="-mx-1 flex-row flex-wrap">
         {(
@@ -47,11 +46,6 @@ export function AdminHomeScreen() {
       <QuickActions
         actions={[
           { label: 'Thêm người dùng', icon: UserPlus, onPress: () => router.push('/admin/users/new') },
-          {
-            label: 'Thêm nhân viên',
-            icon: BriefcaseMedical,
-            onPress: () => router.push('/admin/users/new-staff'),
-          },
           { label: 'Vai trò & quyền', icon: ShieldCheck, onPress: () => router.push('/admin/rbac') },
           { label: 'Cơ sở vật chất', icon: Building2, onPress: () => router.push('/admin/facilities') },
           { label: 'Mẫu phiếu khám', icon: FileText, onPress: () => router.push('/admin/templates') },

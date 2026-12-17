@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router/tabs';
-import { Bell, ClipboardList, LayoutDashboard, UserRound, UsersRound } from 'lucide-react-native';
+import { Bell, ClipboardList, LayoutGrid, UserRound, UsersRound } from 'lucide-react-native';
 
 import { AppTabsLayout, TabBar, TabScene } from '@/shared/ui';
 
@@ -14,7 +14,7 @@ export default function DoctorTabsLayout() {
     >
       <Tabs.Screen
         name="index"
-        options={{ title: 'Tổng quan', tabBarIcon: ({ color }) => <LayoutDashboard color={color} size={24} /> }}
+        options={{ title: 'Tổng quan', tabBarIcon: ({ color }) => <LayoutGrid color={color} size={24} /> }}
       />
       <Tabs.Screen
         name="records"

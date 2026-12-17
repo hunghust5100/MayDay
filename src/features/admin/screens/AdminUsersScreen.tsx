@@ -1,15 +1,12 @@
 import { useRouter } from 'expo-router';
-import { BriefcaseMedical, UserPlus, UsersRound } from 'lucide-react-native';
+import { UserPlus, UsersRound } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { SearchBar } from '@/shared/form';
 import {
-  BottomSheet,
+  Button,
   Chip,
-  Icon,
-  IconButton,
-  ListItem,
   PaginatedList,
   Screen,
   ScreenTitle,
@@ -38,10 +35,9 @@ export function AdminUsersScreen() {
   const [search, setSearch] = useState('');
   const [keyword, setKeyword] = useState('');
   const [filter, setFilter] = useState<FilterValue>('all');
-  const [adding, setAdding] = useState(false);
   const { data: roles = [] } = useRoles();
   const roleLabel = useRoleLabel();
-  const { listProps, total, isSuccess } = useUsers(toFilters(filter, keyword));
+  const { listProps } = useUsers(toFilters(filter, keyword));
 
   const filterOptions = [
     { value: 'all' as const, label: 'Tất cả' },
@@ -51,19 +47,13 @@ export function AdminUsersScreen() {
   const activeFilterLabel =
     filter !== 'all' ? filterOptions.find((option) => option.value === filter)?.label : undefined;
 
-  const go = (href: '/admin/users/new' | '/admin/users/new-staff') => {
-    setAdding(false);
-    router.push(href);
-  };
-
   return (
     <Screen
       scroll={false}
       header={
         <ScreenTitle
           title="Người dùng"
-          eyebrow={isSuccess ? `${total} tài khoản` : 'Quản trị tài khoản'}
-          right={<IconButton icon={UserPlus} variant="soft" accessibilityLabel="Thêm người dùng" onPress={() => setAdding(true)} />}
+          right={<Button title="Thêm mới" size="sm" leftIcon={UserPlus} onPress={() => router.push('/admin/users/new')} />}
         />
       }>
       <View className="gap-3 pb-3">
@@ -86,31 +76,6 @@ export function AdminUsersScreen() {
         emptyTitle="Không có người dùng"
         emptyDescription={keyword || filter !== 'all' ? 'Thử đổi từ khóa hoặc bộ lọc.' : undefined}
       />
-
-      <BottomSheet visible={adding} onClose={() => setAdding(false)} title="Thêm tài khoản">
-        <View className="pb-2">
-          <ListItem
-            title="Thêm người dùng"
-            description="Tạo tài khoản và chọn vai trò"
-            leading={
-              <View className="h-11 w-11 items-center justify-center rounded-full bg-primary-soft">
-                <Icon as={UserPlus} size={22} color="primary-strong" />
-              </View>
-            }
-            onPress={() => go('/admin/users/new')}
-          />
-          <ListItem
-            title="Thêm nhân viên y tế"
-            description="Tạo tài khoản kèm nơi công tác"
-            leading={
-              <View className="h-11 w-11 items-center justify-center rounded-full bg-info-soft">
-                <Icon as={BriefcaseMedical} size={22} color="info" />
-              </View>
-            }
-            onPress={() => go('/admin/users/new-staff')}
-          />
-        </View>
-      </BottomSheet>
     </Screen>
   );
 }

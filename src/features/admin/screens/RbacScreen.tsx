@@ -1,16 +1,16 @@
 import { useRouter } from 'expo-router';
-import { KeyRound, Plus, ShieldCheck } from 'lucide-react-native';
+import { KeyRound, ShieldCheck, ShieldPlus } from 'lucide-react-native';
 import { Fragment, useState } from 'react';
 import { View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
 import {
+  Button,
   Card,
   Divider,
   EmptyState,
   ErrorState,
   Icon,
-  IconButton,
   ListItem,
   Screen,
   ScreenTitle,
@@ -100,10 +100,10 @@ export function RbacScreen() {
           title="Phân quyền"
           right={
             tab === 'roles' ? (
-              <IconButton
-                icon={Plus}
-                variant="soft"
-                accessibilityLabel="Thêm vai trò"
+              <Button
+                title="Thêm vai trò"
+                size="sm"
+                leftIcon={ShieldPlus}
                 onPress={() => router.push('/admin/roles/new')}
               />
             ) : undefined

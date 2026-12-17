@@ -4,7 +4,8 @@ import { useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
-import { canCreatePatient, isPatientUser, useSession } from '@/core/auth';
+import { canCreatePatient, getRoleGroup, isPatientUser, ROLE_IDS, useSession } from '@/core/auth';
+import { adminApi } from '@/features/admin/api/admin-api';
 import {
   ClinicalForm,
   templatesApi,
@@ -31,9 +32,12 @@ export function MedicalRecordCreateScreen() {
   const { patientId } = useLocalSearchParams<{ patientId?: string }>();
   const router = useRouter();
   const { user } = useSession();
+  const group = user ? getRoleGroup(user.role_id, user.role_name) : 'patient';
   const patient = isPatientUser(user);
+  const isAdmin = group === 'admin';
   const actor = patient ? 'patient' : 'doctor';
 
+  const [pickedPatientId, setPickedPatientId] = useState<number | null>(null);
   const [recordType, setRecordType] = useState<RecordType>('MAN');
   const [selectedTemplate, setSelectedTemplate] = useState<string>(NO_TEMPLATE);
   const [values, setValues] = useState<FormValues>({});
@@ -55,6 +59,11 @@ export function MedicalRecordCreateScreen() {
     queryKey: ['templates', 'active-for-record'],
     queryFn: ({ signal }) => templatesApi.list({ is_active: 1, page: 1, limit: 50, signal }),
   });
+  const patientsQuery = useQuery({
+    queryKey: ['admin', 'patients-for-record'],
+    queryFn: ({ signal }) => adminApi.users({ role_id: ROLE_IDS.PATIENT, page: 1, limit: 100 }, signal),
+    enabled: isAdmin && !patientId,
+  });
 
   const activeTemplateCode = selectedTemplate === NO_TEMPLATE ? undefined : selectedTemplate;
   const template = useTemplate(activeTemplateCode);
@@ -73,7 +82,8 @@ export function MedicalRecordCreateScreen() {
 
   const hasDraft =
     !createdId &&
-    (Boolean(activeTemplateCode) ||
+    (pickedPatientId !== null ||
+      Boolean(activeTemplateCode) ||
       Object.keys(values).length > 0 ||
       Object.keys(images).length > 0 ||
       initialDiagnosis.trim().length > 0 ||
@@ -83,11 +93,23 @@ export function MedicalRecordCreateScreen() {
   const { confirmDialog, allowExit } = useUnsavedChangesGuard(hasDraft);
 
   if (!user) return null;
-  const resolvedPatientId = patient ? (user.person_id ?? user.user_id) : Number(patientId);
-  const allowed = patient || (canCreatePatient(user.role_id, user.role_name) && /^[1-9]\d*$/.test(patientId ?? ''));
+  const resolvedPatientId = patient
+    ? (user.person_id ?? user.user_id)
+    : patientId && /^[1-9]\d*$/.test(patientId)
+      ? Number(patientId)
+      : isAdmin
+        ? (pickedPatientId ?? 0)
+        : 0;
+  const allowed =
+    patient || isAdmin || (canCreatePatient(user.role_id, user.role_name) && /^[1-9]\d*$/.test(patientId ?? ''));
+  const basePath = patient ? 'patient' : isAdmin ? 'admin' : 'doctor';
 
   const submitWithTemplate = async () => {
     if (!template.data || create.isPending || submitting.current) return;
+    if (resolvedPatientId <= 0) {
+      toast.error('Vui lòng chọn bệnh nhân.');
+      return;
+    }
     const desired = visibleRecordImages(template.data, values, images);
     const validation = validateForm(template.data, values, actor, { images: desired });
     setErrors(validation);
@@ -118,7 +140,7 @@ export function MedicalRecordCreateScreen() {
       await saveRecordImages(id, template.data, values, desired, actor);
       toast.success('Đã tạo bệnh án.');
       allowExit();
-      router.replace(`/${patient ? 'patient' : 'doctor'}/records/${id}`);
+      router.replace(`/${basePath}/records/${id}`);
     } catch (error) {
       if (id) {
         toast.error(
@@ -135,6 +157,10 @@ export function MedicalRecordCreateScreen() {
 
   const submitClinicalDirect = async () => {
     if (create.isPending || submitting.current) return;
+    if (resolvedPatientId <= 0) {
+      toast.error('Vui lòng chọn bệnh nhân.');
+      return;
+    }
     submitting.current = true;
     setFinishing(true);
     try {
@@ -149,7 +175,7 @@ export function MedicalRecordCreateScreen() {
       });
       toast.success('Đã tạo bệnh án.');
       allowExit();
-      router.replace(`/${patient ? 'patient' : 'doctor'}/records/${record.medical_record_id}`);
+      router.replace(`/${basePath}/records/${record.medical_record_id}`);
     } catch (error) {
       toast.error(getErrorMessage(error));
     } finally {
@@ -158,6 +184,8 @@ export function MedicalRecordCreateScreen() {
     }
   };
 
+  const showFooter = allowed && (!activeTemplateCode || Boolean(!template.isLoading && !template.error && template.data));
+
   return (
     <Screen
       header={
@@ -165,6 +193,16 @@ export function MedicalRecordCreateScreen() {
           title="Tạo bệnh án mới"
           onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
         />
+      }
+      footer={
+        showFooter ? (
+          <Button
+            title="Tạo bệnh án"
+            fullWidth
+            loading={finishing || create.isPending}
+            onPress={() => void (activeTemplateCode ? submitWithTemplate() : submitClinicalDirect())}
+          />
+        ) : undefined
       }
     >
       {!allowed ? (
@@ -175,6 +213,24 @@ export function MedicalRecordCreateScreen() {
       ) : (
         <View className="gap-4">
           <Card className="gap-4">
+            {isAdmin && !patientId && (
+              <SelectField
+                label="Bệnh nhân"
+                required
+                disabled={Boolean(createdId) || patientsQuery.isLoading}
+                placeholder={patientsQuery.isLoading ? 'Đang tải danh sách...' : 'Chọn bệnh nhân'}
+                options={(patientsQuery.data?.items ?? []).map((p) => ({
+                  value: p.person_id ?? p.user_id,
+                  label: p.full_name,
+                  description: p.phone,
+                }))}
+                value={pickedPatientId}
+                onChange={(v) => {
+                  if (createdId) return;
+                  setPickedPatientId(v);
+                }}
+              />
+            )}
             <View className="gap-1.5">
               <Text variant="label" tone="muted">
                 Phân loại bệnh án
@@ -235,54 +291,40 @@ export function MedicalRecordCreateScreen() {
                     />
                   )}
                 />
-                <Button
-                  title="Tạo bệnh án"
-                  fullWidth
-                  loading={finishing || create.isPending}
-                  onPress={() => void submitWithTemplate()}
-                />
               </View>
             )
           ) : (
-            <View className="gap-4">
-              <Card className="gap-4">
-                <TextField
-                  label="Chẩn đoán ban đầu tại phòng khám"
-                  placeholder="VD: Mày đay mạn tính tự phát"
-                  value={initialDiagnosis}
-                  onChange={setInitialDiagnosis}
-                />
-                <TextField
-                  label="Chẩn đoán tuyến trước (nếu có)"
-                  placeholder="VD: Dị ứng chưa rõ nguyên nhân"
-                  value={referralDiagnosis}
-                  onChange={setReferralDiagnosis}
-                />
-                <NumberField
-                  label="Thời gian khởi phát (tuần)"
-                  placeholder="VD: 8"
-                  value={onsetWeeks}
-                  onChange={setOnsetWeeks}
-                />
-                <TextField
-                  label="Tiền sử gia đình"
-                  placeholder="VD: Không có / Mẹ bị viêm da cơ địa"
-                  value={familyHistory}
-                  onChange={setFamilyHistory}
-                />
-                <SwitchField
-                  label="Đã điều trị trước khi đến khám"
-                  value={treatedBefore}
-                  onChange={setTreatedBefore}
-                />
-              </Card>
-              <Button
-                title="Tạo bệnh án"
-                fullWidth
-                loading={finishing || create.isPending}
-                onPress={() => void submitClinicalDirect()}
+            <Card className="gap-4">
+              <TextField
+                label="Chẩn đoán ban đầu tại phòng khám"
+                placeholder="VD: Mày đay mạn tính tự phát"
+                value={initialDiagnosis}
+                onChange={setInitialDiagnosis}
               />
-            </View>
+              <TextField
+                label="Chẩn đoán tuyến trước (nếu có)"
+                placeholder="VD: Dị ứng chưa rõ nguyên nhân"
+                value={referralDiagnosis}
+                onChange={setReferralDiagnosis}
+              />
+              <NumberField
+                label="Thời gian khởi phát (tuần)"
+                placeholder="VD: 8"
+                value={onsetWeeks}
+                onChange={setOnsetWeeks}
+              />
+              <TextField
+                label="Tiền sử gia đình"
+                placeholder="VD: Không có / Mẹ bị viêm da cơ địa"
+                value={familyHistory}
+                onChange={setFamilyHistory}
+              />
+              <SwitchField
+                label="Đã điều trị trước khi đến khám"
+                value={treatedBefore}
+                onChange={setTreatedBefore}
+              />
+            </Card>
           )}
         </View>
       )}

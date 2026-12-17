@@ -17,7 +17,7 @@ export type ScreenTitleProps = {
 /** Tiêu đề lớn của màn hình gốc trong tab (không có nút quay lại). */
 export function ScreenTitle({ title, eyebrow, right, className }: ScreenTitleProps) {
   return (
-    <View className={cn('flex-row items-end gap-2 pb-3 pt-2 roomy:gap-3 roomy:pb-4 roomy:pt-3', className)}>
+    <View className={cn('min-h-[56px] flex-row items-center gap-2 pb-3 pt-2 roomy:min-h-[64px] roomy:gap-3 roomy:pb-4 roomy:pt-3', className)}>
       <View className="min-w-0 flex-1">
         {eyebrow && (
           <Text variant="caption" tone="muted" numberOfLines={1}>
@@ -28,7 +28,7 @@ export function ScreenTitle({ title, eyebrow, right, className }: ScreenTitlePro
           {title}
         </Text>
       </View>
-      {right}
+      {right ? <View className="shrink-0">{right}</View> : null}
     </View>
   );
 }

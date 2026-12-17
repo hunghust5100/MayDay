@@ -1,4 +1,4 @@
-import { api } from '@/core/api';
+import { api, ApiError } from '@/core/api';
 import { normalizeGender } from '@/shared/constants';
 import type { PatientProfile } from '@/features/profile';
 
@@ -71,19 +71,32 @@ function normalizePermission(raw: Record<string, unknown>): Permission {
   };
 }
 
+function isServerNullKeywordBug(err: unknown) {
+  return err instanceof ApiError && (err.httpStatus === 500 || err.code === '1012');
+}
+
 export const adminApi = {
   users: async ({ page, limit, ...filters }: UserListQuery, signal?: AbortSignal) => {
-    const res = await api.getPage<Record<string, unknown>>('/admin/users', {
-      query: {
-        keyword: filters.keyword,
-        role_id: filters.role_id,
-        is_active: filters.is_active,
-        page,
-        page_size: limit,
-      },
-      signal,
-    });
-    return { ...res, items: res.items.map(normalizeUserItem) };
+    const query = {
+      keyword: filters.keyword,
+      role_id: filters.role_id,
+      is_active: filters.is_active,
+      page,
+      page_size: limit,
+    };
+    try {
+      const res = await api.getPage<Record<string, unknown>>('/admin/users', { query, signal });
+      return { ...res, items: res.items.map(normalizeUserItem) };
+    } catch (err) {
+      if (!filters.keyword?.trim() && isServerNullKeywordBug(err)) {
+        const res = await api.getPage<Record<string, unknown>>('/admin/users', {
+          query: { ...query, keyword: '%' },
+          signal,
+        });
+        return { ...res, items: res.items.map(normalizeUserItem) };
+      }
+      throw err;
+    }
   },
 
   user: async (id: number, signal?: AbortSignal): Promise<UserDetail> => {
@@ -164,6 +177,12 @@ export const adminApi = {
       password: body.password,
       is_active: Boolean(body.is_active),
     });
+    if (body.branch_id && personId) {
+      await api.post<Record<string, unknown>>('/admin/staff', {
+        person_id: personId,
+        branch_id: body.branch_id,
+      });
+    }
     return {
       user_id: Number(created.user_id),
       person_id: personId,
@@ -236,11 +255,22 @@ export const adminApi = {
   },
 
   roles: async (signal?: AbortSignal): Promise<Role[]> => {
-    const page = await api.getPage<Record<string, unknown>>('/roles', {
-      query: { page: 1, page_size: 100 },
-      signal,
-    });
-    return page.items.map(normalizeRole);
+    try {
+      const page = await api.getPage<Record<string, unknown>>('/roles', {
+        query: { page: 1, page_size: 100 },
+        signal,
+      });
+      return page.items.map(normalizeRole);
+    } catch (err) {
+      if (isServerNullKeywordBug(err)) {
+        const page = await api.getPage<Record<string, unknown>>('/roles', {
+          query: { keyword: '%', page: 1, page_size: 100 },
+          signal,
+        });
+        return page.items.map(normalizeRole);
+      }
+      throw err;
+    }
   },
 
   createRole: async (body: CreateRoleRequest): Promise<Role> => {
@@ -265,7 +295,7 @@ export const adminApi = {
 
   permissions: async (signal?: AbortSignal): Promise<Permission[]> => {
     const page = await api.getPage<Record<string, unknown>>('/permissions', {
-      query: { page: 1, page_size: 200 },
+      query: { page: 1, page_size: 100 },
       signal,
     });
     return page.items.map(normalizePermission);

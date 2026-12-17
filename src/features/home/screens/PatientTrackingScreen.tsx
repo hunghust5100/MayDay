@@ -33,7 +33,7 @@ function TrackingCard({
 export function PatientTrackingScreen() {
   const router = useRouter();
   return (
-    <Screen header={<ScreenTitle title="Theo dõi" eyebrow="Mề đay & tổn thương da" />}>
+    <Screen header={<ScreenTitle title="Theo dõi" />}>
       <View className="gap-3">
         <TrackingCard
           icon={ShieldAlert}

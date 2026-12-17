@@ -62,7 +62,7 @@ export function Screen({
   const scrollOffsetRef = useRef(0);
 
   const bottomInset = aboveTabBar ? 0 : insets.bottom;
-  const tabBarPadding = aboveTabBar && tabBarVisibility && !footer ? tabBarVisibility.tabBarHeight : 0;
+  const tabBarPadding = Platform.OS !== 'web' && aboveTabBar && tabBarVisibility && !footer ? tabBarVisibility.tabBarHeight : 0;
   const padX = padded ? 'px-3 roomy:px-5' : '';
   const contentWidth = Platform.OS === 'web' ? 'w-full max-w-[1100px] self-center' : '';
 
@@ -101,7 +101,7 @@ export function Screen({
   return (
     <ScreenScrollContext.Provider value={scroll ? { scrollToNode } : null}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'web' ? undefined : 'padding'}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         className={cn('flex-1 bg-bg', className)}
         style={{ paddingTop: safeTop ? insets.top : 0, paddingLeft: insets.left, paddingRight: insets.right }}>
         {notice}
@@ -112,24 +112,30 @@ export function Screen({
             className="flex-1"
             contentContainerClassName={cn('grow pb-4 roomy:pb-6', padX, contentWidth, contentClassName)}
             contentContainerStyle={tabBarPadding > 0 ? { paddingBottom: tabBarPadding + 16 } : undefined}
-            automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             scrollEventThrottle={16}
             onScroll={handleScroll}
             refreshControl={refreshControl}>
-            {children}
+            <View className="flex-1">{children}</View>
+            {footer ? (
+              <View className="pt-4" style={bottomInset > 0 ? { paddingBottom: bottomInset } : undefined}>
+                {footer}
+              </View>
+            ) : null}
           </ScrollView>
         ) : (
           <View className={cn('flex-1', padX, contentWidth, contentClassName)}>{children}</View>
         )}
-        {footer ? (
+        {!scroll && footer ? (
           <View
             className={cn('border-t border-border bg-surface pt-2 roomy:pt-3', padX)}
             style={{ paddingBottom: Math.max(bottomInset, 12) }}>
             <View className={contentWidth}>{footer}</View>
           </View>
-        ) : bottomInset > 0 && <View style={{ height: bottomInset }} />}
+        ) : (!scroll || !footer) && bottomInset > 0 ? (
+          <View style={{ height: bottomInset }} />
+        ) : null}
       </KeyboardAvoidingView>
     </ScreenScrollContext.Provider>
   );

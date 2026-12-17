@@ -51,6 +51,7 @@ export type CreateUserRequest = {
   role_id: number;
   is_active: 0 | 1 | boolean;
   username?: string;
+  branch_id?: number;
 };
 
 export type CreatedUser = Pick<

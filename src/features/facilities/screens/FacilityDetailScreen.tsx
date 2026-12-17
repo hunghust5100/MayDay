@@ -101,90 +101,101 @@ function FacilityForm({
           onBack={() => router.back()}
         />
       }
-    >
-      <View className="gap-5">
-        <Card className="gap-4">
-          <FormField
-            control={form.control}
-            name="name"
-            render={(field) => (
-              <TextField
-                label={kind === 'branches' ? 'Tên chi nhánh' : 'Tên phòng khám'}
-                required
-                {...field}
-              />
-            )}
+      footer={
+        isNew ? (
+          <Button
+            title="Tạo mới"
+            leftIcon={Save}
+            fullWidth
+            loading={save.isPending}
+            disabled={busy}
+            onPress={() => void submit()}
           />
+        ) : (
+          <View className="flex-row gap-3">
+            <Button
+              title="Xóa"
+              variant="danger-soft"
+              leftIcon={Trash2}
+              className="flex-1"
+              disabled={busy}
+              onPress={() => setConfirmDelete(true)}
+            />
+            <Button
+              title="Lưu thay đổi"
+              leftIcon={Save}
+              className="flex-1"
+              loading={save.isPending}
+              disabled={busy}
+              onPress={() => void submit()}
+            />
+          </View>
+        )
+      }
+    >
+      <Card className="gap-4">
+        <FormField
+          control={form.control}
+          name="name"
+          render={(field) => (
+            <TextField
+              label={kind === 'branches' ? 'Tên chi nhánh' : 'Tên phòng khám'}
+              required
+              {...field}
+            />
+          )}
+        />
 
-          {kind === 'branches' ? (
-            <>
-              <FormField
-                control={form.control}
-                name="address"
-                render={(field) => <TextField label="Địa chỉ" required {...field} />}
-              />
-              <FormField
-                control={form.control}
-                name="phone"
-                render={(field) => (
-                  <TextField label="Điện thoại liên hệ" keyboardType="phone-pad" {...field} />
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="is_active"
-                render={({ value, onChange }) => (
-                  <SwitchField
-                    label="Đang hoạt động"
-                    value={value}
-                    onChange={onChange}
-                  />
-                )}
-              />
-            </>
-          ) : (
+        {kind === 'branches' ? (
+          <>
             <FormField
               control={form.control}
-              name="branchId"
-              render={({ value, onChange, error: branchError }) => (
-                <SelectField
-                  label="Chi nhánh trực thuộc"
-                  required
-                  disabled={!isNew}
-                  leftIcon={Building2}
-                  placeholder="Chọn chi nhánh"
-                  options={(branches.data ?? []).map((b) => ({
-                    value: b.id,
-                    label: b.name,
-                    description: b.address,
-                  }))}
+              name="address"
+              render={(field) => <TextField label="Địa chỉ" required {...field} />}
+            />
+            <FormField
+              control={form.control}
+              name="phone"
+              render={(field) => (
+                <TextField label="Điện thoại liên hệ" keyboardType="phone-pad" {...field} />
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="is_active"
+              render={({ value, onChange }) => (
+                <SwitchField
+                  label="Đang hoạt động"
                   value={value}
                   onChange={onChange}
-                  error={branchError}
                 />
               )}
             />
-          )}
-        </Card>
-
-        <Button
-          title={isNew ? 'Tạo mới' : 'Lưu thay đổi'}
-          leftIcon={Save}
-          loading={save.isPending}
-          disabled={busy}
-          onPress={() => void submit()}
-        />
-
-        {!isNew && (
-          <Button
-            title={`Xóa ${facilityLabels[kind].toLowerCase()}`}
-            variant="danger"
-            leftIcon={Trash2}
-            disabled={busy}
-            onPress={() => setConfirmDelete(true)}
+          </>
+        ) : (
+          <FormField
+            control={form.control}
+            name="branchId"
+            render={({ value, onChange, error: branchError }) => (
+              <SelectField
+                label="Chi nhánh trực thuộc"
+                required
+                disabled={!isNew}
+                leftIcon={Building2}
+                placeholder="Chọn chi nhánh"
+                options={(branches.data ?? []).map((b) => ({
+                  value: b.id,
+                  label: b.name,
+                  description: b.address,
+                }))}
+                value={value}
+                onChange={onChange}
+                error={branchError}
+              />
+            )}
           />
         )}
-      </View>
+      </Card>
 
       <ConfirmDialog
         visible={confirmDelete}

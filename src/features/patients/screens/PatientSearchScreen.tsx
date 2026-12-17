@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { GENDER_OPTIONS, genderLabel } from '@/shared/constants';
 import { NumberField, SearchBar } from '@/shared/form';
-import { BottomSheet, Button, Chip, IconButton, ListItem, PaginatedList, Screen, ScreenTitle, SegmentedControl, Text } from '@/shared/ui';
+import { BottomSheet, Button, Chip, ListItem, PaginatedList, Screen, ScreenTitle, SegmentedControl, Text } from '@/shared/ui';
 import { usePatients } from '../hooks/usePatients';
 import { patientFilterSchema } from '../schemas';
 import type { PatientFilters } from '../types';
@@ -74,7 +74,7 @@ export function PatientSearchScreen() {
   return (
     <Screen scroll={false} header={
       <ScreenTitle title="Bệnh nhân" right={user && canCreatePatient(user.role_id, user.role_name) && (
-        <IconButton icon={UserPlus} variant="soft" accessibilityLabel="Thêm bệnh nhân" onPress={() => router.push('/doctor/patients/new')} />
+        <Button title="Thêm BN" size="sm" leftIcon={UserPlus} onPress={() => router.push('/doctor/patients/new')} />
       )} />
     }>
       <View className="gap-2 pb-2">

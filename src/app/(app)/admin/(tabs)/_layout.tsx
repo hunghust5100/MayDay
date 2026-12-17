@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router/tabs';
-import { Building2, LayoutDashboard, ShieldCheck, UserRound, UsersRound } from 'lucide-react-native';
+import { Building2, LayoutGrid, ShieldCheck, UserRound, UsersRound } from 'lucide-react-native';
 
 import { AppTabsLayout, TabBar, TabScene } from '@/shared/ui';
 
@@ -14,7 +14,7 @@ export default function AdminTabsLayout() {
     >
       <Tabs.Screen
         name="index"
-        options={{ title: 'Tổng quan', tabBarIcon: ({ color }) => <LayoutDashboard color={color} size={24} /> }}
+        options={{ title: 'Tổng quan', tabBarIcon: ({ color }) => <LayoutGrid color={color} size={24} /> }}
       />
       <Tabs.Screen
         name="users"

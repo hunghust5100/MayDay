@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Building2, DoorOpen, Plus } from 'lucide-react-native';
+import { Building2, DoorOpen } from 'lucide-react-native';
 import { useState } from 'react';
 import { RefreshControl, View } from 'react-native';
 
@@ -47,9 +47,9 @@ export function FacilitiesScreen() {
           title="Cơ sở vật chất"
           right={
             <Button
-              title="Thêm"
+              title={kind === 'branches' ? 'Thêm chi nhánh' : 'Thêm phòng'}
               size="sm"
-              leftIcon={Plus}
+              leftIcon={kind === 'branches' ? Building2 : DoorOpen}
               onPress={() => {
                 if (kind === 'clinics' && effectiveBranchId) {
                   router.push(`/admin/facilities/${kind}/new?branchId=${effectiveBranchId}`);

@@ -1,7 +1,7 @@
-import { Pencil, Trash2 } from 'lucide-react-native';
+import { Layers, Pencil, Plus, Trash2 } from 'lucide-react-native';
 import { View } from 'react-native';
 
-import { Badge, Button, Card, IconButton, Text } from '@/shared/ui';
+import { Badge, Button, Card, EmptyState, IconButton, Text } from '@/shared/ui';
 
 import type { TemplateDetail, TemplateQuestion, TemplateSection } from '../types';
 import { describeRule } from '../utils/rule-editor';
@@ -23,9 +23,20 @@ export function TemplateTree({
   const questions = template.sections.flatMap((section) => section.questions);
   return (
     <View className="mt-5 gap-3">
-      <Text variant="h2">Nội dung mẫu phiếu</Text>
-      <Button title="Thêm phần" variant="soft" onPress={() => onSection()} />
-      {!template.sections.length && <Text tone="muted">Thêm phần để bắt đầu.</Text>}
+      <View className="flex-row items-center justify-between gap-2">
+        <Text variant="h3">Nội dung mẫu phiếu</Text>
+        <Button title="Thêm phần" size="sm" leftIcon={Plus} onPress={() => onSection()} />
+      </View>
+      {!template.sections.length && (
+        <Card>
+          <EmptyState
+            icon={Layers}
+            title="Chưa có phần nội dung"
+            actionLabel="Thêm phần"
+            onAction={() => onSection()}
+          />
+        </Card>
+      )}
       {byOrder(template.sections).map((section, sectionIndex) => (
         <Card key={section.section_id} className="gap-3">
           <View className="flex-row items-start gap-2">

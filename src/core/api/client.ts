@@ -160,7 +160,7 @@ async function request<T>(
   if (!logoutToken && token && token !== session.getToken()) throw new CancelledError({ silent: true });
   if (!json || typeof json.code !== 'string') throw new ApiError('BAD_RESPONSE', { httpStatus: response.status });
 
-  if (!SUCCESS_CODES.has(json.code)) {
+  if (!response.ok || !SUCCESS_CODES.has(json.code)) {
     const isAuthExpired =
       !logoutToken &&
       auth &&

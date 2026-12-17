@@ -23,7 +23,7 @@ import {
   StatusBadge,
   Text,
 } from '@/shared/ui';
-import { formatDateTime, formatDayLabel } from '@/shared/utils';
+import { formatDateTime } from '@/shared/utils';
 
 import { ActionBanner } from '../components/ActionBanner';
 import { QuickActions } from '../components/QuickActions';
@@ -40,7 +40,6 @@ export function PatientHomeScreen() {
     <Screen
       header={
         <ScreenTitle
-          eyebrow={formatDayLabel(new Date())}
           title={user?.display_name ? `Xin chào, ${user.display_name}` : 'Trang chủ'}
           right={
             <IconButton

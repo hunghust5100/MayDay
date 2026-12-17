@@ -163,7 +163,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
   const measuredRef = useRef(64 + Math.max(insets.bottom, 8));
 
   const animatedStyle = useAnimatedStyle(() => {
-    if (!visibility) return {};
+    if (!visibility || Platform.OS === 'web') return {};
     return {
       transform: [{ translateY: visibility.hidden.value * (visibility.tabBarHeight + 12) }],
     };
@@ -180,8 +180,11 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
       }}
       className="border-t border-border bg-surface pt-1 roomy:pt-2"
       style={[
-        visibility ? styles.floating : undefined,
+        Platform.OS !== 'web' && visibility ? styles.floating : undefined,
         {
+          backgroundColor: colors.surface,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderTopColor: colors.border,
           paddingBottom: Math.max(insets.bottom, 8),
           paddingLeft: insets.left,
           paddingRight: insets.right,

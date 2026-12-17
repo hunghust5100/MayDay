@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import type { z } from 'zod';
 
 import { FormField, MultiSelectField, NumberField, SelectField, SwitchField, TextField, useZodForm } from '@/shared/form';
-import { Button, ConfirmDialog, Text } from '@/shared/ui';
+import { Button, Card, ConfirmDialog, Text } from '@/shared/ui';
 
 import { questionSchemaForTemplate, type questionSchema } from '../schemas';
 import type { TemplateDetail, TemplateQuestion, TemplateSection } from '../types';
@@ -55,49 +55,56 @@ export function QuestionForm({ template, section, initial, loading, errorMessage
     })();
   };
   const errors = form.formState.errors;
-  return <View className="gap-4">
-    <Text tone="muted">Phần: {section.title}</Text>
-    <FormField control={form.control} name="question_id" render={(field) => (
-      <TextField
-        {...field}
-        label="Mã câu hỏi"
-        required
-        maxLength={50}
-        disabled={Boolean(initial) || loading}
-        placeholder="VD: Q_ITCH"
-        autoCapitalize="characters"
-        autoCorrect={false}
-        hint="Chữ in hoa, số và dấu gạch dưới. Mã không thể đổi sau khi tạo."
-      />
-    )} />
-    <FormField control={form.control} name="question_text" render={(field) => <TextField {...field} label="Nội dung câu hỏi" required disabled={loading} multiline />} />
-    <FormField control={form.control} name="type_question" render={(field) => <SelectField {...field} presentation="dialog" label="Loại câu hỏi" disabled={loading}
-      options={Object.entries(QUESTION_LABELS).map(([value, label]) => ({ value: value as TemplateQuestion['type_question'], label }))}
-      onChange={(type) => {
-        field.onChange(type);
-        if (!['radio', 'checkbox'].includes(type)) form.setValue('options', []);
-      }} />} />
-    <FormField control={form.control} name="order" render={(field) => <NumberField {...field} onChange={(v) => field.onChange(v ?? 0)} label="Thứ tự câu hỏi" required disabled={loading} />} />
-    <FormField control={form.control} name="placeholder" render={(field) => <TextField {...field} label="Gợi ý nhập liệu" disabled={loading} />} />
-    <FormField control={form.control} name="help_text" render={(field) => <TextField {...field} label="Giải thích thêm" disabled={loading} multiline />} />
-    <FormField control={form.control} name="is_required" render={({ value, onChange }) => <SwitchField label="Câu hỏi bắt buộc" value={value === 1} onChange={(v) => onChange(v ? 1 : 0)} disabled={loading} />} />
-    <FormField control={form.control} name="allow_image" render={({ value, onChange }) => <SwitchField label="Cho phép đính kèm ảnh" value={value === 1} onChange={(v) => onChange(v ? 1 : 0)} disabled={loading} />} />
-    {choices && <OptionEditor value={options} onChange={(v) => form.setValue('options', v.map((o) => ({ ...o, trigger_image_upload: o.trigger_image_upload ?? 0 })), { shouldDirty: true })} disabled={loading} />}
-    <Text variant="h3">Rẽ nhánh</Text>
-    <FormField control={form.control} name="parent_question_id" render={({ value, onChange, error }) => <SelectField presentation="dialog" label="Câu hỏi cha" error={error} value={value ?? ''} disabled={loading}
-      options={[{ value: '', label: 'Không có câu cha' }, ...section.questions.filter((q) => q.question_id !== initial?.question_id).map((q) => ({ value: q.question_id, label: q.question_text }))]}
-      onChange={(id) => { onChange(id || null); form.setValue('show_if_answer', null, { shouldDirty: true }); }} />} />
-    <SwitchField label="Hiện theo đáp án câu cha" value={showIfAnswer != null} disabled={loading || !parent || !['radio', 'checkbox'].includes(parent.type_question)}
-      onChange={(v) => form.setValue('show_if_answer', v ? { option_values: [] } : null, { shouldDirty: true })} />
-    {showIfAnswer != null && <MultiSelectField presentation="dialog" label="Đáp án để hiện câu con" value={showIfAnswer.option_values ?? []} disabled={loading}
-      options={(parent?.options ?? []).map((o) => ({ value: o.option_value, label: o.option_text }))}
-      onChange={(option_values) => form.setValue('show_if_answer', { option_values }, { shouldDirty: true })} />}
-    <BranchingRuleEditor value={rules} onChange={(value) => { setRules(value); setRulesDirty(true); setRuleError(undefined); }} questions={template.sections.flatMap((s) => s.questions).filter((q) => q.question_id !== initial?.question_id)} disabled={loading} />
-    {Object.entries(errors).map(([key, error]) => <Text key={key} tone="danger" accessibilityRole="alert">{QUESTION_FIELD_LABELS[key] ?? 'Thông tin câu hỏi'}: {error?.message ? String(error.message) : 'Vui lòng kiểm tra các thông tin trong mục này.'}</Text>)}
-    {Boolean(ruleError) && <Text tone="danger" accessibilityRole="alert">{ruleError}</Text>}
-    {Boolean(errorMessage) && <Text tone="danger" accessibilityRole="alert">{errorMessage}</Text>}
-    <Button title="Lưu câu hỏi" loading={loading} onPress={submit} />
-    <Button title="Hủy chỉnh sửa" variant="ghost" disabled={loading} onPress={onCancel} />
+  return <View className="flex-1 justify-between gap-4">
+    <View className="gap-4">
+      <Card className="gap-4">
+        <Text variant="caption" tone="muted">Phần: {section.title}</Text>
+        <FormField control={form.control} name="question_id" render={(field) => (
+          <TextField
+            {...field}
+            label="Mã câu hỏi"
+            required
+            maxLength={50}
+            disabled={Boolean(initial) || loading}
+            placeholder="VD: Q_ITCH"
+            autoCapitalize="characters"
+            autoCorrect={false}
+          />
+        )} />
+        <FormField control={form.control} name="question_text" render={(field) => <TextField {...field} label="Nội dung câu hỏi" required disabled={loading} multiline />} />
+        <FormField control={form.control} name="type_question" render={(field) => <SelectField {...field} presentation="dialog" label="Loại câu hỏi" disabled={loading}
+          options={Object.entries(QUESTION_LABELS).map(([value, label]) => ({ value: value as TemplateQuestion['type_question'], label }))}
+          onChange={(type) => {
+            field.onChange(type);
+            if (!['radio', 'checkbox'].includes(type)) form.setValue('options', []);
+          }} />} />
+        <FormField control={form.control} name="order" render={(field) => <NumberField {...field} onChange={(v) => field.onChange(v ?? 0)} label="Thứ tự câu hỏi" required disabled={loading} />} />
+        <FormField control={form.control} name="placeholder" render={(field) => <TextField {...field} label="Gợi ý nhập liệu" disabled={loading} />} />
+        <FormField control={form.control} name="help_text" render={(field) => <TextField {...field} label="Giải thích thêm" disabled={loading} multiline />} />
+        <FormField control={form.control} name="is_required" render={({ value, onChange }) => <SwitchField label="Câu hỏi bắt buộc" value={value === 1} onChange={(v) => onChange(v ? 1 : 0)} disabled={loading} />} />
+        <FormField control={form.control} name="allow_image" render={({ value, onChange }) => <SwitchField label="Cho phép đính kèm ảnh" value={value === 1} onChange={(v) => onChange(v ? 1 : 0)} disabled={loading} />} />
+        {choices && <OptionEditor value={options} onChange={(v) => form.setValue('options', v.map((o) => ({ ...o, trigger_image_upload: o.trigger_image_upload ?? 0 })), { shouldDirty: true })} disabled={loading} />}
+      </Card>
+      <Card className="gap-4">
+        <Text variant="h3">Rẽ nhánh</Text>
+        <FormField control={form.control} name="parent_question_id" render={({ value, onChange, error }) => <SelectField presentation="dialog" label="Câu hỏi cha" error={error} value={value ?? ''} disabled={loading}
+          options={[{ value: '', label: 'Không có câu cha' }, ...section.questions.filter((q) => q.question_id !== initial?.question_id).map((q) => ({ value: q.question_id, label: q.question_text }))]}
+          onChange={(id) => { onChange(id || null); form.setValue('show_if_answer', null, { shouldDirty: true }); }} />} />
+        <SwitchField label="Hiện theo đáp án câu cha" value={showIfAnswer != null} disabled={loading || !parent || !['radio', 'checkbox'].includes(parent.type_question)}
+          onChange={(v) => form.setValue('show_if_answer', v ? { option_values: [] } : null, { shouldDirty: true })} />
+        {showIfAnswer != null && <MultiSelectField presentation="dialog" label="Đáp án để hiện câu con" value={showIfAnswer.option_values ?? []} disabled={loading}
+          options={(parent?.options ?? []).map((o) => ({ value: o.option_value, label: o.option_text }))}
+          onChange={(option_values) => form.setValue('show_if_answer', { option_values }, { shouldDirty: true })} />}
+        <BranchingRuleEditor value={rules} onChange={(value) => { setRules(value); setRulesDirty(true); setRuleError(undefined); }} questions={template.sections.flatMap((s) => s.questions).filter((q) => q.question_id !== initial?.question_id)} disabled={loading} />
+      </Card>
+      {Object.entries(errors).map(([key, error]) => <Text key={key} tone="danger" accessibilityRole="alert">{QUESTION_FIELD_LABELS[key] ?? 'Thông tin câu hỏi'}: {error?.message ? String(error.message) : 'Vui lòng kiểm tra các thông tin trong mục này.'}</Text>)}
+      {Boolean(ruleError) && <Text tone="danger" accessibilityRole="alert">{ruleError}</Text>}
+      {Boolean(errorMessage) && <Text tone="danger" accessibilityRole="alert">{errorMessage}</Text>}
+    </View>
+    <View className="flex-row gap-3">
+      <Button title="Hủy" variant="outline" className="flex-1" disabled={loading} onPress={onCancel} />
+      <Button title={initial ? 'Lưu thay đổi' : 'Lưu câu hỏi'} className="flex-1" loading={loading} onPress={submit} />
+    </View>
     <ConfirmDialog visible={confirming !== null} title="Thay đổi cấu trúc câu hỏi?" destructive
       description="Đổi loại hoặc bỏ lựa chọn có thể làm mất lựa chọn cũ. Nếu mẫu đã được dùng trong bệnh án, bạn cần tạo mẫu mới để giữ nguyên dữ liệu đã ghi nhận."
       confirmLabel="Lưu thay đổi cấu trúc" onCancel={() => setConfirming(null)} onConfirm={() => {

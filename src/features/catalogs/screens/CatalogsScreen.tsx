@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
-import { FlaskConical, Pill, Plus, Sparkles, Trash2 } from 'lucide-react-native';
+import { FlaskConical, Pill, Sparkles, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { RefreshControl, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
 import { TextField } from '@/shared/form';
@@ -19,11 +19,19 @@ import {
   Screen,
   SegmentedControl,
   Spinner,
+  Text,
   toast,
 } from '@/shared/ui';
+import { cn } from '@/shared/utils';
 
 import { useCatalogs } from '../hooks/useCatalogs';
-import type { MedicineItem, TestTypeItem, WhealCharacteristicItem } from '../types';
+import {
+  MEDICINE_TREATMENT_GROUPS,
+  treatmentGroupLabel,
+  type MedicineItem,
+  type TestTypeItem,
+  type WhealCharacteristicItem,
+} from '../types';
 
 type CatalogTab = 'medicines' | 'test-types' | 'wheals';
 
@@ -141,7 +149,14 @@ export function CatalogsScreen() {
         <AppHeader
           title="Danh mục y khoa"
           onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin'))}
-          right={<Button title="Thêm" size="sm" leftIcon={Plus} onPress={openCreate} />}
+          right={
+            <Button
+              title={tab === 'medicines' ? 'Thêm thuốc' : tab === 'test-types' ? 'Thêm test' : 'Thêm sẩn phù'}
+              size="sm"
+              leftIcon={tab === 'medicines' ? Pill : tab === 'test-types' ? FlaskConical : Sparkles}
+              onPress={openCreate}
+            />
+          }
         />
       }
       refreshControl={
@@ -186,8 +201,9 @@ export function CatalogsScreen() {
                   <ListItem
                     title={item.medicine_name}
                     description={
-                      [item.active_ingredient, item.treatment_group].filter(Boolean).join(' · ') ||
-                      item.medicine_id
+                      [item.active_ingredient, treatmentGroupLabel(item.treatment_group)]
+                        .filter(Boolean)
+                        .join(' · ') || item.medicine_id
                     }
                     leading={<Icon as={Pill} size={18} color="primary" />}
                     trailing={
@@ -310,43 +326,76 @@ export function CatalogsScreen() {
         }
         onClose={() => setModalOpen(false)}
       >
-        <View className="gap-3">
-          {tab === 'medicines' && !editingMed && (
-            <TextField label="Mã thuốc (tùy chọn)" placeholder="VD: MED_CETI" value={code} onChange={setCode} />
-          )}
-          <TextField
-            label={
-              tab === 'medicines'
-                ? 'Tên thuốc'
-                : tab === 'test-types'
-                  ? 'Tên loại test'
-                  : 'Tên đặc điểm'
-            }
-            required
-            value={name}
-            onChange={setName}
-          />
-          <TextField
-            label={
-              tab === 'medicines'
-                ? 'Hoạt chất'
-                : tab === 'test-types'
-                  ? 'Quy trình thực hiện'
-                  : 'Mô tả'
-            }
-            value={extra1}
-            onChange={setExtra1}
-          />
-          {tab !== 'wheals' && (
+        <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <View className="gap-3 pb-1">
+            {tab === 'medicines' && !editingMed && (
+              <TextField label="Mã thuốc (tùy chọn)" placeholder="VD: MED_CETI" value={code} onChange={setCode} />
+            )}
             <TextField
-              label={tab === 'medicines' ? 'Nhóm điều trị' : 'Thời gian chuẩn (phút)'}
-              keyboardType={tab === 'test-types' ? 'decimal-pad' : 'default'}
-              value={extra2}
-              onChange={setExtra2}
+              label={
+                tab === 'medicines'
+                  ? 'Tên thuốc'
+                  : tab === 'test-types'
+                    ? 'Tên loại test'
+                    : 'Tên đặc điểm'
+              }
+              required
+              value={name}
+              onChange={setName}
             />
-          )}
-          <Button title="Lưu" disabled={!name.trim()} loading={saving} onPress={handleSave} />
-        </View>
+            <TextField
+              label={
+                tab === 'medicines'
+                  ? 'Hoạt chất'
+                  : tab === 'test-types'
+                    ? 'Quy trình thực hiện'
+                    : 'Mô tả'
+              }
+              value={extra1}
+              onChange={setExtra1}
+            />
+            {tab === 'medicines' && (
+              <View className="gap-1.5">
+                <Text variant="label" tone="muted">
+                  Nhóm điều trị
+                </Text>
+                <View className="flex-row flex-wrap gap-2">
+                  {MEDICINE_TREATMENT_GROUPS.map((grp) => {
+                    const selected = extra2 === grp.value;
+                    return (
+                      <Pressable
+                        key={grp.value || 'none'}
+                        accessibilityRole="button"
+                        onPress={() => setExtra2(grp.value)}
+                        className={cn(
+                          'rounded-full border px-3 py-1.5',
+                          selected ? 'border-primary bg-primary-soft' : 'border-border bg-bg',
+                        )}
+                      >
+                        <Text
+                          variant="caption"
+                          weight={selected ? 'semibold' : 'medium'}
+                          tone={selected ? 'primary' : 'default'}
+                        >
+                          {grp.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            )}
+            {tab === 'test-types' && (
+              <TextField
+                label="Thời gian chuẩn (phút)"
+                keyboardType="decimal-pad"
+                value={extra2}
+                onChange={setExtra2}
+              />
+            )}
+            <Button title="Lưu" fullWidth disabled={!name.trim()} loading={saving} onPress={handleSave} className="mt-2" />
+          </View>
+        </ScrollView>
       </ContentModal>
 
       <ConfirmDialog

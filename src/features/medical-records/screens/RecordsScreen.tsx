@@ -26,10 +26,7 @@ export function RecordsScreen() {
             onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin'))}
           />
         ) : (
-          <ScreenTitle
-            title="Bệnh án"
-            eyebrow={group === 'patient' ? 'Lịch sử khám của bạn' : 'Tiếp nhận và theo dõi khám'}
-          />
+          <ScreenTitle title="Bệnh án" />
         )
       }
     >
@@ -42,7 +39,15 @@ export function RecordsScreen() {
               title={group === 'patient' ? 'Khai báo bệnh án' : 'Tạo bệnh án'}
               size="sm"
               leftIcon={Plus}
-              onPress={() => router.push(group === 'patient' ? '/patient/records/new' : '/doctor/patients')}
+              onPress={() =>
+                router.push(
+                  group === 'patient'
+                    ? '/patient/records/new'
+                    : group === 'admin'
+                      ? '/admin/records/new'
+                      : '/doctor/patients',
+                )
+              }
             />
           ) : undefined
         }
