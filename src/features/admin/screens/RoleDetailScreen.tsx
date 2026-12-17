@@ -39,15 +39,26 @@ function AssignSheet({ roleId, assigned, visible, onClose }: { roleId: number; a
   const { data: permissions = [] } = usePermissions();
   const assign = useAssignPermissions(roleId);
   const [selected, setSelected] = useState<number[]>([]);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const available = permissions.filter((p) => !assigned.includes(p.id));
 
   const close = () => {
     setSelected([]);
+    setConfirmDiscard(false);
     onClose();
   };
 
+  const requestClose = () => {
+    if (assign.isPending) return;
+    if (selected.length > 0) {
+      setConfirmDiscard(true);
+      return;
+    }
+    close();
+  };
+
   return (
-    <BottomSheet visible={visible} onClose={close} title="Cấp quyền" fixedHeight>
+    <BottomSheet visible={visible} onClose={requestClose} title="Cấp quyền" fixedHeight>
       {available.length === 0 ? (
         <EmptyState icon={KeyRound} title="Vai trò đã có tất cả các quyền" className="py-8" />
       ) : (
@@ -66,9 +77,9 @@ function AssignSheet({ roleId, assigned, visible, onClose }: { roleId: number; a
             disabled={selected.length === 0}
             loading={assign.isPending}
             onPress={() =>
-              assign.mutate(selected, {
-                onSuccess: (result) => {
-                  toast.success(`Đã cấp ${result.added_count} quyền.`);
+              assign.mutate(Array.from(new Set([...assigned, ...selected])), {
+                onSuccess: () => {
+                  toast.success(`Đã cấp thêm ${selected.length} quyền.`);
                   close();
                 },
               })
@@ -76,6 +87,16 @@ function AssignSheet({ roleId, assigned, visible, onClose }: { roleId: number; a
           />
         </View>
       )}
+      <ConfirmDialog
+        visible={confirmDiscard}
+        title="Hủy chọn quyền?"
+        description="Các quyền bạn vừa chọn chưa được cấp."
+        confirmLabel="Thoát"
+        cancelLabel="Tiếp tục chọn"
+        destructive
+        onCancel={() => setConfirmDiscard(false)}
+        onConfirm={close}
+      />
     </BottomSheet>
   );
 }
@@ -91,8 +112,6 @@ export function RoleDetailScreen() {
   const [revoking, setRevoking] = useState<RolePermission | null>(null);
 
   const role = roles?.find((r) => r.id === id);
-  const parent = role?.parent_role_id == null ? undefined : roles?.find((r) => r.id === role.parent_role_id);
-  const children = roles?.filter((r) => r.parent_role_id === id) ?? [];
 
   return (
     <Screen header={<AppHeader title={role ? roleTitle(role) : 'Vai trò'} onBack={() => router.canGoBack() ? router.back() : router.replace('/admin/rbac')} />}>
@@ -100,9 +119,13 @@ export function RoleDetailScreen() {
         <Card className="gap-1 py-2">
           <InfoRow label="Tên định danh" value={role.name} />
           <Divider />
-          <InfoRow label="Vai trò cha" value={parent && roleTitle(parent)} />
-          <Divider />
-          <InfoRow label="Vai trò con" value={children.length ? children.map(roleTitle).join(', ') : undefined} />
+          <InfoRow label="Tên hiển thị" value={role.display_name} />
+          {role.role_description ? (
+            <>
+              <Divider />
+              <InfoRow label="Mô tả" value={role.role_description} />
+            </>
+          ) : null}
         </Card>
       )}
 

@@ -9,6 +9,7 @@ import { AppHeader, Avatar, Card, Divider, ErrorState, IconButton, InfoRow, Scre
 import { formatDate, formatDateTime, formatPhone } from '@/shared/utils';
 
 import { useProfile } from '../hooks/useProfile';
+import { occupationLabel } from '../types';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -49,7 +50,7 @@ export function ProfileScreen() {
       {profile && (
         <>
           <Card padding="lg" className="flex-row items-center gap-4">
-            <Avatar name={profile.full_name} size="lg" />
+            <Avatar uri={profile.avatar_url} name={profile.full_name} size="lg" />
             <View className="flex-1 gap-0.5">
               <Text variant="h3">{profile.full_name}</Text>
               <Text variant="caption" tone="muted">
@@ -65,9 +66,13 @@ export function ProfileScreen() {
             <Divider />
             <InfoRow label="Dân tộc" value={profile.ethnic} />
             <Divider />
-            <InfoRow label="Nghề nghiệp" value={profile.career} />
-            <Divider />
-            <InfoRow label="Nơi làm việc" value={profile.work_place} />
+            <InfoRow label="Nghề nghiệp" value={occupationLabel(profile.career)} />
+            {profile.work_place ? (
+              <>
+                <Divider />
+                <InfoRow label="Nơi làm việc" value={profile.work_place} />
+              </>
+            ) : null}
           </Section>
 
           <Section title="Địa chỉ">
@@ -91,7 +96,7 @@ export function ProfileScreen() {
           </Section>
 
           <Text variant="caption" tone="subtle" align="center" className="mt-6">
-            Khám lần đầu: {formatDateTime(profile.first_visit)} · Tạo tài khoản: {formatDate(profile.created_at)}
+            {profile.first_visit ? `Khám lần đầu: ${formatDateTime(profile.first_visit)} · ` : ''}Tạo tài khoản: {formatDate(profile.created_at)}
           </Text>
         </>
       )}

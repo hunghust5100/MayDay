@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { AttachmentPicker } from '@/features/media';
 import { FormField, NumberField, SelectField, useZodForm } from '@/shared/form';
@@ -20,6 +20,7 @@ export function PhotoForm({
   recordId,
   initial,
   loading,
+  onDirtyChange,
   onSubmit,
   onCancel,
 }: {
@@ -28,6 +29,7 @@ export function PhotoForm({
   recordId: number;
   initial?: LesionPhoto;
   loading: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
   onSubmit: (value: PhotoInput) => void;
   onCancel: () => void;
 }) {
@@ -45,6 +47,9 @@ export function PhotoForm({
       hives_count: initial?.hives_count ?? null,
     },
   });
+  useEffect(() => {
+    onDirtyChange?.(form.formState.isDirty);
+  }, [form.formState.isDirty, onDirtyChange]);
   return (
     <View className="gap-4">
       <AttachmentPicker
@@ -55,7 +60,7 @@ export function PhotoForm({
         context={{ medical_record_id: recordId, category: 'lesion' }}
         onChange={(next) => {
           setImages(next);
-          form.setValue('attachment_id', next[0]?.attachment_id ?? '', { shouldValidate: true });
+          form.setValue('attachment_id', next[0]?.attachment_id ?? '', { shouldValidate: true, shouldDirty: true });
         }}
       />
       {form.formState.errors.attachment_id && (

@@ -23,6 +23,6 @@ export function SignedInStack() {
 export function RoleStack({ group }: { group: RoleGroup }) {
   const auth = useSession();
   if (auth.status !== 'signedIn') return null; // SignedInStack phía trên đã xử lý chuyển hướng
-  if (getRoleGroup(auth.user.role_id) !== group) return <Redirect href="/" />;
+  if (getRoleGroup(auth.user.role_id, auth.user.role_name) !== group) return <Redirect href="/" />;
   return <Stack screenOptions={screenOptions} />;
 }

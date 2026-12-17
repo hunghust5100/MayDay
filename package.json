@@ -54,7 +54,7 @@
     "web": "expo start --web",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test:modules": "node scripts/test-modules.cjs"
+    "smoke:api": "node scripts/smoke-live-api.cjs"
   },
   "overrides": {
     "@firebase/firestore": {

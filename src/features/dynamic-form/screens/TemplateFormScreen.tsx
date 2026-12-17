@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 
 import { getErrorMessage, isApiError } from '@/core/api';
+import { useUnsavedChangesGuard } from '@/shared/hooks';
 import { AppHeader, ErrorState, Screen, Spinner, toast } from '@/shared/ui';
 
 import { TemplateForm, type TemplateFormValues } from '../components/TemplateForm';
@@ -23,19 +24,26 @@ export function TemplateFormScreen({ mode }: { mode: 'create' | 'edit' }) {
   const back = () => router.canGoBack() ? router.back() : router.replace('/admin/templates');
   const [errorMessage, setErrorMessage] = useState<string>();
   const [duplicateCode, setDuplicateCode] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const { confirmDialog, allowExit } = useUnsavedChangesGuard(dirty);
 
   const submit = (values: TemplateFormValues) => {
     setErrorMessage(undefined);
     setDuplicateCode(false);
     if (mode === 'create') {
       create.mutate({ ...values, description: values.description || undefined }, {
-        onSuccess: (template) => { toast.success('Đã tạo mẫu phiếu.', undefined, 'fade'); router.replace(`/admin/templates/${encodeURIComponent(template.code_template)}`); },
+        onSuccess: (template) => {
+          allowExit();
+          toast.success('Đã tạo mẫu phiếu.', undefined, 'fade');
+          router.replace(`/admin/templates/${encodeURIComponent(template.code_template)}`);
+        },
         onError: (error) => { setDuplicateCode(isApiError(error) && error.code === '4102'); setErrorMessage(getErrorMessage(error)); },
       });
     } else {
       const { code_template: _code, ...body } = values;
       update.mutate(body, {
         onSuccess: () => {
+          allowExit();
           toast.success('Đã cập nhật mẫu phiếu.', undefined, 'fade');
           if (router.canGoBack()) router.back();
           else router.replace({ pathname: '/admin/templates/[id]', params: { id: code ?? '' } });
@@ -57,7 +65,8 @@ export function TemplateFormScreen({ mode }: { mode: 'create' | 'edit' }) {
 
   return (
     <Screen header={<AppHeader title={mode === 'create' ? 'Tạo mẫu phiếu' : 'Sửa mẫu phiếu'} onBack={back} />}>
-      <TemplateForm key={mode === 'edit' ? code : 'new'} initial={mode === 'edit' ? detail.data : undefined} loading={mutation.isPending} errorMessage={errorMessage} duplicateCode={duplicateCode} onSubmit={submit} />
+      <TemplateForm key={mode === 'edit' ? code : 'new'} initial={mode === 'edit' ? detail.data : undefined} loading={mutation.isPending} errorMessage={errorMessage} duplicateCode={duplicateCode} onDirtyChange={setDirty} onSubmit={submit} />
+      {confirmDialog}
     </Screen>
   );
 }

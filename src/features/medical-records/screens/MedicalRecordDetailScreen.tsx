@@ -1,56 +1,201 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
-import { View } from 'react-native';
-import { canEditClinicalRecord, getRoleGroup, ROLE_IDS, useSession } from '@/core/auth';
+import {
+  Activity,
+  Camera,
+  ChevronRight,
+  ClipboardCheck,
+  FilePlus2,
+  FlaskConical,
+  Pill,
+  Stethoscope,
+  Trash2,
+} from 'lucide-react-native';
+import { useMemo, useState } from 'react';
+import { Pressable, View } from 'react-native';
+
 import { getErrorMessage } from '@/core/api';
-import { QuestionImageField, useRecordImages } from '@/features/media';
-import type { ImageSelections } from '@/shared/types/clinical-form';
+import { canEditClinicalRecord, getRoleGroup, isPatientUser, useSession } from '@/core/auth';
 import {
   ClinicalForm,
-  serializeAnswers,
-  useTemplate,
-  validateForm,
   type ClinicalTemplate,
   type FormValues,
+  useTemplate,
+  validateForm,
 } from '@/features/dynamic-form';
-import { TextField } from '@/shared/form';
+import { QuestionImageField, useRecordImages } from '@/features/media';
+import { useOnline } from '@/core/providers';
+import { SwitchField, TextField } from '@/shared/form';
+import { useUnsavedChangesGuard } from '@/shared/hooks';
 import {
   AppHeader,
+  Badge,
   Button,
   Card,
   ConfirmDialog,
+  ContentModal,
   Divider,
-  EmptyState,
   ErrorState,
+  Icon,
   InfoRow,
+  ListItem,
   Screen,
   Spinner,
   StatusBadge,
   Text,
   toast,
 } from '@/shared/ui';
-import { formatDateTime } from '@/shared/utils';
+import { canFill, serializeAnswers } from '@/shared/utils/clinical-form';
+import { formatDate, formatDateTime } from '@/shared/utils';
+
+import { saveRecordImages, visibleRecordImages } from '../api/record-media';
 import { useRecord, useRecordMutations } from '../hooks/useRecords';
 import { recordUpdateSchema } from '../schemas';
 import type { MedicalRecord, RecordAnswer, RecordSummary } from '../types';
-import { saveRecordImages, visibleRecordImages } from '../api/record-media';
 
 function toValues(answers: RecordAnswer[], template: ClinicalTemplate): FormValues {
   const values: FormValues = {};
+  const allQuestions = template.sections.flatMap((s) => s.questions);
   for (const answer of answers) {
-    const q = template.sections.flatMap((s) => s.questions).find((q) => q.question_id === answer.question_id);
-    const raw = answer.answer_value?.value;
-    values[answer.question_id] =
-      answer.answer_text ??
-      (typeof raw === 'string' ||
-      typeof raw === 'number' ||
-      (Array.isArray(raw) && raw.every((v) => typeof v === 'string'))
-        ? raw
-        : (q?.options?.find((o) => Number(o.id) === answer.question_option_id)?.option_value ?? null));
+    const q = allQuestions.find((item) => item.question_id === answer.question_id);
+    if (!q) continue;
+    const raw = answer.answer_value ?? answer.answer_text ?? null;
+    values[answer.question_id] = (
+      typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? null : raw
+    ) as FormValues[string];
   }
   return values;
 }
-function DetailForm({
+
+function ActionLink({
+  icon: LinkIcon,
+  title,
+  subtitle,
+  onPress,
+}: {
+  icon: typeof Activity;
+  title: string;
+  subtitle?: string;
+  onPress: () => void;
+}) {
+  return (
+    <ListItem
+      title={title}
+      description={subtitle}
+      leading={<Icon as={LinkIcon} size={18} color="primary" />}
+      trailing={<Icon as={ChevronRight} size={18} color="subtle" />}
+      chevron={false}
+      onPress={onPress}
+    />
+  );
+}
+
+const CONTEXT_LABELS: Record<string, string> = {
+  record_type: 'Loại bệnh án',
+  primary_diagnosis: 'Chẩn đoán chính',
+  csu_subtype: 'Phân nhóm CSU',
+  disease_course_manifestation: 'Diễn tiến bệnh',
+  suspected_trigger_group: 'Nhóm yếu tố nghi ngờ',
+  suspected_trigger_name: 'Yếu tố nghi ngờ',
+  atopic_history: 'Tiền sử cơ địa',
+  atopic_dermatitis: 'Viêm da cơ địa',
+  asthma: 'Hen phế quản',
+  allergic_rhinitis: 'Viêm mũi dị ứng',
+  allergy_history: 'Tiền sử dị ứng',
+  drug_allergy: 'Dị ứng thuốc',
+  food_allergy: 'Dị ứng thức ăn',
+  anaphylaxis_history: 'Tiền sử phản vệ',
+  suspected_food: 'Thức ăn nghi ngờ',
+  food_history_details: 'Chi tiết dị ứng thức ăn',
+  suspected_medication: 'Thuốc nghi ngờ',
+  medication_history_details: 'Chi tiết dị ứng thuốc',
+  suspected_insect: 'Côn trùng nghi ngờ',
+  other_suspected_trigger: 'Yếu tố nghi ngờ khác',
+  cough: 'Ho',
+  sore_throat: 'Đau họng',
+  sneezing: 'Hắt hơi',
+  runny_nose: 'Chảy nước mũi',
+  painful_urination: 'Tiểu buốt',
+  burning_urination: 'Tiểu rắt',
+  acne: 'Mụn nhọt',
+  skin_abscess: 'Áp xe da',
+  other_infection_details: 'Chi tiết nhiễm trùng khác',
+  had_similar_previous_episodes: 'Đã từng bị đợt tương tự',
+  age_at_onset: 'Tuổi khởi phát',
+  previous_episode_count: 'Số đợt bệnh trước',
+  episode_course: 'Diễn tiến đợt bệnh',
+  wheal_manifestation: 'Biểu hiện sẩn phù',
+  angioedema_manifestation: 'Biểu hiện phù mạch',
+  other_manifestation_details: 'Biểu hiện khác',
+  previous_hospitalization: 'Tiền sử nhập viện',
+  hospitalization_count: 'Số lần nhập viện',
+  previous_episode_course: 'Diễn tiến các đợt trước',
+  hospitalized: 'Nhập viện',
+  diagnosed_anaphylaxis: 'Phản vệ',
+  diagnosed_anaphylactic_shock: 'Sốc phản vệ',
+  diagnosed_severe_acute_urticaria: 'Mày đay cấp nặng',
+  diagnosed_common_acute_urticaria: 'Mày đay cấp thông thường',
+  dermographism: 'Chứng da vẽ nổi',
+  cholinergic_urticaria: 'Mày đay cholinergic',
+  cold_urticaria: 'Mày đay do lạnh',
+};
+
+function ContextSummaryCard({
+  title,
+  data,
+  onEdit,
+}: {
+  title: string;
+  data?: Record<string, unknown> | null;
+  onEdit?: () => void;
+}) {
+  const entries = useMemo(() => {
+    if (!data) return [];
+    return Object.entries(data).filter(
+      ([k, v]) =>
+        k !== 'record_id' &&
+        !k.endsWith('_id') &&
+        v !== null &&
+        v !== undefined &&
+        v !== '',
+    );
+  }, [data]);
+
+  if (entries.length === 0 && !onEdit) return null;
+
+  return (
+    <Card className="gap-2">
+      <View className="flex-row items-center justify-between gap-2">
+        <Text variant="h3">{title}</Text>
+        {onEdit && (
+          <Pressable onPress={onEdit} hitSlop={8}>
+            <Text variant="caption" weight="semibold" tone="primary">
+              Cập nhật
+            </Text>
+          </Pressable>
+        )}
+      </View>
+      {entries.length === 0 ? (
+        <Text variant="caption" tone="muted">
+          Chưa có dữ liệu.
+        </Text>
+      ) : (
+        <View className="gap-1">
+          {entries.slice(0, 8).map(([key, val], idx) => (
+            <View key={key}>
+              {idx > 0 && <Divider />}
+              <InfoRow
+                label={CONTEXT_LABELS[key] ?? key}
+                value={typeof val === 'boolean' ? (val ? 'Có' : 'Không') : String(val)}
+              />
+            </View>
+          ))}
+        </View>
+      )}
+    </Card>
+  );
+}
+
+function DetailBody({
   record,
   summary,
   answers,
@@ -59,265 +204,713 @@ function DetailForm({
   record: MedicalRecord;
   summary?: RecordSummary;
   answers: RecordAnswer[];
-  template: ClinicalTemplate;
+  template?: ClinicalTemplate;
 }) {
   const router = useRouter();
+  const online = useOnline();
   const { user } = useSession();
+  const patient = isPatientUser(user);
+  const doctor = user ? canEditClinicalRecord(user.role_id, user.role_name) : false;
+  const isAdmin = user ? getRoleGroup(user.role_id, user.role_name) === 'admin' : false;
+  const actor = patient ? 'patient' : 'doctor';
   const mutations = useRecordMutations(record.medical_record_id);
-  const [values, setValues] = useState<FormValues>(() => toValues(answers, template));
-  const [instructions, setInstructions] = useState(record.instructions ?? '');
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [confirm, setConfirm] = useState<'completed' | 'cancelled' | 'delete' | null>(null);
+
+  const initialValues = useMemo(
+    () => (template ? toValues(answers, template) : {}),
+    [answers, template],
+  );
   const linkedImages = useRecordImages(answers);
-  const [imageDraft, setImageDraft] = useState<ImageSelections>({});
-  const [savingImages, setSavingImages] = useState(false);
-  const saving = useRef(false);
-  const images = { ...linkedImages.images, ...imageDraft };
-  if (!user) return null;
-  const patient = user.role_id === ROLE_IDS.PATIENT;
-  const doctor = canEditClinicalRecord(user.role_id);
-  const assigned = doctor && record.assigned_doctor_id === user.user_id;
-  const editable = patient
-    ? record.patient_id === user.user_id && record.status === 'pending'
-    : assigned && record.status === 'in_progress';
-  const actor = editable ? (patient ? 'patient' : 'doctor') : 'readonly';
-  const busy =
-    mutations.save.isPending ||
-    mutations.update.isPending ||
-    mutations.remove.isPending ||
-    mutations.accept.isPending ||
-    savingImages;
-  const canSaveAnswers = !busy && !linkedImages.isLoading && !linkedImages.isError;
+  const [values, setValues] = useState<FormValues>(initialValues);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [images, setImages] = useState(linkedImages.images);
+  const [instructions, setInstructions] = useState(record.instructions ?? '');
+  const [confirm, setConfirm] = useState<'completed' | 'cancelled' | 'delete' | null>(null);
+
+  // Modals cập nhật bối cảnh & chẩn đoán (dành cho bác sĩ)
+  const [editModal, setEditModal] = useState<
+    'diagnosis' | 'self_history' | 'allergy' | 'infection' | 'previous_episodes' | null
+  >(null);
+  const [primaryDiag, setPrimaryDiag] = useState('');
+  const [csuSubtype, setCsuSubtype] = useState('');
+  const [suspectedTrigger, setSuspectedTrigger] = useState('');
+  const [hospitalized, setHospitalized] = useState(false);
+  const [atopicHistory, setAtopicHistory] = useState('');
+  const [allergyHistory, setAllergyHistory] = useState('');
+
+  // Allergy context state
+  const [suspectedFood, setSuspectedFood] = useState('');
+  const [suspectedMedication, setSuspectedMedication] = useState('');
+  const [suspectedInsect, setSuspectedInsect] = useState('');
+  const [otherTrigger, setOtherTrigger] = useState('');
+
+  // Infection status state
+  const [cough, setCough] = useState(false);
+  const [soreThroat, setSoreThroat] = useState(false);
+  const [sneezing, setSneezing] = useState(false);
+  const [runnyNose, setRunnyNose] = useState(false);
+  const [painfulUrination, setPainfulUrination] = useState(false);
+  const [burningUrination, setBurningUrination] = useState(false);
+  const [acne, setAcne] = useState(false);
+  const [skinAbscess, setSkinAbscess] = useState(false);
+  const [otherInfectionDetails, setOtherInfectionDetails] = useState('');
+
+  // Previous episodes state
+  const [hadSimilarEpisodes, setHadSimilarEpisodes] = useState(false);
+  const [previousEpisodeCount, setPreviousEpisodeCount] = useState('');
+  const [whealManifestation, setWhealManifestation] = useState(false);
+  const [angioedemaManifestation, setAngioedemaManifestation] = useState(false);
+  const [episodeCourse, setEpisodeCourse] = useState('');
+
+  const openEditModal = (
+    kind: 'diagnosis' | 'self_history' | 'allergy' | 'infection' | 'previous_episodes',
+  ) => {
+    if (kind === 'diagnosis') {
+      setPrimaryDiag(String(record.diagnosis?.primary_diagnosis ?? record.initial_clinic_diagnosis ?? ''));
+      setCsuSubtype(String(record.diagnosis?.csu_subtype ?? ''));
+      setSuspectedTrigger(String(record.diagnosis?.suspected_trigger_name ?? ''));
+      setHospitalized(Boolean(record.diagnosis?.hospitalized));
+    } else if (kind === 'self_history') {
+      setAtopicHistory(String(record.self_history?.atopic_history ?? ''));
+      setAllergyHistory(String(record.self_history?.allergy_history ?? ''));
+    } else if (kind === 'allergy') {
+      setSuspectedFood(String(record.allergy_context?.suspected_food ?? ''));
+      setSuspectedMedication(String(record.allergy_context?.suspected_medication ?? ''));
+      setSuspectedInsect(String(record.allergy_context?.suspected_insect ?? ''));
+      setOtherTrigger(String(record.allergy_context?.other_suspected_trigger ?? ''));
+    } else if (kind === 'infection') {
+      setCough(Boolean(record.infection_status?.cough));
+      setSoreThroat(Boolean(record.infection_status?.sore_throat));
+      setSneezing(Boolean(record.infection_status?.sneezing));
+      setRunnyNose(Boolean(record.infection_status?.runny_nose));
+      setPainfulUrination(Boolean(record.infection_status?.painful_urination));
+      setBurningUrination(Boolean(record.infection_status?.burning_urination));
+      setAcne(Boolean(record.infection_status?.acne));
+      setSkinAbscess(Boolean(record.infection_status?.skin_abscess));
+      setOtherInfectionDetails(String(record.infection_status?.other_infection_details ?? ''));
+    } else if (kind === 'previous_episodes') {
+      setHadSimilarEpisodes(Boolean(record.previous_episodes?.had_similar_previous_episodes));
+      setPreviousEpisodeCount(
+        record.previous_episodes?.previous_episode_count != null
+          ? String(record.previous_episodes.previous_episode_count)
+          : '',
+      );
+      setWhealManifestation(Boolean(record.previous_episodes?.wheal_manifestation));
+      setAngioedemaManifestation(Boolean(record.previous_episodes?.angioedema_manifestation));
+      setEpisodeCourse(String(record.previous_episodes?.episode_course ?? ''));
+    }
+    setEditModal(kind);
+  };
+
+  const editable = template
+    ? template.sections.some((s) => canFill(s.filled_by, actor)) &&
+      record.status !== 'completed' &&
+      record.status !== 'cancelled'
+    : false;
+  const formDirty =
+    JSON.stringify(values) !== JSON.stringify(initialValues) ||
+    JSON.stringify(images) !== JSON.stringify(linkedImages.images);
+  const { confirmDialog, allowExit } = useUnsavedChangesGuard(
+    formDirty && !mutations.remove.isPending && !mutations.update.isPending,
+  );
+
   const saveAnswers = async () => {
-    if (!canSaveAnswers || saving.current) return false;
+    if (!template) return true;
     const desired = visibleRecordImages(template, values, images);
     const validation = validateForm(template, values, actor, { images: desired });
     setErrors(validation);
-    if (Object.keys(validation).length) {
-      toast.warning('Kiểm tra các câu hỏi được đánh dấu trong phiếu.');
-      return false;
-    }
-    const body = serializeAnswers(template, values, actor, desired);
-    saving.current = true;
-    setSavingImages(true);
-    try {
-      if (body.length) await mutations.save.mutateAsync(body);
-      try {
-        await saveRecordImages(record.medical_record_id, template, values, images, actor, linkedImages.images);
-        setImageDraft({});
-      } catch (error) {
-        toast.error(`Ảnh chưa lưu đầy đủ: ${getErrorMessage(error)}. Bấm lưu để thử lại.`);
-        throw error;
-      }
-    } finally {
-      saving.current = false;
-      setSavingImages(false);
-    }
+    if (Object.keys(validation).length) return false;
+    const payload = serializeAnswers(template, values, actor, desired);
+    await mutations.saveAnswers.mutateAsync(payload);
+    await saveRecordImages(record.medical_record_id, template, values, desired, actor, linkedImages.images);
     return true;
   };
-  const finish = async () => {
-    if (!confirm || busy) return;
+
+  const runConfirm = async () => {
+    if (!confirm) return;
     try {
       if (confirm === 'delete') {
         await mutations.remove.mutateAsync();
         toast.success('Đã xóa bệnh án.');
-        if (router.canGoBack()) router.back();
-        else router.replace('/admin/records');
-      } else {
-        const body = recordUpdateSchema.parse({ status: confirm, instructions });
-        if (confirm === 'completed' && !(await saveAnswers())) {
-          setConfirm(null);
-          return;
-        }
-        await mutations.update.mutateAsync(body);
-        toast.success(confirm === 'completed' ? 'Đã chốt bệnh án.' : 'Đã hủy bệnh án.');
+        allowExit();
+        router.back();
+        return;
       }
+      const parsed = recordUpdateSchema.parse({ status: confirm, instructions });
+      if (confirm === 'completed' && !(await saveAnswers())) {
+        setConfirm(null);
+        return;
+      }
+      await mutations.update.mutateAsync(parsed);
+      toast.success(confirm === 'completed' ? 'Đã chốt bệnh án.' : 'Đã hủy bệnh án.');
       setConfirm(null);
-    } catch {
-      /* MutationCache hiển thị lỗi; giữ nguyên nội dung người dùng. */
+      allowExit();
+    } catch (error) {
+      toast.error(getErrorMessage(error));
     }
   };
+
+  const saveContextModal = async () => {
+    try {
+      if (editModal === 'diagnosis') {
+        if (record.record_type === 'CAP') {
+          await mutations.upsertAcuteDiagnosis.mutateAsync({
+            nhap_vien: hospitalized,
+            ten_yeu_to_nghi_ngo: suspectedTrigger.trim() || undefined,
+            co_nghi_ngo_dot_nay: Boolean(suspectedTrigger.trim()),
+          });
+        } else {
+          await mutations.upsertChronicDiagnosis.mutateAsync({
+            chan_doan_chinh: primaryDiag.trim() || undefined,
+            phan_nhom_csu: csuSubtype.trim() || undefined,
+          });
+        }
+      } else if (editModal === 'self_history') {
+        await mutations.upsertSelfHistory.mutateAsync({
+          tien_su_co_dia: atopicHistory.trim() || undefined,
+          tien_su_di_ung: allergyHistory.trim() || undefined,
+        });
+      } else if (editModal === 'allergy') {
+        await mutations.upsertAllergyContext.mutateAsync({
+          suspected_food: suspectedFood.trim() || undefined,
+          suspected_medication: suspectedMedication.trim() || undefined,
+          suspected_insect: suspectedInsect.trim() || undefined,
+          other_suspected_trigger: otherTrigger.trim() || undefined,
+        });
+      } else if (editModal === 'infection') {
+        await mutations.upsertInfectionStatus.mutateAsync({
+          cough,
+          sore_throat: soreThroat,
+          sneezing,
+          runny_nose: runnyNose,
+          painful_urination: painfulUrination,
+          burning_urination: burningUrination,
+          acne,
+          skin_abscess: skinAbscess,
+          other_infection_details: otherInfectionDetails.trim() || undefined,
+        });
+      } else if (editModal === 'previous_episodes') {
+        const parsedCount = Number(previousEpisodeCount);
+        await mutations.upsertPreviousEpisodes.mutateAsync({
+          had_similar_previous_episodes: hadSimilarEpisodes,
+          previous_episode_count:
+            previousEpisodeCount.trim() && Number.isFinite(parsedCount) ? parsedCount : undefined,
+          wheal_manifestation: whealManifestation,
+          angioedema_manifestation: angioedemaManifestation,
+          episode_course: episodeCourse.trim() || undefined,
+        });
+      }
+      toast.success('Đã cập nhật thông tin lâm sàng.');
+      setEditModal(null);
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    }
+  };
+
+  const busy =
+    mutations.saveAnswers.isPending ||
+    mutations.update.isPending ||
+    mutations.remove.isPending ||
+    mutations.upsertAcuteDiagnosis.isPending ||
+    mutations.upsertChronicDiagnosis.isPending ||
+    mutations.upsertSelfHistory.isPending ||
+    mutations.upsertAllergyContext.isPending ||
+    mutations.upsertInfectionStatus.isPending ||
+    mutations.upsertPreviousEpisodes.isPending;
+
   return (
-    <Screen header={<AppHeader title={`Bệnh án #${record.medical_record_id}`} onBack={() => router.canGoBack() ? router.back() : router.replace('/')} />}>
-      <View className="gap-3 roomy:gap-4">
-        <Card padding="lg" className="gap-1">
-          <View className="mb-2 flex-row items-center justify-between gap-2">
-            <Text variant="h2" className="flex-1">
-              {summary?.patient_name ?? record.patient_name ?? `Bệnh nhân #${record.patient_id}`}
-            </Text>
-            <StatusBadge status={record.status} />
-          </View>
-          <InfoRow label="Ngày tạo" value={formatDateTime(record.created_at)} />
-          <Divider />
-          <InfoRow
-            label="Bác sĩ phụ trách"
-            value={record.assigned_doctor_id ? `#${record.assigned_doctor_id}` : 'Chưa tiếp nhận'}
-          />
-          {record.completed_at && (
-            <>
-              <Divider />
-              <InfoRow label="Hoàn thành" value={formatDateTime(record.completed_at)} />
-            </>
-          )}
-        </Card>
-        <Text variant="h3">{template.name}</Text>
-        {linkedImages.isLoading && <Text tone="muted">Đang tải ảnh đính kèm…</Text>}
-        {linkedImages.isError && (
-          <ErrorState title="Chưa tải được ảnh đính kèm" onRetry={() => linkedImages.refetch()} />
-        )}
-        <ClinicalForm
-          template={template}
-          values={values}
-          onChange={(next) => {
-            if (!busy) setValues(next);
-          }}
-          actor={actor}
-          errors={errors}
-          renderAttachments={(question, canEdit) => (
-            <QuestionImageField
-              question={question}
-              answer={values[question.question_id]}
-              images={images[question.question_id] ?? []}
-              editable={canEdit && !busy}
-              context={{
-                medical_record_id: record.medical_record_id,
-                question_id: question.question_id,
-                category: 'answer',
-              }}
-              onChange={(next) => setImageDraft((current) => ({ ...current, [question.question_id]: next }))}
-            />
-          )}
+    <Screen
+      header={
+        <AppHeader
+          title={`Bệnh án #${record.medical_record_id}`}
+          onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
         />
-        {patient && (
-          <Button
-            title="Theo dõi tổn thương của bệnh án"
-            variant="soft"
-            onPress={() =>
-              router.push({ pathname: '/patient/lesions', params: { recordId: record.medical_record_id } })
-            }
-          />
-        )}
-        {getRoleGroup(user.role_id) !== 'admin' && (
-          <Button
-            title="Xem kho ảnh bệnh nhân"
-            variant="ghost"
-            onPress={() =>
-              router.push({
-                pathname: patient ? '/patient/media' : '/doctor/media',
-                params: {
-                  userId: record.patient_id,
-                  recordId: record.medical_record_id,
-                  recordStatus: record.status,
-                },
-              })
-            }
-          />
-        )}
-        {assigned && record.status === 'in_progress' ? (
-          <TextField label="Chỉ dẫn của bác sĩ" multiline value={instructions} onChange={setInstructions} />
-        ) : (
-          <>
-            <Text variant="h3">Chỉ dẫn của bác sĩ</Text>
-            <Text>{record.instructions || 'Chưa có chỉ dẫn'}</Text>
-          </>
-        )}
-        {editable && (
-          <Button
-            title="Lưu câu trả lời"
-            disabled={!canSaveAnswers}
-            loading={savingImages}
-            onPress={async () => {
-              try {
-                if (await saveAnswers()) toast.success('Đã lưu câu trả lời.');
-              } catch {
-                /* giữ dữ liệu */
-              }
-            }}
-          />
-        )}
-        {doctor && record.status === 'pending' && (
-          <Button
-            title="Tiếp nhận khám"
-            disabled={busy}
-            loading={mutations.accept.isPending}
-            onPress={() => mutations.accept.mutate()}
-          />
-        )}
-        {assigned && record.status === 'in_progress' && (
-          <>
-            <Button title="Chốt bệnh án" disabled={!canSaveAnswers} onPress={() => setConfirm('completed')} />
-            <Button
-              title="Hủy bệnh án"
-              variant="danger"
-              disabled={busy}
-              onPress={() => setConfirm('cancelled')}
+      }
+    >
+      <View className="gap-4 pb-8">
+        <Card className="gap-2">
+          <View className="flex-row items-center justify-between gap-2">
+            <View className="flex-row items-center gap-2">
+              <StatusBadge status={record.status} />
+              {record.record_type && (
+                <Badge
+                  label={record.record_type === 'CAP' ? 'Mày đay cấp' : 'Mày đay mạn'}
+                  tone="info"
+                  dot={false}
+                />
+              )}
+            </View>
+            {record.created_at ? (
+              <Text variant="caption" tone="muted">
+                {formatDateTime(record.created_at)}
+              </Text>
+            ) : null}
+          </View>
+          <Text variant="h3">{summary?.patient_name ?? `Bệnh nhân #${record.patient_id}`}</Text>
+          {record.initial_clinic_diagnosis && (
+            <InfoRow label="Chẩn đoán ban đầu" value={record.initial_clinic_diagnosis} />
+          )}
+          {record.referral_diagnosis && (
+            <InfoRow label="Chẩn đoán tuyến trước" value={record.referral_diagnosis} />
+          )}
+          {record.onset_duration_weeks != null && (
+            <InfoRow label="Thời gian khởi phát" value={`${record.onset_duration_weeks} tuần`} />
+          )}
+          {record.family_history && <InfoRow label="Tiền sử gia đình" value={record.family_history} />}
+          {record.outpatient_treatment_start_date && (
+            <InfoRow
+              label="Điều trị ngoại trú"
+              value={`${formatDate(record.outpatient_treatment_start_date)}${record.outpatient_treatment_end_date ? ` → ${formatDate(record.outpatient_treatment_end_date)}` : ''}`}
             />
-          </>
+          )}
+          {record.instructions && <InfoRow label="Kết luận / Dặn dò" value={record.instructions} />}
+        </Card>
+
+        {template ? (
+          <Card className="gap-4">
+            <Text variant="h3">{template.name}</Text>
+            <ClinicalForm
+              template={template}
+              actor={actor}
+              values={values}
+              onChange={editable ? setValues : () => {}}
+              errors={errors}
+              renderAttachments={
+                linkedImages.loading
+                  ? undefined
+                  : (question, canEdit) => (
+                      <QuestionImageField
+                        question={question}
+                        answer={values[question.question_id]}
+                        images={images[question.question_id]}
+                        onChange={(next) =>
+                          setImages((prev) => ({ ...prev, [question.question_id]: next }))
+                        }
+                        editable={editable && canEdit}
+                        context={{
+                          medical_record_id: record.medical_record_id,
+                          question_id: question.question_id,
+                        }}
+                      />
+                    )
+              }
+            />
+            {editable && online && (
+              <Button
+                title="Lưu câu trả lời"
+                loading={mutations.saveAnswers.isPending}
+                onPress={async () => {
+                  try {
+                    if (await saveAnswers()) toast.success('Đã lưu câu trả lời.');
+                  } catch (e) {
+                    toast.error(getErrorMessage(e));
+                  }
+                }}
+              />
+            )}
+          </Card>
+        ) : (
+          <View className="gap-3">
+            <ContextSummaryCard
+              title="Chẩn đoán chuyên khoa"
+              data={record.diagnosis}
+              onEdit={doctor && online ? () => openEditModal('diagnosis') : undefined}
+            />
+            <ContextSummaryCard
+              title="Tiền sử bản thân"
+              data={record.self_history}
+              onEdit={doctor && online ? () => openEditModal('self_history') : undefined}
+            />
+            <ContextSummaryCard
+              title="Bối cảnh dị ứng"
+              data={record.allergy_context}
+              onEdit={doctor && online ? () => openEditModal('allergy') : undefined}
+            />
+            <ContextSummaryCard
+              title="Tình trạng nhiễm trùng"
+              data={record.infection_status}
+              onEdit={doctor && online ? () => openEditModal('infection') : undefined}
+            />
+            <ContextSummaryCard
+              title="Các đợt bệnh trước"
+              data={record.previous_episodes}
+              onEdit={doctor && online ? () => openEditModal('previous_episodes') : undefined}
+            />
+          </View>
         )}
-        {getRoleGroup(user.role_id) === 'admin' && (
-          <Button title="Xóa bệnh án" variant="danger" disabled={busy} onPress={() => setConfirm('delete')} />
+
+        {!patient && !isAdmin && (
+          <Card padding="none" className="px-4">
+            <ActionLink
+              icon={Stethoscope}
+              title="Các lần khám lâm sàng"
+              subtitle="Sinh hiệu, khám sẩn phù, test kích thích"
+              onPress={() =>
+                router.push({
+                  pathname: '/doctor/exams',
+                  params: { recordId: String(record.medical_record_id) },
+                })
+              }
+            />
+            <Divider />
+            <ActionLink
+              icon={Camera}
+              title="Tài liệu & ảnh đính kèm"
+              onPress={() =>
+                router.push({
+                  pathname: '/doctor/media',
+                  params: { recordId: String(record.medical_record_id) },
+                })
+              }
+            />
+            <Divider />
+            <ActionLink
+              icon={Pill}
+              title="Đơn thuốc & hướng dẫn ngưng thuốc"
+              onPress={() =>
+                router.push({
+                  pathname: '/doctor/prescriptions',
+                  params: { recordId: String(record.medical_record_id) },
+                })
+              }
+            />
+            <Divider />
+            <ActionLink
+              icon={FlaskConical}
+              title="Kết quả xét nghiệm cận lâm sàng"
+              onPress={() =>
+                router.push({
+                  pathname: '/doctor/labs',
+                  params: { recordId: String(record.medical_record_id) },
+                })
+              }
+            />
+          </Card>
+        )}
+
+        {patient && (
+          <Card padding="none" className="px-4">
+            {record.record_type !== 'CAP' && (
+              <>
+                <ActionLink
+                  icon={Activity}
+                  title="Tổn thương & vùng da (mạn tính)"
+                  onPress={() =>
+                    router.push({
+                      pathname: '/patient/lesions',
+                      params: { recordId: String(record.medical_record_id) },
+                    })
+                  }
+                />
+                <Divider />
+              </>
+            )}
+            <ActionLink
+              icon={Pill}
+              title="Đơn thuốc của bệnh án"
+              onPress={() =>
+                router.push({
+                  pathname: '/patient/prescriptions',
+                  params: { recordId: String(record.medical_record_id) },
+                })
+              }
+            />
+            <Divider />
+            <ActionLink
+              icon={FlaskConical}
+              title="Kết quả xét nghiệm"
+              onPress={() =>
+                router.push({
+                  pathname: '/patient/labs',
+                  params: { recordId: String(record.medical_record_id) },
+                })
+              }
+            />
+          </Card>
+        )}
+
+        {doctor && online && record.status !== 'completed' && record.status !== 'cancelled' && (
+          <Card className="gap-3">
+            <Text variant="h3">Kết luận & chốt bệnh án</Text>
+            <TextField
+              label="Hướng dẫn / Kết quả điều trị BHYT"
+              multiline
+              placeholder="Ghi chú dặn dò hoặc kết quả điều trị..."
+              value={instructions}
+              onChange={setInstructions}
+            />
+            <View className="flex-row gap-3">
+              <Button
+                title="Hủy bệnh án"
+                variant="outline"
+                className="flex-1"
+                disabled={busy}
+                onPress={() => setConfirm('cancelled')}
+              />
+              <Button
+                title="Chốt bệnh án"
+                leftIcon={ClipboardCheck}
+                className="flex-1"
+                disabled={busy}
+                onPress={() => setConfirm('completed')}
+              />
+            </View>
+          </Card>
+        )}
+
+        {isAdmin && online && (
+          <Button
+            title="Xóa bệnh án"
+            variant="danger"
+            leftIcon={Trash2}
+            disabled={busy}
+            onPress={() => setConfirm('delete')}
+          />
         )}
       </View>
+
+      <ContentModal
+        visible={editModal !== null}
+        title={
+          editModal === 'diagnosis'
+            ? 'Cập nhật chẩn đoán'
+            : editModal === 'self_history'
+              ? 'Cập nhật tiền sử bản thân'
+              : editModal === 'allergy'
+                ? 'Cập nhật bối cảnh dị ứng'
+                : editModal === 'infection'
+                  ? 'Cập nhật tình trạng nhiễm trùng'
+                  : 'Cập nhật các đợt bệnh trước'
+        }
+        onClose={() => setEditModal(null)}
+      >
+        <View className="gap-4">
+          {editModal === 'diagnosis' && record.record_type === 'CAP' && (
+            <>
+              <SwitchField label="Cần nhập viện" value={hospitalized} onChange={setHospitalized} />
+              <TextField
+                label="Yếu tố nghi ngờ"
+                placeholder="VD: Hải sản, thuốc kháng sinh..."
+                value={suspectedTrigger}
+                onChange={setSuspectedTrigger}
+              />
+            </>
+          )}
+          {editModal === 'diagnosis' && record.record_type !== 'CAP' && (
+            <>
+              <TextField
+                label="Chẩn đoán chính"
+                placeholder="VD: Mày đay mạn tính tự phát (CSU)"
+                value={primaryDiag}
+                onChange={setPrimaryDiag}
+              />
+              <TextField
+                label="Phân nhóm CSU"
+                placeholder="VD: Tự phát / Cảm ứng"
+                value={csuSubtype}
+                onChange={setCsuSubtype}
+              />
+            </>
+          )}
+          {editModal === 'self_history' && (
+            <>
+              <TextField
+                label="Tiền sử cơ địa"
+                placeholder="VD: Viêm mũi dị ứng"
+                value={atopicHistory}
+                onChange={setAtopicHistory}
+              />
+              <TextField
+                label="Tiền sử dị ứng"
+                placeholder="VD: Không"
+                value={allergyHistory}
+                onChange={setAllergyHistory}
+              />
+            </>
+          )}
+          {editModal === 'allergy' && (
+            <>
+              <TextField
+                label="Thức ăn nghi ngờ"
+                placeholder="VD: Hải sản, đậu phộng..."
+                value={suspectedFood}
+                onChange={setSuspectedFood}
+              />
+              <TextField
+                label="Thuốc nghi ngờ"
+                placeholder="VD: NSAIDs, kháng sinh..."
+                value={suspectedMedication}
+                onChange={setSuspectedMedication}
+              />
+              <TextField
+                label="Côn trùng nghi ngờ"
+                placeholder="VD: Ong đốt, kiến..."
+                value={suspectedInsect}
+                onChange={setSuspectedInsect}
+              />
+              <TextField
+                label="Yếu tố nghi ngờ khác"
+                multiline
+                value={otherTrigger}
+                onChange={setOtherTrigger}
+              />
+            </>
+          )}
+          {editModal === 'infection' && (
+            <>
+              <SwitchField label="Ho" value={cough} onChange={setCough} />
+              <SwitchField label="Đau họng" value={soreThroat} onChange={setSoreThroat} />
+              <SwitchField label="Hắt hơi" value={sneezing} onChange={setSneezing} />
+              <SwitchField label="Chảy nước mũi" value={runnyNose} onChange={setRunnyNose} />
+              <SwitchField label="Tiểu buốt" value={painfulUrination} onChange={setPainfulUrination} />
+              <SwitchField label="Tiểu rắt" value={burningUrination} onChange={setBurningUrination} />
+              <SwitchField label="Mụn nhọt" value={acne} onChange={setAcne} />
+              <SwitchField label="Áp xe da" value={skinAbscess} onChange={setSkinAbscess} />
+              <TextField
+                label="Chi tiết nhiễm trùng khác"
+                multiline
+                value={otherInfectionDetails}
+                onChange={setOtherInfectionDetails}
+              />
+            </>
+          )}
+          {editModal === 'previous_episodes' && (
+            <>
+              <SwitchField
+                label="Đã từng bị đợt tương tự"
+                value={hadSimilarEpisodes}
+                onChange={setHadSimilarEpisodes}
+              />
+              <TextField
+                label="Số đợt bệnh trước"
+                keyboardType="number-pad"
+                value={previousEpisodeCount}
+                onChange={setPreviousEpisodeCount}
+              />
+              <SwitchField
+                label="Biểu hiện sẩn phù"
+                value={whealManifestation}
+                onChange={setWhealManifestation}
+              />
+              <SwitchField
+                label="Biểu hiện phù mạch"
+                value={angioedemaManifestation}
+                onChange={setAngioedemaManifestation}
+              />
+              <TextField
+                label="Diễn tiến đợt bệnh"
+                multiline
+                value={episodeCourse}
+                onChange={setEpisodeCourse}
+              />
+            </>
+          )}
+          <Button
+            title="Lưu thông tin"
+            leftIcon={FilePlus2}
+            loading={busy}
+            onPress={() => void saveContextModal()}
+          />
+        </View>
+      </ContentModal>
+
       <ConfirmDialog
         visible={confirm !== null}
         title={
-          confirm === 'delete' ? 'Xóa bệnh án?' : confirm === 'cancelled' ? 'Hủy bệnh án?' : 'Chốt bệnh án?'
+          confirm === 'delete'
+            ? 'Xóa bệnh án?'
+            : confirm === 'cancelled'
+              ? 'Hủy bệnh án?'
+              : 'Chốt bệnh án?'
         }
         description={
           confirm === 'delete'
-            ? 'Bệnh án và các câu trả lời sẽ bị xóa. Tệp ảnh gốc được giữ lại.'
-            : 'Các câu trả lời được lưu trước khi cập nhật trạng thái. Sau đó hồ sơ chuyển sang chỉ đọc.'
+            ? 'Thao tác này sẽ xóa bệnh án khỏi hệ thống.'
+            : confirm === 'cancelled'
+              ? 'Bệnh án sẽ chuyển sang trạng thái đã hủy.'
+              : 'Sau khi chốt, biểu mẫu sẽ không thể chỉnh sửa.'
         }
-        destructive={confirm !== 'completed'}
+        destructive={confirm === 'delete' || confirm === 'cancelled'}
         loading={busy}
         onCancel={() => setConfirm(null)}
-        onConfirm={() => {
-          void finish();
-        }}
+        onConfirm={() => void runConfirm()}
       />
+      {confirmDialog}
     </Screen>
   );
 }
+
 function RecordDetail({ id }: { id: number }) {
   const router = useRouter();
   const { detail, summary, answers } = useRecord(id);
-  const template = useTemplate(detail.data?.template_id);
-  const loading = detail.isLoading || answers.isLoading || (detail.isSuccess && template.isLoading);
-  if (!detail.data || !answers.data || !template.data)
+  const templateId = detail.data?.template_id;
+  const template = useTemplate(templateId);
+
+  const needsTemplate = Boolean(templateId);
+  const loading =
+    detail.isLoading ||
+    (needsTemplate && (answers.isLoading || template.isLoading));
+
+  if (!detail.data || (needsTemplate && (!answers.data || !template.data))) {
     return (
-      <Screen header={<AppHeader title="Chi tiết bệnh án" onBack={() => router.canGoBack() ? router.back() : router.replace('/')} />}>
+      <Screen
+        header={
+          <AppHeader
+            title="Chi tiết bệnh án"
+            onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+          />
+        }
+      >
         {loading ? (
           <Spinner />
         ) : (
           <ErrorState
+            description={
+              detail.error
+                ? getErrorMessage(detail.error)
+                : template.error
+                  ? getErrorMessage(template.error)
+                  : 'Không tải được chi tiết bệnh án.'
+            }
             onRetry={() => {
-              detail.refetch();
-              answers.refetch();
-              summary.refetch();
-              template.refetch();
+              void detail.refetch();
+              if (needsTemplate) {
+                void answers.refetch();
+                void template.refetch();
+              }
             }}
           />
         )}
       </Screen>
     );
+  }
+
   return (
-    <DetailForm
-      key={`${id}-${detail.data.status}`}
+    <DetailBody
+      key={`${id}-${detail.data.status}-${templateId ?? 'clinical'}`}
       record={detail.data}
       summary={summary.data}
-      answers={answers.data}
+      answers={answers.data ?? []}
       template={template.data}
     />
   );
 }
+
 export function MedicalRecordDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  if (!/^[1-9]\d*$/.test(id ?? ''))
+  if (!/^[1-9]\d*$/.test(id ?? '')) {
     return (
-      <Screen header={<AppHeader title="Chi tiết bệnh án" onBack={() => router.canGoBack() ? router.back() : router.replace('/')} />}>
-        <EmptyState title="Bệnh án không hợp lệ" />
+      <Screen
+        header={
+          <AppHeader
+            title="Chi tiết bệnh án"
+            onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+          />
+        }
+      >
+        <ErrorState description="Mã bệnh án không hợp lệ." />
       </Screen>
     );
+  }
   return <RecordDetail id={Number(id)} />;
 }

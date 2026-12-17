@@ -14,7 +14,7 @@ export function UserCard({ user, roleLabel, onPress }: { user: UserListItem; rol
       onPress={onPress}
       accessibilityLabel={[user.full_name, roleLabel, phone, locked ? 'Đã khóa' : null].filter(Boolean).join(', ')}
       className="flex-row items-center gap-3">
-      <Avatar name={user.full_name} />
+      <Avatar uri={user.avatar_url} name={user.full_name} />
       <View className="min-w-0 flex-1 gap-0.5">
         <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
           <Text weight="semibold" numberOfLines={2} className="shrink">

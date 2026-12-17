@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 
+import { api } from '@/core/api';
 import { session } from '@/core/auth';
 
 import { authApi } from '../api/auth-api';
@@ -8,12 +9,21 @@ import type { ChangePasswordRequest, LoginRequest, ResetPasswordRequest, SignupR
 
 // Màn hình tự xử lý lỗi (`meta.silent`) để hiện lỗi ngay dưới ô nhập — xem `applyFieldErrors`.
 
-/** Đăng nhập → lưu phiên; layout tự điều hướng theo vai trò khi phiên chuyển sang `signedIn`. */
+/** Đăng nhập → lưu phiên; đồng bộ thêm avatar từ `/profile/person` nếu có. */
 export function useLogin() {
   return useMutation({
     mutationFn: async ({ remember, ...body }: LoginRequest & { remember: boolean }) => {
-      const { token, user_info } = await authApi.login(body);
-      await session.signIn(token, user_info, { remember });
+      const { token, refreshToken, user_info } = await authApi.login(body);
+      await session.signIn(token, user_info, { remember, refreshToken });
+      // Best effort: LoginResponse.user không chứa avatar_url → tải ngầm từ /profile/person.
+      void api
+        .get<{ avatar_url?: string | null }>('/profile/person')
+        .then((person) => {
+          if (person?.avatar_url !== undefined) {
+            return session.updateUser({ avatar_url: person.avatar_url ?? null });
+          }
+        })
+        .catch(() => {});
       return user_info;
     },
     meta: { silent: true },

@@ -1,223 +1,256 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Building2, Save, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { FormField, SelectField, TextField, useZodForm } from '@/shared/form';
+
+import { getErrorMessage } from '@/core/api';
+import { FormField, SelectField, SwitchField, TextField, useZodForm } from '@/shared/form';
+import { useUnsavedChangesGuard } from '@/shared/hooks';
 import {
   AppHeader,
   Button,
   Card,
   ConfirmDialog,
-  Divider,
-  EmptyState,
   ErrorState,
-  InfoRow,
   Screen,
   Spinner,
-  Text,
   toast,
 } from '@/shared/ui';
-import { formatDateTime, formatPhone } from '@/shared/utils';
+
 import { facilityLabels, isFacilityKind, type Facility, type FacilityKind } from '../api/management-api';
-import { useBranches, useDepartments } from '../hooks/useFacilities';
+import { useBranches } from '../hooks/useFacilities';
 import { useFacility, useFacilityMutation } from '../hooks/useFacilityManagement';
 import { facilitySchema } from '../schemas';
+import type { Branch, Clinic } from '../types';
 
-function FacilityForm({ kind, row }: { kind: FacilityKind; row?: Facility }) {
+function FacilityForm({
+  kind,
+  row,
+  defaultBranchId,
+}: {
+  kind: FacilityKind;
+  row?: Facility;
+  defaultBranchId?: number | null;
+}) {
   const router = useRouter();
-  const [editing, setEditing] = useState(!row);
-  const [confirm, setConfirm] = useState(false);
+  const isNew = !row;
   const { save, remove } = useFacilityMutation(kind, row?.id);
   const branches = useBranches();
-  const departments = useDepartments();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const branchRow = kind === 'branches' ? (row as Branch | undefined) : undefined;
+  const clinicRow = kind === 'clinics' ? (row as Clinic | undefined) : undefined;
+
   const form = useZodForm(facilitySchema(kind), {
     defaultValues: {
       name: row?.name ?? '',
-      address: row && 'address' in row ? row.address : '',
-      phone: row && 'phone' in row ? row.phone : '',
-      description: row && 'description' in row ? (row.description ?? '') : '',
-      parentId: row && 'branch_id' in row ? row.branch_id : row && 'department_id' in row ? row.department_id : null,
+      address: branchRow?.address ?? '',
+      phone: branchRow?.phone ?? '',
+      is_active: branchRow?.is_active ?? true,
+      branchId: clinicRow?.branch_id ?? defaultBranchId ?? null,
     },
   });
-  const submit = form.handleSubmit(({ name, address, phone, description, parentId }) =>
+
+  const { confirmDialog, allowExit } = useUnsavedChangesGuard(form.formState.isDirty && !remove.isPending);
+  const busy = save.isPending || remove.isPending;
+
+  const submit = form.handleSubmit((values) => {
     save.mutate(
       {
-        name,
-        ...(kind === 'branches'
-          ? { address, phone }
-          : {
-              description: description || null,
-              ...(kind === 'departments' ? { branch_id: parentId! } : { department_id: parentId! }),
-            }),
+        name: values.name,
+        address: kind === 'branches' ? values.address : undefined,
+        phone: kind === 'branches' ? values.phone : undefined,
+        is_active: kind === 'branches' ? values.is_active : undefined,
+        branch_id: kind === 'clinics' ? (values.branchId ?? undefined) : undefined,
       },
       {
-        onSuccess: (result) => {
-          toast.success('Đã lưu thông tin cơ sở.');
-          if (!row) router.replace(`/admin/facilities/${kind}/${result.id}`);
-          else setEditing(false);
+        onSuccess: () => {
+          allowExit();
+          toast.success(isNew ? `Đã tạo ${facilityLabels[kind].toLowerCase()}.` : 'Đã cập nhật.');
+          router.back();
         },
+        onError: (e) => toast.error(getErrorMessage(e)),
       },
-    ),
-  );
+    );
+  });
+
+  const handleDelete = () => {
+    remove.mutate(undefined, {
+      onSuccess: () => {
+        allowExit();
+        setConfirmDelete(false);
+        toast.success(`Đã xóa ${facilityLabels[kind].toLowerCase()}.`);
+        router.back();
+      },
+      onError: (e) => {
+        setConfirmDelete(false);
+        toast.error(getErrorMessage(e));
+      },
+    });
+  };
+
   return (
-    <Screen header={<AppHeader title={`${row ? '' : 'Thêm '}${facilityLabels[kind]}`} onBack={() => router.canGoBack() ? router.back() : router.replace('/admin/facilities')} />}>
-      <View className="gap-3 roomy:gap-4">
-        {!editing && row ? (
-          <>
-            <Card padding="lg" className="gap-1">
-              <Text variant="h2" className="mb-2">
-                {row.name}
-              </Text>
-              {'address' in row && (
-                <>
-                  <InfoRow label="Địa chỉ" value={row.address} layout="stacked" />
-                  <Divider />
-                  <InfoRow label="Điện thoại" value={formatPhone(row.phone)} />
-                </>
-              )}
-              {'description' in row && (
-                <>
-                  <InfoRow label="Mô tả" value={row.description} layout="stacked" />
-                  <Divider />
-                </>
-              )}
-              {'branch_id' in row && (
-                <InfoRow
-                  label="Chi nhánh"
-                  value={branches.data?.find((b) => b.id === row.branch_id)?.name ?? `#${row.branch_id}`}
-                />
-              )}
-              {'department_id' in row && (
-                <InfoRow
-                  label="Khoa"
-                  value={
-                    row.department_id === null
-                      ? 'Chưa thuộc khoa'
-                      : (departments.data?.find((d) => d.id === row.department_id)?.name ?? `#${row.department_id}`)
-                  }
-                />
-              )}
-              <Divider />
-              <InfoRow label="Cập nhật" value={formatDateTime(row.updated_at)} />
-            </Card>
-            <Button title="Chỉnh sửa" onPress={() => setEditing(true)} />
-            <Button title="Xóa" variant="danger" onPress={() => setConfirm(true)} />
-          </>
+    <Screen
+      header={
+        <AppHeader
+          title={
+            isNew
+              ? `Thêm ${facilityLabels[kind].toLowerCase()}`
+              : `Sửa ${facilityLabels[kind].toLowerCase()}`
+          }
+          onBack={() => router.back()}
+        />
+      }
+      footer={
+        isNew ? (
+          <Button
+            title="Tạo mới"
+            leftIcon={Save}
+            fullWidth
+            loading={save.isPending}
+            disabled={busy}
+            onPress={() => void submit()}
+          />
         ) : (
+          <View className="flex-row gap-3">
+            <Button
+              title="Xóa"
+              variant="danger-soft"
+              leftIcon={Trash2}
+              className="flex-1"
+              disabled={busy}
+              onPress={() => setConfirmDelete(true)}
+            />
+            <Button
+              title="Lưu thay đổi"
+              leftIcon={Save}
+              className="flex-1"
+              loading={save.isPending}
+              disabled={busy}
+              onPress={() => void submit()}
+            />
+          </View>
+        )
+      }
+    >
+      <Card className="gap-4">
+        <FormField
+          control={form.control}
+          name="name"
+          render={(field) => (
+            <TextField
+              label={kind === 'branches' ? 'Tên chi nhánh' : 'Tên phòng khám'}
+              required
+              {...field}
+            />
+          )}
+        />
+
+        {kind === 'branches' ? (
           <>
             <FormField
               control={form.control}
-              name="name"
-              render={(field) => <TextField label="Tên" required {...field} />}
+              name="address"
+              render={(field) => <TextField label="Địa chỉ" required {...field} />}
             />
-            {kind === 'branches' ? (
-              <>
-                <FormField
-                  control={form.control}
-                  name="address"
-                  render={(field) => <TextField label="Địa chỉ" required {...field} />}
+            <FormField
+              control={form.control}
+              name="phone"
+              render={(field) => (
+                <TextField label="Điện thoại liên hệ" keyboardType="phone-pad" {...field} />
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="is_active"
+              render={({ value, onChange }) => (
+                <SwitchField
+                  label="Đang hoạt động"
+                  value={value}
+                  onChange={onChange}
                 />
-                <FormField
-                  control={form.control}
-                  name="phone"
-                  render={(field) => (
-                    <TextField label="Điện thoại liên hệ" keyboardType="phone-pad" required {...field} />
-                  )}
-                />
-              </>
-            ) : (
-              <>
-                <FormField
-                  control={form.control}
-                  name="description"
-                  render={(field) => <TextField label="Mô tả" multiline {...field} />}
-                />
-                <FormField
-                  control={form.control}
-                  name="parentId"
-                  render={({ value, onChange, error }) => (
-                    <SelectField
-                      label={kind === 'departments' ? 'Chi nhánh' : 'Khoa'}
-                      required
-                      value={value}
-                      onChange={onChange}
-                      error={error}
-                      options={(kind === 'departments' ? (branches.data ?? []) : (departments.data ?? [])).map((p) => ({
-                        value: p.id,
-                        label: `${p.name}${'branch_id' in p ? ` · ${branches.data?.find((b) => b.id === p.branch_id)?.name ?? p.branch_id}` : ''}`,
-                      }))}
-                    />
-                  )}
-                />
-                {(branches.isError || departments.isError) && (
-                  <ErrorState
-                    onRetry={() => {
-                      branches.refetch();
-                      departments.refetch();
-                    }}
-                  />
-                )}
-              </>
-            )}
-            <Button title="Lưu" loading={save.isPending} onPress={() => submit()} />
-            {row && (
-              <Button
-                title="Hủy sửa"
-                variant="ghost"
-                disabled={save.isPending}
-                onPress={() => {
-                  form.reset();
-                  setEditing(false);
-                }}
+              )}
+            />
+          </>
+        ) : (
+          <FormField
+            control={form.control}
+            name="branchId"
+            render={({ value, onChange, error: branchError }) => (
+              <SelectField
+                label="Chi nhánh trực thuộc"
+                required
+                disabled={!isNew}
+                leftIcon={Building2}
+                placeholder="Chọn chi nhánh"
+                options={(branches.data ?? []).map((b) => ({
+                  value: b.id,
+                  label: b.name,
+                  description: b.address,
+                }))}
+                value={value}
+                onChange={onChange}
+                error={branchError}
               />
             )}
-          </>
+          />
         )}
-      </View>
+      </Card>
+
       <ConfirmDialog
-        visible={confirm}
+        visible={confirmDelete}
         title={`Xóa ${facilityLabels[kind].toLowerCase()}?`}
-        description={
-          kind === 'departments'
-            ? 'Các phòng trực thuộc sẽ được giữ lại và chuyển thành chưa thuộc khoa.'
-            : 'Không thể xóa nếu vẫn còn dữ liệu trực thuộc hoặc nhân viên được phân công.'
-        }
+        description="Thao tác này không thể hoàn tác nếu cơ sở vẫn còn dữ liệu liên kết."
+        confirmLabel="Xóa"
         destructive
         loading={remove.isPending}
-        onCancel={() => setConfirm(false)}
-        onConfirm={() =>
-          remove.mutate(undefined, {
-            onSuccess: () => {
-              toast.success('Đã xóa.');
-              router.back();
-            },
-          })
-        }
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={handleDelete}
       />
+      {confirmDialog}
     </Screen>
   );
 }
+
 function ExistingFacility({ kind, id }: { kind: FacilityKind; id: number }) {
-  const query = useFacility(kind, id);
   const router = useRouter();
-  if (query.isLoading || query.isError)
+  const { data, isLoading, error, refetch } = useFacility(kind, id);
+  if (isLoading) {
     return (
-      <Screen header={<AppHeader title={facilityLabels[kind]} onBack={() => router.canGoBack() ? router.back() : router.replace('/admin/facilities')} />}>
-        {query.isLoading ? <Spinner /> : <ErrorState onRetry={() => query.refetch()} />}
+      <Screen header={<AppHeader title={facilityLabels[kind]} onBack={() => router.back()} />}>
+        <Spinner />
       </Screen>
     );
-  return query.data ? (
-    <FacilityForm key={`${kind}-${id}-${query.data.updated_at}`} kind={kind} row={query.data} />
-  ) : (
-    <EmptyState title="Không tìm thấy" />
-  );
+  }
+  if (error || !data) {
+    return (
+      <Screen header={<AppHeader title={facilityLabels[kind]} onBack={() => router.back()} />}>
+        <ErrorState
+          description={error ? getErrorMessage(error) : 'Không tìm thấy cơ sở.'}
+          onRetry={() => void refetch()}
+        />
+      </Screen>
+    );
+  }
+  return <FacilityForm kind={kind} row={data} />;
 }
+
 export function FacilityDetailScreen() {
-  const { kind, id } = useLocalSearchParams<{ kind: string; id: string }>();
-  if (!isFacilityKind(kind) || (id !== 'new' && !/^[1-9]\d*$/.test(id ?? '')))
+  const { kind, id, branchId } = useLocalSearchParams<{
+    kind: string;
+    id: string;
+    branchId?: string;
+  }>();
+  if (!isFacilityKind(kind) || (id !== 'new' && !/^[1-9]\d*$/.test(id ?? ''))) {
     return (
-      <Screen>
-        <EmptyState title="Đường dẫn không hợp lệ" />
+      <Screen header={<AppHeader title="Cơ sở" />}>
+        <ErrorState description="Đường dẫn cơ sở không hợp lệ." />
       </Screen>
     );
-  return id === 'new' ? <FacilityForm key={kind} kind={kind} /> : <ExistingFacility kind={kind} id={Number(id)} />;
+  }
+  if (id === 'new') {
+    const parsedBranch = branchId && /^[1-9]\d*$/.test(branchId) ? Number(branchId) : null;
+    return <FacilityForm kind={kind} defaultBranchId={parsedBranch} />;
+  }
+  return <ExistingFacility kind={kind} id={Number(id)} />;
 }

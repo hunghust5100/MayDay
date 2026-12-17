@@ -5,6 +5,7 @@ export {
   canEditClinicalRecord,
   canUploadMedia,
   getRoleGroup,
+  isPatientUser,
   ROLE_GROUP_LABELS,
   ROLE_HOME,
   ROLE_IDS,

@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react-native';
+import { X, type LucideIcon } from 'lucide-react-native';
 import { Pressable, View, type PressableProps } from 'react-native';
 
 import { cn, tv } from '@/shared/utils';
@@ -43,10 +43,12 @@ export type ChipProps = Omit<PressableProps, 'children'> & {
   selected?: boolean;
   count?: number;
   icon?: LucideIcon;
+  /** Hiện nút X cuối chip để xóa nhanh. */
+  onRemove?: () => void;
   className?: string;
 };
 
-export function Chip({ label, variant = 'filter', selected = false, count, icon, className, ...props }: ChipProps) {
+export function Chip({ label, variant = 'filter', selected = false, count, icon, onRemove, className, ...props }: ChipProps) {
   const styles = chip({ variant, selected });
   const iconColor = variant === 'soft' ? 'primary-strong' : selected ? 'on-primary' : 'muted';
 
@@ -58,6 +60,20 @@ export function Chip({ label, variant = 'filter', selected = false, count, icon,
         <View className={styles.count()}>
           <Text className={styles.countLabel()}>{count}</Text>
         </View>
+      )}
+      {onRemove && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Xóa ${label}`}
+          hitSlop={8}
+          onPress={(event) => {
+            event.stopPropagation?.();
+            onRemove();
+          }}
+          className="-mr-1 ml-0.5 h-5 w-5 items-center justify-center rounded-full active:opacity-70"
+        >
+          <Icon as={X} size={13} color={iconColor} />
+        </Pressable>
       )}
     </>
   );

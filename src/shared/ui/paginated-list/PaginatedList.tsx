@@ -1,12 +1,21 @@
 import type { LucideIcon } from 'lucide-react-native';
-import type { ReactElement } from 'react';
-import { FlatList, RefreshControl, View, type FlatListProps } from 'react-native';
+import { useContext, type ReactElement } from 'react';
+import {
+  FlatList,
+  RefreshControl,
+  View,
+  type FlatListProps,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 
 import { colors } from '@/shared/theme';
 import { cn } from '@/shared/utils';
 
+import { ScreenAboveTabBarContext } from '../screen/Screen';
 import { Spinner } from '../spinner/Spinner';
 import { EmptyState, ErrorState } from '../states/EmptyState';
+import { TabBarVisibilityContext } from '../tab-bar/tab-bar-context';
 
 export type PaginatedListProps<T> = Omit<
   FlatListProps<T>,
@@ -64,8 +73,12 @@ export function PaginatedList<T>({
   padded = true,
   gapClassName = 'gap-2 roomy:gap-3',
   contentContainerClassName,
+  contentContainerStyle,
+  onScroll,
   ...props
 }: PaginatedListProps<T> & { contentContainerClassName?: string }) {
+  const aboveTabBar = useContext(ScreenAboveTabBarContext);
+  const tabBarVisibility = useContext(TabBarVisibilityContext);
   const isEmpty = !data || data.length === 0;
 
   let emptyComponent: ReactElement;
@@ -73,12 +86,26 @@ export function PaginatedList<T>({
   else if (isError) emptyComponent = <ErrorState fill description={errorDescription} onRetry={onRetry} />;
   else emptyComponent = <EmptyState fill title={emptyTitle} description={emptyDescription} icon={emptyIcon} />;
 
+  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (aboveTabBar && tabBarVisibility) {
+      const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+      tabBarVisibility.reportScroll(contentOffset.y, contentSize.height, layoutMeasurement.height);
+    }
+    onScroll?.(event);
+  };
+
   return (
     <FlatList
       data={data}
       contentContainerClassName={cn('grow pb-4 roomy:pb-6', padded && 'px-3 roomy:px-5', !isEmpty && gapClassName, contentContainerClassName)}
+      contentContainerStyle={[
+        aboveTabBar && tabBarVisibility ? { paddingBottom: tabBarVisibility.tabBarHeight + 16 } : undefined,
+        contentContainerStyle,
+      ]}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
+      scrollEventThrottle={16}
+      onScroll={handleScroll}
       onEndReachedThreshold={0.4}
       onEndReached={() => {
         if (hasNextPage && !isFetchingNextPage && !isLoading && !isNextPageError) fetchNextPage?.();

@@ -1,3 +1,3 @@
-import { StaffCreateScreen } from '@/features/admin';
+import { UserCreateScreen } from '@/features/admin';
 
-export default StaffCreateScreen;
+export default UserCreateScreen;

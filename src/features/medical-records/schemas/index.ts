@@ -1,9 +1,12 @@
 import { z } from 'zod';
+
 export const recordUpdateSchema = z.object({
-  status: z.enum(['completed', 'cancelled']),
+  status: z.enum(['completed', 'cancelled', 'in_progress', 'draft']),
   instructions: z.string().trim(),
 });
+
 export const createRecordSchema = z.object({
-  template_id: z.string().min(1),
+  loai_benh_an: z.enum(['CAP', 'MAN']).default('MAN'),
+  template_id: z.string().optional(),
   patient_id: z.number().int().positive().optional(),
 });

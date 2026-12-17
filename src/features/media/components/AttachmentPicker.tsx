@@ -1,6 +1,8 @@
+import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
-import { useSession } from '@/core/auth';
+import { FlatList, Pressable, ScrollView, View } from 'react-native';
+
+import { isPatientUser, useSession } from '@/core/auth';
 import { SearchBar } from '@/shared/form';
 import { removeDiacritics } from '@/shared/utils';
 import {
@@ -14,6 +16,7 @@ import {
   Text,
 } from '@/shared/ui';
 import type { ImageSelection } from '@/shared/types/clinical-form';
+
 import { useMedia } from '../hooks/useMedia';
 import type { UploadContext } from '../types';
 import { MediaUploadPanel } from './MediaUploadPanel';
@@ -34,10 +37,14 @@ export function AttachmentPicker({
   max?: number;
 }) {
   const { user } = useSession();
+  const isPatient = isPatientUser(user);
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [uploading, setUploading] = useState(false);
-  const library = useMedia(open && !disabled ? user?.user_id : undefined);
+  const library = useMedia(
+    open && !disabled && !isPatient ? user?.user_id : undefined,
+    context?.medical_record_id,
+  );
   const [viewer, setViewer] = useState<number | null>(null);
   const latest = useRef(value);
   useEffect(() => {
@@ -65,6 +72,28 @@ export function AttachmentPicker({
         a.medical_record_id == null ||
         a.medical_record_id === context.medical_record_id),
   );
+
+  const uploadBlock = (
+    <MediaUploadPanel
+      context={context}
+      max={remaining}
+      onBusyChange={setUploading}
+      onUploaded={(a) => {
+        if (latest.current.length < max)
+          add({ attachment_id: a.id, file_url: a.file_url, file_name: a.file_name });
+      }}
+    />
+  );
+
+  const doneButton = (
+    <Button
+      title={`Xong (${value.length}/${max})`}
+      disabled={uploading}
+      fullWidth
+      onPress={() => setOpen(false)}
+    />
+  );
+
   return (
     <View className="gap-2">
       <Text weight="semibold">{label}</Text>
@@ -78,7 +107,7 @@ export function AttachmentPicker({
       {!value.length && disabled && <Text tone="muted">Chưa có ảnh.</Text>}
       {!disabled && (
         <Button
-          title={value.length ? `Chọn ảnh (${value.length}/${max})` : 'Chọn hoặc tải ảnh'}
+          title={value.length ? `Chọn ảnh (${value.length}/${max})` : isPatient ? 'Chụp hoặc chọn ảnh' : 'Chọn hoặc tải ảnh'}
           variant="soft"
           disabled={value.length >= max}
           onPress={() => {
@@ -100,53 +129,72 @@ export function AttachmentPicker({
           if (!uploading) setOpen(false);
         }}
       >
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ gap: 16, paddingBottom: 16 }}
-        >
-          <MediaUploadPanel
-            context={context}
-            max={remaining}
-            onBusyChange={setUploading}
-            onUploaded={(a) => {
-              if (latest.current.length < max)
-                add({ attachment_id: a.id, file_url: a.file_url, file_name: a.file_name });
-            }}
+        {isPatient ? (
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ gap: 16, paddingBottom: 16 }}
+          >
+            {uploadBlock}
+            {doneButton}
+          </ScrollView>
+        ) : (
+          <FlatList
+            data={items}
+            numColumns={3}
+            keyExtractor={(item) => item.id}
+            initialNumToRender={12}
+            windowSize={5}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ gap: 8, paddingBottom: 16 }}
+            columnWrapperStyle={{ gap: 8 }}
+            ListHeaderComponent={
+              <View className="gap-4 pb-2">
+                {uploadBlock}
+                <Text variant="h3">Ảnh trong kho · còn chọn {remaining}</Text>
+                {!!library.data?.length && (
+                  <SearchBar value={search} onChange={setSearch} placeholder="Tìm ảnh trong kho" />
+                )}
+              </View>
+            }
+            ListEmptyComponent={
+              library.isLoading ? (
+                <Spinner />
+              ) : library.isError ? (
+                <ErrorState onRetry={() => library.refetch()} />
+              ) : (
+                <EmptyState title={term ? 'Không tìm thấy ảnh phù hợp' : 'Chưa có ảnh khác để chọn'} />
+              )
+            }
+            renderItem={({ item }) => (
+              <Pressable
+                accessibilityRole="imagebutton"
+                accessibilityLabel={item.file_name || `Ảnh ${item.id}`}
+                disabled={!remaining || uploading}
+                onPress={() => {
+                  add({ attachment_id: item.id, file_url: item.file_url, file_name: item.file_name });
+                  if (remaining === 1) setOpen(false);
+                }}
+                style={{ flex: 1, maxWidth: '32%', aspectRatio: 1 }}
+                className="overflow-hidden rounded-xl bg-surface-2 active:opacity-75"
+              >
+                <Image
+                  source={{ uri: item.file_url }}
+                  style={{ flex: 1 }}
+                  contentFit="cover"
+                  recyclingKey={item.id}
+                />
+              </Pressable>
+            )}
+            ListFooterComponent={
+              <View className="gap-3 pt-2">
+                {items.length > 0 && (
+                  <Text tone="muted">Chạm ảnh để chọn. Việc gỡ lựa chọn không xóa tệp gốc.</Text>
+                )}
+                {doneButton}
+              </View>
+            }
           />
-          <Text variant="h3">Ảnh trong kho · còn chọn {remaining}</Text>
-          {!!library.data?.length && (
-            <SearchBar value={search} onChange={setSearch} placeholder="Tìm ảnh trong kho" />
-          )}
-          {library.isLoading ? (
-            <Spinner />
-          ) : library.isError ? (
-            <ErrorState onRetry={() => library.refetch()} />
-          ) : !items.length ? (
-            <EmptyState title={term ? 'Không tìm thấy ảnh phù hợp' : 'Chưa có ảnh khác để chọn'} />
-          ) : (
-            <>
-              <ImageThumbnailGrid
-                images={items.map((a) => ({ uri: a.file_url, key: a.id }))}
-                onPress={
-                  !remaining || uploading
-                    ? undefined
-                    : (index) => {
-                        const a = items[index];
-                        add({ attachment_id: a.id, file_url: a.file_url, file_name: a.file_name });
-                        if (remaining === 1) setOpen(false);
-                      }
-                }
-              />
-              <Text tone="muted">Chạm ảnh để chọn. Việc gỡ lựa chọn không xóa tệp gốc.</Text>
-            </>
-          )}
-          <Button
-            title={`Xong (${value.length}/${max})`}
-            disabled={uploading}
-            fullWidth
-            onPress={() => setOpen(false)}
-          />
-        </ScrollView>
+        )}
       </ContentModal>
     </View>
   );

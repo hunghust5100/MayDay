@@ -1,10 +1,11 @@
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { Lock } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { View, type TextInputInstance } from 'react-native';
 
 import { applyFieldErrors } from '@/core/api';
 import { FormField, OtpInput, PasswordField, useZodForm } from '@/shared/form';
+import { useUnsavedChangesGuard } from '@/shared/hooks';
 import { Button, Text, toast } from '@/shared/ui';
 import { formatPhone, isValidPhone } from '@/shared/utils';
 
@@ -23,9 +24,12 @@ export function ResetPasswordScreen() {
   const reset = useResetPassword();
   const resend = useForgotPassword();
   const [cooldown, setCooldown] = useState(RESEND_SECONDS);
+  const newPasswordRef = useRef<TextInputInstance>(null);
+  const confirmPasswordRef = useRef<TextInputInstance>(null);
   const form = useZodForm(resetPasswordSchema, {
     defaultValues: { otp: '', new_password: '', confirm_password: '' },
   });
+  const { confirmDialog, allowExit } = useUnsavedChangesGuard(form.formState.isDirty);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -47,9 +51,15 @@ export function ResetPasswordScreen() {
 
   const submit = form.handleSubmit((values) =>
     reset.mutate(
-      { phone, ...values },
+      {
+        phone_number: phone,
+        reset_token: values.otp,
+        new_password: values.new_password,
+        confirm_password: values.confirm_password,
+      },
       {
         onSuccess: () => {
+          allowExit();
           toast.success('Đặt lại mật khẩu thành công. Mời bạn đăng nhập.');
           backToLogin(phone);
         },
@@ -75,7 +85,7 @@ export function ResetPasswordScreen() {
         <FormField
           control={form.control}
           name="otp"
-          render={(field) => <OtpInput label="Mã OTP" autoFocus {...field} />}
+          render={(field) => <OtpInput label="Mã OTP" {...field} />}
         />
         <View className="-mt-2 flex-row items-center justify-end">
           {cooldown > 0 ? (
@@ -91,10 +101,14 @@ export function ResetPasswordScreen() {
           name="new_password"
           render={(field) => (
             <PasswordField
+              ref={newPasswordRef}
               label="Mật khẩu mới"
               leftIcon={Lock}
               placeholder="Tối thiểu 6 ký tự"
               autoComplete="new-password"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => confirmPasswordRef.current?.focus()}
               {...field}
             />
           )}
@@ -104,9 +118,12 @@ export function ResetPasswordScreen() {
           name="confirm_password"
           render={(field) => (
             <PasswordField
+              ref={confirmPasswordRef}
               label="Nhập lại mật khẩu mới"
               leftIcon={Lock}
               autoComplete="new-password"
+              returnKeyType="go"
+              onSubmitEditing={() => submit()}
               {...field}
             />
           )}
@@ -119,6 +136,7 @@ export function ResetPasswordScreen() {
           onPress={() => submit()}
         />
       </View>
+      {confirmDialog}
     </AuthScaffold>
   );
 }

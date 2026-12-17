@@ -1,18 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { usePaginatedQuery } from '@/core/api';
-import { ROLE_IDS } from '@/core/auth';
 
 import { adminApi } from '../api/admin-api';
 import type { AssignWorkplaceRequest, EditUserRequest, UserFilters } from '../types';
 
-/** Mọi query người dùng nằm dưới khóa này → thêm/sửa/xóa chỉ cần invalidate một lần. */
 const USERS = ['admin', 'users'] as const;
 
 export function useUsers(filters: UserFilters) {
   return usePaginatedQuery({
     queryKey: [...USERS, 'list', filters],
     queryFn: ({ page, limit, signal }) => adminApi.users({ ...filters, page, limit }, signal),
+    pageErrorFeedback: true,
   });
 }
 
@@ -20,22 +19,28 @@ export function useUser(id: number) {
   return useQuery({
     queryKey: [...USERS, 'detail', id],
     queryFn: ({ signal }) => adminApi.user(id, signal),
-    enabled: Number.isInteger(id),
+    enabled: Number.isInteger(id) && id > 0,
   });
 }
 
-/** Số liệu tổng quan cho trang chủ admin (đếm qua `total` của admin02, mỗi truy vấn chỉ lấy 1 dòng). */
+/** Số liệu tổng quan cho trang chủ admin. */
 export function useUserStats() {
   return useQuery({
     queryKey: [...USERS, 'stats'],
     queryFn: async ({ signal }) => {
-      const count = (filters: UserFilters) => adminApi.users({ ...filters, page: 1, limit: 1 }, signal).then((r) => r.total);
+      const roles = await adminApi.roles(signal).catch(() => []);
+      const patientRoleId = roles.find(
+        (r) => r.role_name === 'benh_nhan' || r.role_name === 'patient',
+      )?.id;
+
+      const count = (filters: UserFilters) =>
+        adminApi.users({ ...filters, page: 1, limit: 1 }, signal).then((r) => r.total);
       const [total, patients, locked] = await Promise.all([
         count({}),
-        count({ role_id: ROLE_IDS.PATIENT }),
-        count({ is_active: 0 }),
+        patientRoleId ? count({ role_id: patientRoleId }) : Promise.resolve(0),
+        count({ is_active: false }),
       ]);
-      return { total, patients, staff: total - patients, locked };
+      return { total, patients, staff: Math.max(0, total - patients), locked };
     },
   });
 }

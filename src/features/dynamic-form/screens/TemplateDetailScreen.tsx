@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { FileText, Pencil, Trash2 } from 'lucide-react-native';
+import { Eye, FileText, Pencil, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -59,13 +59,14 @@ export function TemplateDetailScreen() {
         <Text variant="caption" tone="subtle">Cập nhật: {formatDateTime(template.updated_at)}</Text>
       </Card>
 
-      <Button title="Xem thử mẫu phiếu" variant="soft" className="mt-4" onPress={() => setPreview(true)} />
+      <View className="mt-3 flex-row gap-2.5">
+        <Button title="Xem thử" variant="soft" leftIcon={Eye} className="flex-1" onPress={() => setPreview(true)} />
+        <Button title="Sửa thông tin" variant="outline" leftIcon={Pencil} className="flex-1" onPress={editStatus} />
+      </View>
       <TemplateTree template={template} onSection={(section) => setEditing({ kind: 'section', section })}
         onQuestion={(section, question) => setEditing({ kind: 'question', section, question })}
         onDeleteSection={(section) => setDeleting({ section })} onDeleteQuestion={(section, question) => setDeleting({ section, question })} />
       {deleting && <ContentDeleteDialog target={deleting} onClose={() => setDeleting(null)} onEditStatus={() => { setDeleting(null); editStatus(); }} />}
-      <Text variant="caption" tone="muted" className="mt-3">{template.sections.length} phần nội dung</Text>
-      <Button title="Sửa thông tin mẫu" variant="outline" leftIcon={Pencil} fullWidth onPress={() => router.push({ pathname: '/admin/templates/[id]/edit', params: { id: template.code_template } })} className="mt-5" />
       <TemplateDeleteDialog template={deleteOpen ? template : null} onClose={() => setDeleteOpen(false)} onDeleted={() => router.replace('/admin/templates')} />
     </Screen>
   );

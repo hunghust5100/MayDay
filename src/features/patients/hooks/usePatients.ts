@@ -1,25 +1,38 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
 import { usePaginatedQuery } from '@/core/api';
+
 import { patientsApi } from '../api/patients-api';
-import type { PatientFilters } from '../types';
+import type { Patient, PatientFilters } from '../types';
+
 export function usePatients(filters: PatientFilters, enabled = true) {
   return usePaginatedQuery({
     queryKey: ['patients', 'search', filters],
-    enabled,
     queryFn: ({ page, limit, signal }) => patientsApi.search({ ...filters, page, limit }, signal),
+    enabled,
+    pageErrorFeedback: true,
   });
 }
+
+export function usePatientDetail(patientId: number | undefined) {
+  const client = useQueryClient();
+  const cached = patientId ? client.getQueryData<Patient>(['patients', 'selected', patientId]) : undefined;
+  return useQuery({
+    queryKey: ['patients', 'detail', patientId],
+    queryFn: ({ signal }) => patientsApi.detail(patientId!, signal),
+    enabled: Boolean(patientId && patientId > 0),
+    placeholderData: cached,
+  });
+}
+
 export function useCreatePatient() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: patientsApi.create,
-    meta: { silent: true },
-    onSuccess: async (patient) => {
+    onSuccess: (patient) => {
       client.setQueryData(['patients', 'selected', patient.user_id], patient);
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ['patients', 'search'] }),
-        client.invalidateQueries({ queryKey: ['admin', 'users'] }),
-      ]);
+      return client.invalidateQueries({ queryKey: ['patients'] });
     },
+    meta: { silent: true },
   });
 }

@@ -2,8 +2,8 @@ import { FileText } from 'lucide-react-native';
 import { useEffect, useMemo } from 'react';
 import { View } from 'react-native';
 
-import { ROLE_IDS, useSession } from '@/core/auth';
-import { MEDICAL_RECORD_STATUS } from '@/shared/constants';
+import { isPatientUser, useSession } from '@/core/auth';
+import { getRecordStatusMeta } from '@/shared/constants';
 import { SelectField, type SelectOption } from '@/shared/form';
 import { Button, EmptyState, ErrorState, Spinner } from '@/shared/ui';
 import { formatDateTime } from '@/shared/utils';
@@ -35,7 +35,7 @@ export function RecordSelector({
 }: RecordSelectorProps) {
   const auth = useSession();
   const user = auth.status === 'signedIn' ? auth.user : null;
-  const patientId = user?.role_id === ROLE_IDS.PATIENT ? user.user_id : undefined;
+  const patientId = isPatientUser(user) && user ? (user.person_id ?? user.user_id) : undefined;
 
   const query = useRecords({}, patientId);
   const selectedFromList = query.items.find((r) => r.medical_record_id === value);
@@ -70,8 +70,8 @@ export function RecordSelector({
     () =>
       records.map((r: MedicalRecord) => ({
         value: r.medical_record_id,
-        label: `Bệnh án #${r.medical_record_id} · ${MEDICAL_RECORD_STATUS[r.status].label}`,
-        description: `${r.patient_name ?? `BN #${r.patient_id}`} · ${formatDateTime(r.created_at)}`,
+        label: `Bệnh án #${r.medical_record_id} · ${getRecordStatusMeta(r.status).label}`,
+        description: `${r.patient_name ?? `BN #${r.patient_id}`}${r.created_at ? ` · ${formatDateTime(r.created_at)}` : r.record_type ? ` · ${r.record_type === 'CAP' ? 'Cấp tính' : 'Mạn tính'}` : ''}`,
       })),
     [records],
   );

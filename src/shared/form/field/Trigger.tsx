@@ -1,4 +1,4 @@
-import { ChevronDown, type LucideIcon } from 'lucide-react-native';
+import { ChevronDown, X, type LucideIcon } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 
 import { Icon, Text } from '@/shared/ui';
@@ -13,6 +13,8 @@ export type TriggerProps = {
   invalid?: boolean;
   disabled?: boolean;
   onPress: () => void;
+  /** Hiện nút X xóa nhanh khi đã có giá trị chọn. */
+  onClear?: () => void;
   accessibilityLabel?: string;
 };
 
@@ -25,6 +27,7 @@ export function Trigger({
   invalid,
   disabled,
   onPress,
+  onClear,
   accessibilityLabel,
 }: TriggerProps) {
   return (
@@ -45,6 +48,20 @@ export function Trigger({
           {display || placeholder}
         </Text>
       </View>
+      {Boolean(display) && onClear && !disabled && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Xóa ${accessibilityLabel ?? 'lựa chọn'}`}
+          hitSlop={8}
+          onPress={(event) => {
+            event.stopPropagation?.();
+            onClear();
+          }}
+          className="h-8 w-8 items-center justify-center rounded-btn active:bg-surface-2"
+        >
+          <Icon as={X} size={16} color="muted" />
+        </Pressable>
+      )}
       <Icon as={rightIcon} size={20} color="muted" />
     </Pressable>
   );

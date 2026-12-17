@@ -3,6 +3,15 @@
  * `message` từ server là tiếng Anh kỹ thuật → không hiển thị trực tiếp.
  */
 export const RESPONSE_MESSAGES: Record<string, string> = {
+  // Backend general / auth codes (Swagger v1)
+  '1001': 'Dữ liệu gửi lên không hợp lệ.',
+  '1002': 'Dữ liệu gửi lên không hợp lệ.',
+  '1003': 'Bạn không có quyền truy cập chức năng này.',
+  '1004': 'Không tìm thấy dữ liệu.',
+  '1005': 'Dữ liệu đã tồn tại.',
+  '1006': 'Thông tin đăng nhập không hợp lệ.',
+  '1007': 'Tài khoản hoặc mật khẩu không đúng.',
+  '1012': 'Máy chủ gặp lỗi xử lý. Vui lòng thử lại sau.',
   // Validation
   '2001': 'Vui lòng nhập đầy đủ thông tin bắt buộc.',
   '2002': 'Dữ liệu không đúng định dạng.',
@@ -85,9 +94,9 @@ export const RESPONSE_MESSAGES: Record<string, string> = {
   '9903': 'Dịch vụ bên ngoài đang gặp sự cố. Vui lòng thử lại sau.',
 };
 
-/** Giữ mã cũ để tương thích; API tạo mới có thể trả 1001. */
+/** Mã thành công chính thức của backend. */
 export const SUCCESS_CODE = '1000';
-export const SUCCESS_CODES = new Set([SUCCESS_CODE, '1001']);
+export const SUCCESS_CODES = new Set([SUCCESS_CODE]);
 
 /** Mã khiến phiên đăng nhập bị hủy (token sai/hết hạn/thiếu). */
 export const SESSION_EXPIRED_CODES = new Set(['3001', '3002', '3003']);

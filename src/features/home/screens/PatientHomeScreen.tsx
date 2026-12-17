@@ -4,9 +4,9 @@ import {
   Bell,
   ClipboardPlus,
   FlaskConical,
-  Images,
   Pill,
   ScanFace,
+  ShieldAlert,
   UserRoundPen,
 } from 'lucide-react-native';
 
@@ -23,7 +23,7 @@ import {
   StatusBadge,
   Text,
 } from '@/shared/ui';
-import { formatDateTime, formatDayLabel } from '@/shared/utils';
+import { formatDateTime } from '@/shared/utils';
 
 import { ActionBanner } from '../components/ActionBanner';
 import { QuickActions } from '../components/QuickActions';
@@ -33,14 +33,13 @@ export function PatientHomeScreen() {
   const router = useRouter();
   const auth = useSession();
   const user = auth.status === 'signedIn' ? auth.user : null;
-  const records = useRecords({}, user?.user_id, Boolean(user));
+  const records = useRecords({}, user ? (user.person_id ?? user.user_id) : undefined, Boolean(user));
   const latest = records.items[0];
 
   return (
     <Screen
       header={
         <ScreenTitle
-          eyebrow={formatDayLabel(new Date())}
           title={user?.display_name ? `Xin chào, ${user.display_name}` : 'Trang chủ'}
           right={
             <IconButton
@@ -94,6 +93,11 @@ export function PatientHomeScreen() {
           <QuickActions
             actions={[
               {
+                label: 'Sàng lọc cấp cứu',
+                icon: ShieldAlert,
+                onPress: () => router.push('/patient/triage'),
+              },
+              {
                 label: 'Khai báo bệnh án',
                 icon: ClipboardPlus,
                 onPress: () => router.push('/patient/records/new'),
@@ -105,7 +109,6 @@ export function PatientHomeScreen() {
               },
               { label: 'Đơn thuốc', icon: Pill, onPress: () => router.push('/patient/prescriptions') },
               { label: 'Xét nghiệm', icon: FlaskConical, onPress: () => router.push('/patient/labs') },
-              { label: 'Kho ảnh', icon: Images, onPress: () => router.push('/patient/media') },
               { label: 'Hồ sơ cá nhân', icon: UserRoundPen, onPress: () => router.push('/patient/profile') },
             ]}
           />

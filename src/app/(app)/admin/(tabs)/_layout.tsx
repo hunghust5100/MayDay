@@ -1,19 +1,20 @@
 import { Tabs } from 'expo-router/tabs';
-import { Building2, LayoutDashboard, ShieldCheck, UserRound, UsersRound } from 'lucide-react-native';
+import { Building2, LayoutGrid, ShieldCheck, UserRound, UsersRound } from 'lucide-react-native';
 
-import { TabBar, TabScene } from '@/shared/ui';
+import { AppTabsLayout, TabBar, TabScene } from '@/shared/ui';
 
 /** Thanh tab dưới đáy — Admin. */
 export default function AdminTabsLayout() {
   return (
     <Tabs
+      layout={AppTabsLayout}
       tabBar={(props) => <TabBar {...props} />}
       screenLayout={({ children }) => <TabScene>{children}</TabScene>}
-      screenOptions={{ headerShown: false }}
+      screenOptions={{ headerShown: false, animation: 'shift' }}
     >
       <Tabs.Screen
         name="index"
-        options={{ title: 'Tổng quan', tabBarIcon: ({ color }) => <LayoutDashboard color={color} size={24} /> }}
+        options={{ title: 'Tổng quan', tabBarIcon: ({ color }) => <LayoutGrid color={color} size={24} /> }}
       />
       <Tabs.Screen
         name="users"

@@ -1,95 +1,147 @@
 import { useRouter } from 'expo-router';
+import { Building2, DoorOpen } from 'lucide-react-native';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { RefreshControl, View } from 'react-native';
+
+import { getErrorMessage } from '@/core/api';
 import { SelectField } from '@/shared/form';
-import { Button, EmptyState, ErrorState, ListItem, Screen, ScreenTitle, SegmentedControl, Spinner } from '@/shared/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  Divider,
+  EmptyState,
+  ErrorState,
+  Icon,
+  ListItem,
+  Screen,
+  ScreenTitle,
+  SegmentedControl,
+  Spinner,
+} from '@/shared/ui';
+
 import { facilityLabels, type FacilityKind } from '../api/management-api';
-import { useBranches, useDepartments, useRooms } from '../hooks/useFacilities';
+import { useBranches, useClinics } from '../hooks/useFacilities';
+import type { Branch, Clinic } from '../types';
 
-const ALL_FACILITIES = 0;
-const UNASSIGNED_DEPARTMENT = -1;
-
+/** Quản lý cơ sở vật chất 2 cấp: Chi nhánh & Phòng khám trực thuộc. */
 export function FacilitiesScreen() {
   const router = useRouter();
   const [kind, setKind] = useState<FacilityKind>('branches');
-  const [branch, setBranch] = useState(ALL_FACILITIES);
-  const [department, setDepartment] = useState(ALL_FACILITIES);
+  const [selectedBranchId, setSelectedBranchId] = useState<number | null>(null);
+
   const branches = useBranches();
-  const departments = useDepartments(branch || undefined);
-  const rooms = useRooms(department > ALL_FACILITIES ? department : undefined);
-  const query = kind === 'branches' ? branches : kind === 'departments' ? departments : rooms;
-  const rows =
-    kind === 'branches'
-      ? branches.data
-      : kind === 'departments'
-        ? departments.data
-        : rooms.data?.filter((r) =>
-            department === UNASSIGNED_DEPARTMENT
-              ? r.department_id === null
-              : !branch || departments.data?.some((d) => d.id === r.department_id),
-          );
+  const effectiveBranchId = selectedBranchId ?? branches.data?.[0]?.id ?? null;
+  const clinics = useClinics(effectiveBranchId, kind === 'clinics');
+
+  const activeQuery = kind === 'branches' ? branches : clinics;
+  const items = activeQuery.data ?? [];
+
+  const renderBranchSubtitle = (row: Branch) =>
+    [row.address, row.phone || null].filter(Boolean).join(' · ') || undefined;
+
   return (
-    <Screen header={<ScreenTitle title="Cơ sở" eyebrow="Chi nhánh · Khoa · Phòng khám" />}>
-      <View className="gap-3 roomy:gap-4">
+    <Screen
+      header={
+        <ScreenTitle
+          title="Cơ sở vật chất"
+          right={
+            <Button
+              title={kind === 'branches' ? 'Thêm chi nhánh' : 'Thêm phòng'}
+              size="sm"
+              leftIcon={kind === 'branches' ? Building2 : DoorOpen}
+              onPress={() => {
+                if (kind === 'clinics' && effectiveBranchId) {
+                  router.push(`/admin/facilities/${kind}/new?branchId=${effectiveBranchId}`);
+                } else {
+                  router.push(`/admin/facilities/${kind}/new`);
+                }
+              }}
+            />
+          }
+        />
+      }
+      refreshControl={
+        <RefreshControl
+          refreshing={activeQuery.isRefetching}
+          onRefresh={() => {
+            void activeQuery.refetch();
+          }}
+        />
+      }
+    >
+      <View className="gap-4">
         <SegmentedControl
+          value={kind}
+          onChange={setKind}
           options={(Object.keys(facilityLabels) as FacilityKind[]).map((value) => ({
             value,
             label: facilityLabels[value],
           }))}
-          value={kind}
-          onChange={setKind}
         />
-        {kind !== 'branches' && (
+
+        {kind === 'clinics' && (
           <SelectField
             label="Chi nhánh"
-            value={branch}
-            onChange={(v) => {
-              setBranch(v);
-              setDepartment(ALL_FACILITIES);
-            }}
-            options={[
-              { value: ALL_FACILITIES, label: 'Tất cả chi nhánh' },
-              ...(branches.data ?? []).map((b) => ({ value: b.id, label: b.name })),
-            ]}
+            leftIcon={Building2}
+            placeholder={branches.isLoading ? 'Đang tải…' : 'Chọn chi nhánh'}
+            options={(branches.data ?? []).map((b) => ({ value: b.id, label: b.name, description: b.address }))}
+            value={effectiveBranchId}
+            onChange={(id) => setSelectedBranchId(id)}
           />
         )}
-        {kind === 'rooms' && (
-          <SelectField
-            label="Khoa"
-            value={department}
-            onChange={setDepartment}
-            options={[
-              { value: ALL_FACILITIES, label: 'Tất cả khoa' },
-              { value: UNASSIGNED_DEPARTMENT, label: 'Phòng chưa thuộc khoa' },
-              ...(departments.data ?? []).map((d) => ({ value: d.id, label: d.name })),
-            ]}
+
+        {activeQuery.isLoading ? (
+          <View className="py-10">
+            <Spinner />
+          </View>
+        ) : activeQuery.error ? (
+          <ErrorState
+            description={getErrorMessage(activeQuery.error)}
+            onRetry={() => void activeQuery.refetch()}
           />
-        )}
-        <Button
-          title={`Thêm ${facilityLabels[kind].toLowerCase()}`}
-          onPress={() => router.push(`/admin/facilities/${kind}/new`)}
-        />
-        {query.isLoading ? (
-          <Spinner />
-        ) : query.isError ? (
-          <ErrorState onRetry={() => query.refetch()} />
-        ) : !rows?.length ? (
-          <EmptyState title="Chưa có dữ liệu" />
+        ) : kind === 'clinics' && !effectiveBranchId ? (
+          <EmptyState
+            icon={Building2}
+            title="Chưa có chi nhánh"
+            description="Hãy tạo ít nhất một chi nhánh trước khi thêm phòng khám."
+          />
+        ) : items.length === 0 ? (
+          <EmptyState
+            icon={kind === 'branches' ? Building2 : DoorOpen}
+            title={`Chưa có ${facilityLabels[kind].toLowerCase()}`}
+            description="Nhấn Thêm ở góc trên để tạo mới."
+          />
         ) : (
-          rows.map((row) => (
-            <ListItem
-              key={row.id}
-              title={row.name}
-              description={
-                'address' in row
-                  ? row.address
-                  : 'department_id' in row && row.department_id === null
-                    ? 'Chưa thuộc khoa'
-                    : (row.description ?? undefined)
-              }
-              onPress={() => router.push(`/admin/facilities/${kind}/${row.id}`)}
-            />
-          ))
+          <Card padding="none" className="px-4">
+            {items.map((row, index) => (
+              <View key={row.id}>
+                {index > 0 && <Divider />}
+                {kind === 'branches' ? (
+                  <ListItem
+                    title={(row as Branch).name}
+                    description={renderBranchSubtitle(row as Branch)}
+                    leading={<Icon as={Building2} size={18} color="primary" />}
+                    trailing={
+                      <Badge
+                        label={(row as Branch).is_active ? 'Hoạt động' : 'Ngưng'}
+                        tone={(row as Branch).is_active ? 'success' : 'neutral'}
+                        dot={false}
+                      />
+                    }
+                    onPress={() => router.push(`/admin/facilities/branches/${row.id}`)}
+                  />
+                ) : (
+                  <ListItem
+                    title={(row as Clinic).name}
+                    description={`Chi nhánh #${(row as Clinic).branch_id}`}
+                    leading={<Icon as={DoorOpen} size={18} color="primary" />}
+                    onPress={() => router.push(`/admin/facilities/clinics/${row.id}`)}
+                  />
+                )}
+              </View>
+            ))}
+          </Card>
         )}
       </View>
     </Screen>

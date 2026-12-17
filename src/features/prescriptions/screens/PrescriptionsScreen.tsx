@@ -1,18 +1,20 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pill, Plus, Trash2 } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { useFieldArray } from 'react-hook-form';
+import { useFieldArray, useWatch } from 'react-hook-form';
 import { View } from 'react-native';
 
 import { canEditClinicalRecord, useSession } from '@/core/auth';
 import { RecordSelector } from '@/features/medical-records';
-import { FormField, TextField, useZodForm } from '@/shared/form';
+import { FormField, SelectField, TextField, useZodForm } from '@/shared/form';
+import { useUnsavedChangesGuard } from '@/shared/hooks';
 import {
   AppHeader,
   Badge,
   Button,
   Card,
   ConfirmDialog,
+  ContentModal,
   Divider,
   EmptyState,
   ErrorState,
@@ -22,12 +24,19 @@ import {
   Spinner,
   Text,
 } from '@/shared/ui';
-import { formatDateTime } from '@/shared/utils';
+import { formatDateTime, toApiDate } from '@/shared/utils';
 
-import { useCreatePrescription, usePrescriptions } from '../hooks/usePrescriptions';
+import {
+  useCreatePrescription,
+  useMedicinesCatalog,
+  usePrescriptions,
+  useStopInstructions,
+  useUpsertStopInstructions,
+} from '../hooks/usePrescriptions';
 import { prescriptionSchema, type PrescriptionFormValues } from '../schemas';
+import type { StopInstruction } from '../types';
 
-const EMPTY_ITEM = { medicine_name: '', dosage: '', frequency: '', duration: '', instruction: '' };
+const EMPTY_ITEM = { medicine_id: '', medicine_name: '', dosage: '', frequency: '', duration: '', instruction: '' };
 
 function parseRecordId(raw: string | undefined): number | null {
   if (!raw || !/^[1-9]\d*$/.test(raw)) return null;
@@ -40,14 +49,20 @@ export function PrescriptionsScreen() {
   const { recordId: paramRecordId } = useLocalSearchParams<{ recordId?: string }>();
   const auth = useSession();
   const user = auth.status === 'signedIn' ? auth.user : null;
-  const canPrescribe = user ? canEditClinicalRecord(user.role_id) : false;
+  const canPrescribe = user ? canEditClinicalRecord(user.role_id, user.role_name) : false;
 
   const [recordId, setRecordId] = useState<number | null>(() => parseRecordId(paramRecordId));
 
   const listQuery = usePrescriptions(recordId);
+  const medicinesQuery = useMedicinesCatalog(canPrescribe);
   const createMutation = useCreatePrescription(recordId);
+  const stopMutation = useUpsertStopInstructions(recordId);
 
-  const [nextRecordId, setNextRecordId] = useState<number | null>(null);
+  const [stopTargetId, setStopTargetId] = useState<number | null>(null);
+  const [stopMedName, setStopMedName] = useState('');
+  const [stopDays, setStopDays] = useState('5');
+  const [stopPurpose, setStopPurpose] = useState('');
+  const stopQuery = useStopInstructions(stopTargetId);
   const submitting = useRef(false);
 
   const form = useZodForm(prescriptionSchema, {
@@ -58,8 +73,11 @@ export function PrescriptionsScreen() {
     control: form.control,
     name: 'items',
   });
+  const watchedItems = useWatch({ control: form.control, name: 'items' });
 
   const { isDirty } = form.formState;
+  const { confirmDialog } = useUnsavedChangesGuard(isDirty);
+  const [nextRecordId, setNextRecordId] = useState<number | null>(null);
   const selectRecord = (nextId: number) => {
     if (nextId === recordId || submitting.current) return;
     if (recordId !== null && isDirty) {
@@ -79,6 +97,7 @@ export function PrescriptionsScreen() {
         medical_record_id: recordId,
         note: values.note?.trim() || undefined,
         items: values.items.map((item) => ({
+          medicine_id: item.medicine_id?.trim() || undefined,
           medicine_name: item.medicine_name.trim(),
           dosage: item.dosage?.trim() || undefined,
           frequency: item.frequency?.trim() || undefined,
@@ -126,6 +145,26 @@ export function PrescriptionsScreen() {
                   )}
                 </View>
 
+                {(medicinesQuery.data?.length ?? 0) > 0 && (
+                  <SelectField
+                    label="Chọn từ danh mục thuốc"
+                    placeholder="Hoặc tự nhập tên thuốc bên dưới"
+                    options={(medicinesQuery.data ?? []).map((m) => ({
+                      value: m.medicine_id,
+                      label: m.medicine_name,
+                      description: [m.active_ingredient, m.treatment_group].filter(Boolean).join(' · ') || undefined,
+                    }))}
+                    value={watchedItems?.[index]?.medicine_id || null}
+                    onChange={(medId) => {
+                      const picked = medicinesQuery.data?.find((m) => m.medicine_id === medId);
+                      form.setValue(`items.${index}.medicine_id`, medId, { shouldDirty: true });
+                      if (picked) {
+                        form.setValue(`items.${index}.medicine_name`, picked.medicine_name, { shouldDirty: true });
+                      }
+                    }}
+                  />
+                )}
+
                 <FormField
                   control={form.control}
                   name={`items.${index}.medicine_name`}
@@ -135,7 +174,16 @@ export function PrescriptionsScreen() {
                       required
                       placeholder="VD: Loratadine 10mg"
                       value={field.value}
-                      onChange={field.onChange}
+                      onChange={(nextName) => {
+                        field.onChange(nextName);
+                        const currentMedId = watchedItems?.[index]?.medicine_id;
+                        if (currentMedId) {
+                          const picked = medicinesQuery.data?.find((m) => m.medicine_id === currentMedId);
+                          if (!picked || picked.medicine_name !== nextName.trim()) {
+                            form.setValue(`items.${index}.medicine_id`, '');
+                          }
+                        }
+                      }}
                       onBlur={field.onBlur}
                       error={field.error}
                     />
@@ -281,6 +329,25 @@ export function PrescriptionsScreen() {
                         Ghi chú: {rx.note}
                       </Text>
                     )}
+                    {rx.medications_to_stop_before_follow_up && (
+                      <Text variant="caption" tone="warning">
+                        Thuốc cần ngưng trước tái khám: {rx.medications_to_stop_before_follow_up}
+                      </Text>
+                    )}
+                    {canPrescribe && (
+                      <Button
+                        title="Cập nhật hướng dẫn ngưng thuốc"
+                        variant="ghost"
+                        size="sm"
+                        className="self-start"
+                        onPress={() => {
+                          setStopTargetId(rx.id);
+                          setStopMedName('');
+                          setStopDays('5');
+                          setStopPurpose('');
+                        }}
+                      />
+                    )}
                   </View>
                 ))}
               </View>
@@ -288,6 +355,114 @@ export function PrescriptionsScreen() {
           </Card>
         )}
       </View>
+      <ContentModal
+        visible={stopTargetId !== null}
+        title="Hướng dẫn ngưng thuốc trước tái khám"
+        onClose={() => setStopTargetId(null)}
+      >
+        <View className="gap-3">
+          {stopQuery.isLoading ? (
+            <Spinner />
+          ) : (stopQuery.data?.instructions?.length ?? 0) > 0 ? (
+            <View className="gap-2">
+              <Text variant="label" tone="muted">
+                Danh sách thuốc đang hướng dẫn ngưng
+              </Text>
+              {stopQuery.data!.instructions.map((ins, idx) => (
+                <View
+                  key={ins.stop_instruction_id ?? `${ins.medication_to_stop}-${idx}`}
+                  className="flex-row items-center justify-between gap-2 rounded-input border border-border bg-bg p-2.5"
+                >
+                  <View className="min-w-0 flex-1">
+                    <Text weight="semibold">{ins.medication_to_stop}</Text>
+                    <Text variant="caption" tone="muted">
+                      {[
+                        ins.duration_off_days != null ? `Ngưng ${ins.duration_off_days} ngày` : null,
+                        ins.purpose,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ') || 'Theo chỉ định'}
+                    </Text>
+                  </View>
+                  <Button
+                    title="Xóa"
+                    size="sm"
+                    variant="danger-soft"
+                    leftIcon={Trash2}
+                    disabled={stopMutation.isPending}
+                    onPress={() => {
+                      if (!stopTargetId) return;
+                      const remaining: StopInstruction[] = stopQuery.data!.instructions
+                        .filter((_, i) => i !== idx)
+                        .map((item) => ({
+                          medication_to_stop: item.medication_to_stop,
+                          stop_from_date: item.stop_from_date ?? toApiDate(new Date()),
+                          duration_off_days: item.duration_off_days ?? undefined,
+                          purpose: item.purpose ?? undefined,
+                          other_purpose_details: item.other_purpose_details ?? undefined,
+                        }));
+                      stopMutation.mutate({ prescriptionId: stopTargetId, instructions: remaining });
+                    }}
+                  />
+                </View>
+              ))}
+            </View>
+          ) : null}
+          <TextField
+            label="Thêm thuốc cần ngưng"
+            placeholder="VD: Kháng histamin H1"
+            value={stopMedName}
+            onChange={setStopMedName}
+          />
+          <TextField
+            label="Số ngày ngưng"
+            keyboardType="number-pad"
+            value={stopDays}
+            onChange={setStopDays}
+          />
+          <TextField
+            label="Mục đích"
+            placeholder="VD: Làm test kích thích / ASST"
+            value={stopPurpose}
+            onChange={setStopPurpose}
+          />
+          <Button
+            title="Lưu hướng dẫn"
+            loading={stopMutation.isPending}
+            disabled={!stopMedName.trim()}
+            onPress={() => {
+              if (!stopTargetId || !stopMedName.trim()) return;
+              const nextItem: StopInstruction = {
+                medication_to_stop: stopMedName.trim(),
+                stop_from_date: toApiDate(new Date()),
+                duration_off_days: Number(stopDays) || 5,
+                purpose: stopPurpose.trim() || undefined,
+              };
+              const existing: StopInstruction[] = (stopQuery.data?.instructions ?? []).map((item) => ({
+                medication_to_stop: item.medication_to_stop,
+                stop_from_date: item.stop_from_date ?? toApiDate(new Date()),
+                duration_off_days: item.duration_off_days ?? undefined,
+                purpose: item.purpose ?? undefined,
+                other_purpose_details: item.other_purpose_details ?? undefined,
+              }));
+              const merged = existing.filter(
+                (e) => e.medication_to_stop.toLowerCase() !== nextItem.medication_to_stop.toLowerCase(),
+              );
+              merged.push(nextItem);
+              stopMutation.mutate(
+                { prescriptionId: stopTargetId, instructions: merged },
+                {
+                  onSuccess: () => {
+                    setStopMedName('');
+                    setStopPurpose('');
+                    setStopTargetId(null);
+                  },
+                },
+              );
+            }}
+          />
+        </View>
+      </ContentModal>
       <ConfirmDialog
         visible={nextRecordId !== null}
         title="Đổi bệnh án?"
@@ -302,6 +477,7 @@ export function PrescriptionsScreen() {
           setNextRecordId(null);
         }}
       />
+      {confirmDialog}
     </Screen>
   );
 }

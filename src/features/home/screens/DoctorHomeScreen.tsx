@@ -8,12 +8,12 @@ import {
   Inbox,
   Pill,
   Search,
+  Stethoscope,
   UserPlus,
 } from 'lucide-react-native';
 
-import { getRoleGroup, ROLE_GROUP_LABELS, useSession } from '@/core/auth';
+import { useSession } from '@/core/auth';
 import { IconButton, Screen, ScreenTitle, SectionHeader } from '@/shared/ui';
-import { formatDayLabel } from '@/shared/utils';
 
 import { ActionBanner } from '../components/ActionBanner';
 import { QuickActions } from '../components/QuickActions';
@@ -28,7 +28,6 @@ export function DoctorHomeScreen() {
     <Screen
       header={
         <ScreenTitle
-          eyebrow={`${user ? ROLE_GROUP_LABELS[getRoleGroup(user.role_id)] : ''} · ${formatDayLabel(new Date())}`}
           title={`Xin chào, ${user?.display_name ?? ''}`}
           right={
             <IconButton
@@ -61,6 +60,7 @@ export function DoctorHomeScreen() {
               },
               { label: 'Tìm bệnh nhân', icon: Search, onPress: () => router.push('/doctor/patients') },
               { label: 'Thêm bệnh nhân', icon: UserPlus, onPress: () => router.push('/doctor/patients/new') },
+              { label: 'Lần khám', icon: Stethoscope, onPress: () => router.push('/doctor/exams') },
               { label: 'Kê đơn thuốc', icon: Pill, onPress: () => router.push('/doctor/prescriptions') },
               { label: 'Xét nghiệm', icon: FlaskConical, onPress: () => router.push('/doctor/labs') },
               { label: 'Kho ảnh', icon: Images, onPress: () => router.push('/doctor/media') },

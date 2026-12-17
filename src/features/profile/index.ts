@@ -1,6 +1,12 @@
-// Public API: feature hồ sơ cá nhân & tài khoản
-export { useProfile } from './hooks/useProfile';
+export { useEmployeeProfile, useProfile, useUpdateEmployeeProfile } from './hooks/useProfile';
 export { AccountScreen } from './screens/AccountScreen';
 export { ProfileEditScreen } from './screens/ProfileEditScreen';
 export { ProfileScreen } from './screens/ProfileScreen';
-export type { PatientProfile, UpdateProfileRequest } from './types';
+export { OCCUPATION_OPTIONS, occupationLabel } from './types';
+export type {
+  EmployeeProfile,
+  PatientHealthProfile,
+  PatientProfile,
+  PersonProfile,
+  UpdateProfileRequest,
+} from './types';

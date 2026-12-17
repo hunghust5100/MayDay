@@ -35,5 +35,6 @@ export const secureStorage = {
 /** Khóa lưu trữ dùng trong toàn ứng dụng. */
 export const STORAGE_KEYS = {
   accessToken: 'drmayday.access_token',
+  refreshToken: 'drmayday.refresh_token',
   sessionUser: 'drmayday.session_user',
 } as const;

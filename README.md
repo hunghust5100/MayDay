@@ -44,7 +44,7 @@ npm install
 
 Thêm thư viện mới luôn dùng `npx expo install <package>` để chọn phiên bản tương thích với SDK.
 
-Cấu hình địa chỉ API: sao chép `.env.example` thành `.env` rồi sửa `EXPO_PUBLIC_API_URL` (chạy trên điện thoại thật thì dùng IP LAN của máy chạy backend, không dùng `localhost`). Chưa có backend thì để `EXPO_PUBLIC_API_MOCK=true` để dùng [mock API](#7-mock-api). Sửa `.env` xong phải khởi động lại `npx expo start`.
+Cấu hình địa chỉ API: sao chép `.env.example` thành `.env` rồi sửa `EXPO_PUBLIC_API_URL` (mặc định trỏ thẳng về server Swagger live; khi chạy với backend local trên điện thoại thật thì dùng IP LAN của máy chạy backend, không dùng `localhost`). Sửa `.env` xong phải khởi động lại `npx expo start`.
 
 ```bash
 cp .env.example .env
@@ -77,24 +77,9 @@ npx expo start
 
 Điện thoại không kết nối được qua Wi-Fi (mạng công ty chặn, khác subnet…): `npx expo start --tunnel`.
 
-### 4.1. Tài khoản đăng nhập thử (mock API)
+### 4.1. Tài khoản kiểm thử trên backend Swagger
 
-Dùng khi `.env` đặt `EXPO_PUBLIC_API_MOCK=true` (xem [mục 7](#7-mock-api)). **Mật khẩu của mọi tài khoản: `123456`.**
-
-| Số điện thoại | Họ tên | Vai trò (`role_id`) | Ghi chú |
-|---------------|--------|---------------------|---------|
-| `0900000001` | Quản Trị Viên | Admin (1) | Gọi được các API quản trị |
-| `0911111111` | Trần Thị Bình | Bác sĩ (2) | Hà Nội · Khoa Da liễu · Phòng 101 |
-| `0911111112` | Lê Văn Cường | Bác sĩ (2) | Hà Nội · Khoa Dị ứng – Miễn dịch · Phòng 201 |
-| `0922222222` | Phạm Thị Dung | Điều dưỡng (4) | Hà Nội · Khoa Da liễu |
-| `0911111113` | Hoàng Minh Đức | Trưởng khoa (6) | TP.HCM · Khoa Da liễu · Phòng 301 |
-| `0912345678` | Nguyễn Văn A | Bệnh nhân (3) | Hồ sơ cá nhân đầy đủ |
-| `0988888888` | Đỗ Thị Hoa | Bệnh nhân (3) | **Bị khóa**: đăng nhập báo "Tài khoản đã bị khóa" (`3101`) |
-| `0971000017` … `0971000040` | 24 bệnh nhân sinh tự động | Bệnh nhân (3) | Dữ liệu thử danh sách, phân trang, tìm kiếm |
-
-- **Quên mật khẩu:** OTP luôn là `123456`.
-- **Tài khoản tự đăng ký** chỉ tồn tại đến khi tải lại app (dữ liệu mock nằm trong bộ nhớ).
-- **Sau khi đăng nhập:** bệnh nhân vào `/patient`, admin vào `/admin`, các vai trò nhân viên (bác sĩ, điều dưỡng, trưởng khoa) vào `/doctor`.
+Ứng dụng kết nối trực tiếp backend Swagger REST API (`/api/v1`). Dùng tài khoản do `DatabaseSeeder` tạo trên server để kiểm thử, sau khi đăng nhập app sẽ điều hướng theo `role_name`: bệnh nhân (`benh_nhan`) vào `/patient`, quản trị viên (`admin`) vào `/admin`, các vai trò nhân viên y tế vào `/doctor`.
 
 ---
 
@@ -108,7 +93,7 @@ Dùng khi `.env` đặt `EXPO_PUBLIC_API_MOCK=true` (xem [mục 7](#7-mock-api))
 | `npm run web`      | Mở trên trình duyệt |
 | `npm run lint`     | Kiểm tra code (ESLint với cấu hình Expo) |
 | `npm run typecheck` | Kiểm tra kiểu TypeScript |
-| `npm run test:modules` | Kiểm thử hợp đồng API/mock và biểu mẫu |
+| `npm run smoke:api` | Smoke test adapter API đọc trực tiếp backend Swagger (cần biến môi trường `SMOKE_*`) |
 | `npx expo-doctor`  | Chẩn đoán cấu hình / phiên bản thư viện |
 
 ---
@@ -249,36 +234,15 @@ app ──▶ features ──▶ core ──▶ shared
 
 ---
 
-## 7. Mock API
+## 7. Kết nối API Backend (Swagger v1)
 
-Backend giả chạy **ngay trong app** (`src/mocks/`), làm theo đặc tả giáo viên (xem [ghi chú tích hợp](docs/module-integration.md)): cùng endpoint, Base Response, mã lỗi, JWT, phân trang. Mock chặn `fetch` tới `EXPO_PUBLIC_API_URL` nên `core/api` và code nghiệp vụ chạy y như khi nối backend thật. Đổi sang backend thật thì đặt `EXPO_PUBLIC_API_MOCK=false`, không phải sửa code.
+Toàn bộ dữ liệu được gọi trực tiếp qua REST API của backend (`EXPO_PUBLIC_API_URL`, mặc định `http://160.191.46.107:8090/api/v1`) — **đã gỡ bỏ hoàn toàn Mock API**. Để kiểm tra nhanh các adapter API đang khớp với Swagger hiện hành:
 
-**Bật / tắt:** `EXPO_PUBLIC_API_MOCK=true | false` trong `.env`, rồi khởi động lại dev server. Mỗi request được in ra console (`[mock] POST /auth/login → 1000`).
-
-**Đã mock:**
-
-| Tài liệu | API |
-|----------|-----|
-| Xác thực và quản lý tài khoản người dùng | auth01–auth07 (signup, login, logout, forgot/reset/change password, create_staff), profile01–02 |
-| Quản trị người dùng, Phân Quyền | admin01–admin06, role01–02, perm01–04, roleperm01–03 |
-| Quản lý CSVC và Hạ tầng tổ chức | branch01–05, dept01–05, room01–05 |
-| Quản lý bệnh nhân và bệnh án | docpat01–02, medrec01–08/10/11/13/14 (các API trong đặc tả) |
-| Phiếu khám động | 11 endpoint: CRUD mẫu, phần, câu hỏi/options; giữ tmpl03 đọc cây mẫu cho bệnh án |
-| Thông báo | 5 endpoint: danh sách, đọc một/tất cả, xóa, đăng ký token ở mức REST mock |
-| Kho ảnh và liên kết câu trả lời | img01/03/05, ansimg01/03/04 (6 endpoint) |
-| Theo dõi tổn thương | lesion01/02/03/04/06, loc01/03/04/05, lphoto01–04 (13 endpoint) |
-
-Endpoint chưa mock trả `9901` và in cảnh báo `[mock] Chưa có mock cho …`.
-
-**Tài khoản mẫu:** xem [mục 4.1](#41-tài-khoản-đăng-nhập-thử-mock-api).
-
-**Lưu ý:**
-
-- **OTP quên mật khẩu** luôn là `123456`, hạn 10 phút (được in ra console).
-- **Dữ liệu chỉ nằm trong bộ nhớ:** tải lại app là về dữ liệu mẫu. Phiên đăng nhập của tài khoản mẫu vẫn giữ được; tài khoản vừa đăng ký thì bị đăng xuất (`3001`).
-- **ID vai trò:** tài liệu chỉ chốt `3` = Bệnh nhân; `1` Admin, `2` Bác sĩ, `4`–`7` là giả định của mock, cần đối chiếu với backend.
-- **Chỉnh hành vi** (độ trễ, thời hạn token, OTP…) trong `src/mocks/config.ts`. VD đặt `tokenTtlSeconds: 30` để thử luồng token hết hạn (`3002`).
-- **Thêm mock cho module khác:** viết handler trong `src/mocks/handlers/`, khai báo route `[method, path, handler]` rồi đăng ký trong `src/mocks/server.ts`.
+```bash
+SMOKE_ADMIN_ID=0900000001 SMOKE_ADMIN_PASS='<password>' \
+SMOKE_PATIENT_ID=0912345678 SMOKE_PATIENT_PASS='<password>' \
+npm run smoke:api
+```
 
 ## 8. CSVC, bệnh nhân và bệnh án
 
@@ -321,7 +285,7 @@ Triển khai theo SLIDE8, SLIDE9; tham khảo luồng và mô hình trong `aistu
 
 ### Bản cài cho Android và iPhone
 
-Liên kết repo với dự án EAS của nhóm bằng `npx eas-cli@latest init`. Với iPhone, dùng tài khoản Apple Developer của nhóm và đăng ký iPhone chấm bài bằng `npx eas-cli@latest device:create` trước khi tạo bản cài nội bộ. Profile `preview` nhúng bundle và bật mock, nên phiên demo không phụ thuộc Metro hay backend. Android nhận APK, iPhone nhận liên kết cài của EAS cho thiết bị đã đăng ký.
+Liên kết repo với dự án EAS của nhóm bằng `npx eas-cli@latest init`. Với iPhone, dùng tài khoản Apple Developer của nhóm và đăng ký iPhone chấm bài bằng `npx eas-cli@latest device:create` trước khi tạo bản cài nội bộ. Profile `preview` nhúng bundle JS và trỏ tới `EXPO_PUBLIC_API_URL` cấu hình trong `eas.json`, nên phiên demo cài trên máy thật không phụ thuộc Metro bundler. Android nhận APK, iPhone nhận liên kết cài của EAS cho thiết bị đã đăng ký.
 
 ```sh
 npx eas-cli@latest build --profile preview --platform all

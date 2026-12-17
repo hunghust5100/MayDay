@@ -7,12 +7,14 @@ import { View } from 'react-native';
 import { canEditClinicalRecord, useSession } from '@/core/auth';
 import { RecordSelector } from '@/features/medical-records';
 import { FormField, TextField, useZodForm } from '@/shared/form';
+import { useUnsavedChangesGuard } from '@/shared/hooks';
 import {
   AppHeader,
   Badge,
   Button,
   Card,
   ConfirmDialog,
+  ContentModal,
   Divider,
   EmptyState,
   ErrorState,
@@ -23,7 +25,7 @@ import {
 } from '@/shared/ui';
 import { formatDateTime } from '@/shared/utils';
 
-import { useCreateLabRequest, useLabResults } from '../hooks/useLabs';
+import { useCreateLabRequest, useLabResults, useUpsertLabPanel } from '../hooks/useLabs';
 import { labRequestSchema, type LabRequestFormValues } from '../schemas';
 
 const EMPTY_ITEM = { test_name: '', description: '' };
@@ -39,12 +41,23 @@ export function LabsScreen() {
   const { recordId: paramRecordId } = useLocalSearchParams<{ recordId?: string }>();
   const auth = useSession();
   const user = auth.status === 'signedIn' ? auth.user : null;
-  const canRequestLabs = user ? canEditClinicalRecord(user.role_id) : false;
+  const canRequestLabs = user ? canEditClinicalRecord(user.role_id, user.role_name) : false;
 
   const [recordId, setRecordId] = useState<number | null>(() => parseRecordId(paramRecordId));
 
   const resultsQuery = useLabResults(recordId);
   const createMutation = useCreateLabRequest(recordId);
+  const upsertPanel = useUpsertLabPanel(recordId);
+
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [wbc, setWbc] = useState('');
+  const [crp, setCrp] = useState('');
+  const [totalIge, setTotalIge] = useState('');
+  const [tsh, setTsh] = useState('');
+  const [ft4, setFt4] = useState('');
+  const [antiTpo, setAntiTpo] = useState('');
+  const [asstResult, setAsstResult] = useState('');
+  const [panelNotes, setPanelNotes] = useState('');
 
   const [nextRecordId, setNextRecordId] = useState<number | null>(null);
   const submitting = useRef(false);
@@ -59,6 +72,7 @@ export function LabsScreen() {
   });
 
   const { isDirty } = form.formState;
+  const { confirmDialog } = useUnsavedChangesGuard(isDirty);
   const selectRecord = (nextId: number) => {
     if (nextId === recordId || submitting.current) return;
     if (recordId !== null && isDirty) {
@@ -227,9 +241,11 @@ export function LabsScreen() {
                             Ghi chú: {lab.note}
                           </Text>
                         )}
-                        <Text variant="tiny" tone="subtle">
-                          Chỉ định lúc {formatDateTime(lab.created_at)}
-                        </Text>
+                        {lab.created_at ? (
+                          <Text variant="tiny" tone="subtle">
+                            Cập nhật lúc {formatDateTime(lab.created_at)}
+                          </Text>
+                        ) : null}
                       </View>
                     </View>
                   );
@@ -238,7 +254,76 @@ export function LabsScreen() {
             )}
           </Card>
         )}
+        {canRequestLabs && recordId && (
+          <Button
+            title="Nhập chỉ số xét nghiệm (WBC / CRP / IgE / Tuyến giáp)"
+            variant="soft"
+            leftIcon={FlaskConical}
+            onPress={() => setPanelOpen(true)}
+          />
+        )}
       </View>
+      <ContentModal
+        visible={panelOpen}
+        title="Cập nhật chỉ số cận lâm sàng"
+        onClose={() => setPanelOpen(false)}
+      >
+        <View className="gap-3">
+          <View className="flex-row gap-3">
+            <View className="flex-1">
+              <TextField label="WBC (G/L)" keyboardType="decimal-pad" value={wbc} onChange={setWbc} />
+            </View>
+            <View className="flex-1">
+              <TextField label="CRP (mg/L)" keyboardType="decimal-pad" value={crp} onChange={setCrp} />
+            </View>
+          </View>
+          <View className="flex-row gap-3">
+            <View className="flex-1">
+              <TextField label="Total IgE (IU/mL)" keyboardType="decimal-pad" value={totalIge} onChange={setTotalIge} />
+            </View>
+            <View className="flex-1">
+              <TextField label="TSH (mIU/L)" keyboardType="decimal-pad" value={tsh} onChange={setTsh} />
+            </View>
+          </View>
+          <View className="flex-row gap-3">
+            <View className="flex-1">
+              <TextField label="FT4 (pmol/L)" keyboardType="decimal-pad" value={ft4} onChange={setFt4} />
+            </View>
+            <View className="flex-1">
+              <TextField label="Anti-TPO (IU/mL)" keyboardType="decimal-pad" value={antiTpo} onChange={setAntiTpo} />
+            </View>
+          </View>
+          <TextField
+            label="Test huyết thanh tự thân (ASST)"
+            placeholder="Âm tính / Dương tính"
+            value={asstResult}
+            onChange={setAsstResult}
+          />
+          <TextField label="Ghi chú khác" multiline value={panelNotes} onChange={setPanelNotes} />
+          <Button
+            title="Lưu kết quả"
+            loading={upsertPanel.isPending}
+            onPress={() => {
+              if (!recordId) return;
+              const num = (v: string) => (v.trim() && Number.isFinite(Number(v)) ? Number(v) : undefined);
+              upsertPanel.mutate(
+                {
+                  record_id: recordId,
+                  wbc: num(wbc),
+                  crp: num(crp),
+                  total_ige: num(totalIge),
+                  tsh: num(tsh),
+                  ft4: num(ft4),
+                  anti_tpo: num(antiTpo),
+                  autologous_serum_skin_test_result: asstResult.trim() || undefined,
+                  other_lab_notes: panelNotes.trim() || undefined,
+                },
+                { onSuccess: () => setPanelOpen(false) },
+              );
+            }}
+          />
+        </View>
+      </ContentModal>
       <ConfirmDialog
         visible={nextRecordId !== null}
         title="Đổi bệnh án?"
@@ -253,6 +338,7 @@ export function LabsScreen() {
           setNextRecordId(null);
         }}
       />
+      {confirmDialog}
     </Screen>
   );
 }

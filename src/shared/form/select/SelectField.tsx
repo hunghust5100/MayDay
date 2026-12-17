@@ -97,6 +97,7 @@ type SelectBaseProps<T extends string | number> = FieldBaseProps &
 export type SelectFieldProps<T extends string | number> = SelectBaseProps<T> & {
   value: T | null | undefined;
   onChange: (value: T) => void;
+  onClear?: () => void;
 };
 
 /** Chọn một giá trị từ danh sách (mở BottomSheet) — giới tính, tỉnh/thành, chi nhánh/khoa/phòng... */
@@ -104,6 +105,7 @@ export function SelectField<T extends string | number>({
   options,
   value,
   onChange,
+  onClear,
   searchable,
   sheetTitle,
   placeholder,
@@ -128,6 +130,7 @@ export function SelectField<T extends string | number>({
         invalid={Boolean(shell.error)}
         accessibilityLabel={shell.label}
         onPress={sheet.open}
+        onClear={onClear}
       />
       <Popup
         visible={sheet.isOpen}
@@ -135,16 +138,18 @@ export function SelectField<T extends string | number>({
         title={sheetTitle ?? shell.label}
         fixedHeight={fixedHeight}
       >
-        <OptionList
-          options={options}
-          fill={fixedHeight}
-          searchable={showSearch}
-          isSelected={(v) => v === value}
-          onSelect={(v) => {
-            onChange(v);
-            sheet.close();
-          }}
-        />
+        {sheet.isOpen && (
+          <OptionList
+            options={options}
+            fill={fixedHeight}
+            searchable={showSearch}
+            isSelected={(v) => v === value}
+            onSelect={(v) => {
+              onChange(v);
+              sheet.close();
+            }}
+          />
+        )}
       </Popup>
     </FieldShell>
   );
@@ -200,22 +205,26 @@ export function MultiSelectField<T extends string | number>({
         title={sheetTitle ?? shell.label}
         fixedHeight={fixedHeight}
       >
-        <OptionList
-          options={options}
-          fill={fixedHeight}
-          searchable={showSearch}
-          isSelected={(v) => draft.includes(v)}
-          onSelect={(v) => setDraft((d) => (d.includes(v) ? d.filter((x) => x !== v) : [...d, v]))}
-        />
-        <Button
-          title={draft.length ? `Xong (${draft.length})` : 'Xong'}
-          fullWidth
-          className="mt-4"
-          onPress={() => {
-            onChange(draft);
-            sheet.close();
-          }}
-        />
+        {sheet.isOpen && (
+          <>
+            <OptionList
+              options={options}
+              fill={fixedHeight}
+              searchable={showSearch}
+              isSelected={(v) => draft.includes(v)}
+              onSelect={(v) => setDraft((d) => (d.includes(v) ? d.filter((x) => x !== v) : [...d, v]))}
+            />
+            <Button
+              title={draft.length ? `Xong (${draft.length})` : 'Xong'}
+              fullWidth
+              className="mt-4"
+              onPress={() => {
+                onChange(draft);
+                sheet.close();
+              }}
+            />
+          </>
+        )}
       </Popup>
     </FieldShell>
   );

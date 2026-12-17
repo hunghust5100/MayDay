@@ -30,6 +30,18 @@ export type RequestOptions = {
 /** Base Response của server: `{ code, message, data, total?, ...metadata }`. */
 type BaseResponse<T> = { code: string; message: string; data: T; total?: number; [key: string]: unknown };
 
+type RawPagePayload<T> =
+  | T[]
+  | {
+      items?: T[];
+      content?: T[];
+      total?: number;
+      total_items?: number;
+      total_elements?: number;
+      totalElements?: number;
+      [key: string]: unknown;
+    };
+
 /** Kết quả một trang dữ liệu, giữ lại metadata ngoài `data` (VD `unread_count`). */
 export type Page<T, TMeta extends object = object> = { items: T[]; total: number } & TMeta;
 
@@ -48,6 +60,7 @@ function buildUrl(path: string, query?: QueryParams) {
 }
 
 let expiring = false;
+let refreshingPromise: Promise<string | null> | null = null;
 
 /** Token hỏng/hết hạn → xóa phiên một lần, báo một lần (dù nhiều request cùng lỗi). */
 async function handleSessionExpired(error: ApiError) {
@@ -61,7 +74,48 @@ async function handleSessionExpired(error: ApiError) {
   }
 }
 
-async function request<T>(method: string, path: string, options: RequestOptions = {}): Promise<BaseResponse<T>> {
+async function tryRefreshAccessToken(failedToken: string): Promise<string | null> {
+  const rt = session.getRefreshToken?.();
+  if (!rt || typeof session.updateTokens !== 'function') return null;
+  if (refreshingPromise) return refreshingPromise;
+
+  refreshingPromise = (async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), env.apiTimeout);
+    try {
+      const response = await fetch(buildUrl('/auth/refresh-token'), {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: rt }),
+        signal: controller.signal,
+      });
+      const json = (await response.json()) as BaseResponse<{
+        access_token?: string;
+        refresh_token?: string;
+        token?: string;
+      }>;
+      const nextAccess = json?.data?.access_token ?? json?.data?.token;
+      if (!response.ok || !json || !SUCCESS_CODES.has(json.code) || !nextAccess) return null;
+      if (session.getToken() !== failedToken) return null;
+      await session.updateTokens(nextAccess, json.data?.refresh_token ?? rt);
+      return nextAccess;
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+      refreshingPromise = null;
+    }
+  })();
+
+  return refreshingPromise;
+}
+
+async function request<T>(
+  method: string,
+  path: string,
+  options: RequestOptions = {},
+  canRetryRefresh = true,
+): Promise<BaseResponse<T>> {
   if (!onlineManager.isOnline()) throw new ApiError('NETWORK');
   const { query, body, formData, signal, auth = true, logoutToken, timeout = env.apiTimeout } = options;
 
@@ -106,9 +160,26 @@ async function request<T>(method: string, path: string, options: RequestOptions 
   if (!logoutToken && token && token !== session.getToken()) throw new CancelledError({ silent: true });
   if (!json || typeof json.code !== 'string') throw new ApiError('BAD_RESPONSE', { httpStatus: response.status });
 
-  if (!SUCCESS_CODES.has(json.code)) {
+  if (!response.ok || !SUCCESS_CODES.has(json.code)) {
+    const isAuthExpired =
+      !logoutToken &&
+      auth &&
+      token &&
+      path !== '/auth/refresh-token' &&
+      (SESSION_EXPIRED_CODES.has(json.code) || response.status === 401);
+
+    if (canRetryRefresh && isAuthExpired && token) {
+      const refreshed = await tryRefreshAccessToken(token);
+      if (refreshed) return request<T>(method, path, options, false);
+    }
+
     const error = new ApiError(json.code, { serverMessage: json.message, httpStatus: response.status });
-    if (!logoutToken && token && token === session.getToken() && SESSION_EXPIRED_CODES.has(json.code)) {
+    if (
+      !logoutToken &&
+      token &&
+      token === session.getToken() &&
+      (SESSION_EXPIRED_CODES.has(json.code) || response.status === 401)
+    ) {
       await handleSessionExpired(error);
     }
     throw error;
@@ -117,8 +188,7 @@ async function request<T>(method: string, path: string, options: RequestOptions 
 }
 
 /**
- * Gọi REST API: tự gắn JWT, chuẩn hóa Base Response, nhận 1000/1001; mã khác ném `ApiError` tiếng Việt.
- * Các hàm trả thẳng `data`; `getPage` trả `{ items, total }` cho danh sách phân trang.
+ * Gọi REST API: tự gắn JWT, tự refresh token khi hết hạn, chuẩn hóa Base Response & 4 định dạng phân trang.
  */
 export const api = {
   get: async <T>(path: string, options?: Omit<RequestOptions, 'body' | 'formData'>) =>
@@ -128,13 +198,32 @@ export const api = {
     path: string,
     options?: Omit<RequestOptions, 'body' | 'formData'>,
   ): Promise<Page<T, TMeta>> => {
-    const res = await request<T[]>('GET', path, options);
+    const res = await request<RawPagePayload<T>>('GET', path, options);
     const { code: _code, message: _message, data, total, ...metadata } = res;
+
+    let items: T[];
+    let resolvedTotal: number;
+    let payloadMeta: Record<string, unknown> = {};
+
+    if (Array.isArray(data)) {
+      items = data;
+      resolvedTotal = total ?? data.length;
+    } else if (data && typeof data === 'object') {
+      const { items: rawItems, content, total: innerTotal, total_items, total_elements, totalElements, ...rest } = data;
+      payloadMeta = rest;
+      items = Array.isArray(rawItems) ? rawItems : Array.isArray(content) ? content : [];
+      resolvedTotal =
+        total_items ?? total_elements ?? totalElements ?? innerTotal ?? total ?? items.length;
+    } else {
+      items = [];
+      resolvedTotal = total ?? 0;
+    }
+
     return {
+      ...payloadMeta,
       ...(metadata as TMeta),
-      // Transport metadata must not replace the canonical items/total used by existing callers.
-      items: data ?? [],
-      total: total ?? data?.length ?? 0,
+      items,
+      total: resolvedTotal,
     } as Page<T, TMeta>;
   },
 
@@ -153,6 +242,10 @@ export const api = {
   /** Gửi multipart/form-data (POST). */
   upload: async <T>(path: string, formData: FormData, options?: Omit<RequestOptions, 'body' | 'formData'>) =>
     (await request<T>('POST', path, { ...options, formData })).data,
+
+  /** Gửi multipart/form-data (PUT) — VD cập nhật avatar. */
+  uploadPut: async <T>(path: string, formData: FormData, options?: Omit<RequestOptions, 'body' | 'formData'>) =>
+    (await request<T>('PUT', path, { ...options, formData })).data,
 };
 
 /** Tệp cần gửi kèm (khớp `PickedImage` của shared/form). */

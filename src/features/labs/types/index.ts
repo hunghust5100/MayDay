@@ -5,8 +5,36 @@ export type LabRequestItem = {
 
 export type CreateLabRequestPayload = {
   medical_record_id: number;
+  exam_id?: number;
   note?: string;
   items: LabRequestItem[];
+};
+
+export type LabPanelInput = {
+  record_id: number;
+  exam_id?: number;
+  wbc?: number;
+  crp?: number;
+  total_ige?: number;
+  eosinophils?: number;
+  basophils?: number;
+  lymphocytes?: number;
+  neutrophils?: number;
+  platelets?: number;
+  esr_1h?: number;
+  esr_2h?: number;
+  tsh?: number;
+  ft4?: number;
+  ft3?: number;
+  anti_tpo?: number;
+  acute_tryptase?: number;
+  baseline_tryptase?: number;
+  autologous_serum_skin_test_result?: string;
+  asst_wheal_diameter_mm?: number;
+  ana_hep2_result?: string;
+  thyroid_ultrasound?: string;
+  other_tests?: string;
+  other_lab_notes?: string;
 };
 
 export type LabResultStatus = 'pending' | 'completed';
@@ -14,6 +42,7 @@ export type LabResultStatus = 'pending' | 'completed';
 export type LabResult = {
   id: number;
   lab_request_id?: number;
+  exam_id?: number;
   medical_record_id: number;
   test_name: string;
   description?: string | null;

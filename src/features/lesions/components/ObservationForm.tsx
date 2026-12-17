@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { useWatch } from 'react-hook-form';
 import { View } from 'react-native';
 import { CheckboxGroup, FormField, NumberField, SelectField, TextField, useZodForm } from '@/shared/form';
 import { Button, toast } from '@/shared/ui';
@@ -34,12 +36,14 @@ export function ObservationForm({
   mode,
   initial,
   loading,
+  onDirtyChange,
   onSubmit,
   onCancel,
 }: {
   mode: 'episode' | 'location';
   initial?: LesionEpisode | LesionLocation;
   loading: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
   onSubmit: (value: ObservationValues) => void;
   onCancel: () => void;
 }) {
@@ -63,6 +67,10 @@ export function ObservationForm({
     },
   });
   const { control } = form;
+  const bodyPart = useWatch({ control, name: 'body_part' });
+  useEffect(() => {
+    onDirtyChange?.(form.formState.isDirty);
+  }, [form.formState.isDirty, onDirtyChange]);
   return (
     <View className="gap-4">
       {mode === 'episode' ? (
@@ -78,8 +86,8 @@ export function ObservationForm({
           <SelectField
             label="Gợi ý vị trí"
             options={BODY_PARTS.map((v) => ({ value: v, label: v }))}
-            value={form.watch('body_part')}
-            onChange={(v) => form.setValue('body_part', v)}
+            value={bodyPart}
+            onChange={(v) => form.setValue('body_part', v, { shouldDirty: true })}
             presentation="dialog"
           />
           <FormField

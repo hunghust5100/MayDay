@@ -1,11 +1,13 @@
 import { z } from 'zod';
+
 import { rules } from '@/shared/form';
 import { isValidPhone } from '@/shared/utils';
+
 export const patientSchema = z.object({
   full_name: rules.required('họ và tên'),
   phone: rules.phone(),
   password: rules.password('mật khẩu khởi tạo'),
-  gender: z.enum(['male', 'female', 'other']).nullable(),
+  gender: z.enum(['Nam', 'Nu', 'male', 'female', 'other']).nullable(),
   year_of_birth: rules.yearOfBirth().nullable(),
   career: z.string().trim(),
   ethnic: z.string().trim(),
@@ -21,6 +23,7 @@ export const patientSchema = z.object({
     .trim()
     .refine((v) => !v || isValidPhone(v), 'Số điện thoại không hợp lệ'),
 });
+
 export const patientFilterSchema = z
   .object({
     min_year: rules.yearOfBirth().nullable(),

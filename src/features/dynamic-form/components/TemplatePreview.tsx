@@ -1,8 +1,9 @@
+import { FileText } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { CheckboxGroup, DateField, RadioGroup, TextField } from '@/shared/form';
-import { AppHeader, Button, Card, Screen, Text, type ImageItem } from '@/shared/ui';
+import { AppHeader, Button, Card, EmptyState, Screen, Text, type ImageItem } from '@/shared/ui';
 
 import type { TemplateDetail, TemplateQuestion } from '../types';
 import { evaluateBranching, previewErrors, requiresTriggeredImage, type Answer, type Answers } from '../utils/branching';
@@ -50,20 +51,69 @@ export function TemplatePreview({ template, onClose }: { template: TemplateDetai
       return evaluated.visible[key] && q && (q.type_question === 'image_upload' || q.allow_image === 1 || requiresTriggeredImage(q, next[key]));
     })));
   };
-  return <Screen header={<AppHeader title="Xem thử mẫu phiếu" onBack={onClose} />} contentClassName="gap-4">
-    <Text variant="h2">{template.name}</Text>
-    <Text tone="muted">Câu trả lời và ảnh thử không được lưu.</Text>
-    <Button title="Xóa câu trả lời thử" variant="outline" onPress={() => { setAnswers({}); setImages({}); setChecked(false); setResetKey((v) => v + 1); }} />
-    {!template.sections.length && <Text tone="muted">Mẫu chưa có nội dung để xem thử.</Text>}
-    {byOrder(template.sections).map((section) => <Card key={section.section_id} className="gap-3">
-      <Text variant="h3">{section.title}</Text>
-      <Text variant="caption" tone="muted">{FILLED_BY_LABELS[section.filled_by]} · {section.is_required === 1 ? 'Phần bắt buộc' : 'Phần không bắt buộc'}</Text>
-      {questionTree(section.questions).filter(({ question }) => result.visible[question.question_id]).map(({ question }) => <PreviewQuestion
-        key={`${resetKey}-${question.question_id}`} question={question} answer={answers[question.question_id]} onChange={(value) => change(question.question_id, value)}
-        images={images[question.question_id] ?? []} onImages={(value) => setImages({ ...images, [question.question_id]: value })} error={checked ? errors[question.question_id] : undefined} />)}
-      {section.questions.length > 0 && !section.questions.some((q) => result.visible[q.question_id]) && <Text tone="muted">Chưa có câu hỏi thỏa điều kiện hiển thị.</Text>}
-    </Card>)}
-    <Button title="Kiểm tra câu trả lời thử" onPress={() => setChecked(true)} />
-    {checked && <Text accessibilityRole="alert" tone={Object.keys(errors).length ? 'danger' : 'primary'}>{Object.keys(errors).length ? `Còn ${Object.keys(errors).length} câu cần trả lời hoặc bổ sung ảnh.` : 'Các câu đang hiển thị đã đủ thông tin bắt buộc.'}</Text>}
-  </Screen>;
+  return (
+    <Screen
+      header={<AppHeader title="Xem thử mẫu phiếu" onBack={onClose} />}
+      footer={
+        template.sections.length > 0 ? (
+          <View className="flex-row gap-3">
+            <Button
+              title="Xóa nhập thử"
+              variant="outline"
+              className="flex-1"
+              onPress={() => {
+                setAnswers({});
+                setImages({});
+                setChecked(false);
+                setResetKey((v) => v + 1);
+              }}
+            />
+            <Button title="Kiểm tra" className="flex-1" onPress={() => setChecked(true)} />
+          </View>
+        ) : undefined
+      }
+      contentClassName="gap-4"
+    >
+      <Text variant="h2">{template.name}</Text>
+      {!template.sections.length ? (
+        <Card>
+          <EmptyState icon={FileText} title="Mẫu chưa có nội dung" />
+        </Card>
+      ) : (
+        byOrder(template.sections).map((section) => (
+          <Card key={section.section_id} className="gap-3">
+            <Text variant="h3">{section.title}</Text>
+            <Text variant="caption" tone="muted">
+              {FILLED_BY_LABELS[section.filled_by]} ·{' '}
+              {section.is_required === 1 ? 'Phần bắt buộc' : 'Phần không bắt buộc'}
+            </Text>
+            {questionTree(section.questions)
+              .filter(({ question }) => result.visible[question.question_id])
+              .map(({ question }) => (
+                <PreviewQuestion
+                  key={`${resetKey}-${question.question_id}`}
+                  question={question}
+                  answer={answers[question.question_id]}
+                  onChange={(value) => change(question.question_id, value)}
+                  images={images[question.question_id] ?? []}
+                  onImages={(value) => setImages({ ...images, [question.question_id]: value })}
+                  error={checked ? errors[question.question_id] : undefined}
+                />
+              ))}
+            {section.questions.length > 0 &&
+              !section.questions.some((q) => result.visible[q.question_id]) && (
+                <Text tone="muted">Chưa có câu hỏi thỏa điều kiện hiển thị.</Text>
+              )}
+          </Card>
+        ))
+      )}
+      {checked && (
+        <Text accessibilityRole="alert" tone={Object.keys(errors).length ? 'danger' : 'primary'}>
+          {Object.keys(errors).length
+            ? `Còn ${Object.keys(errors).length} câu cần trả lời hoặc bổ sung ảnh.`
+            : 'Các câu đang hiển thị đã đủ thông tin bắt buộc.'}
+        </Text>
+      )}
+    </Screen>
+  );
 }

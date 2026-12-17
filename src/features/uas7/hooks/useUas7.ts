@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/shared/ui';
 
 import { uas7Api } from '../api/uas7-api';
-import type { CreateUas7Payload } from '../types';
+import type { CreateUas7Payload, UpdateUas7Payload } from '../types';
 
 export function useUas7Eligibility(enabled = true) {
   return useQuery({
@@ -21,12 +21,42 @@ export function useUas7History(patientId?: number) {
   });
 }
 
+export function useUas7Cycles(patientId?: number) {
+  return useQuery({
+    queryKey: ['uas7', 'cycles', patientId],
+    queryFn: ({ signal }) => uas7Api.cycles(patientId!, signal),
+    enabled: Number.isInteger(patientId) && (patientId ?? 0) > 0,
+  });
+}
+
 export function useCreateUas7Score() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: CreateUas7Payload) => uas7Api.createScore(payload),
     onSuccess: () => {
       toast.success('Đã ghi nhận điểm UAS7 hôm nay.');
+      return queryClient.invalidateQueries({ queryKey: ['uas7'] });
+    },
+  });
+}
+
+export function useUpdateUas7Score() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: UpdateUas7Payload) => uas7Api.updateScore(payload),
+    onSuccess: () => {
+      toast.success('Đã cập nhật điểm UAS7.');
+      return queryClient.invalidateQueries({ queryKey: ['uas7'] });
+    },
+  });
+}
+
+export function useCreateUas7Cycle(patientId?: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (startDate: string) => uas7Api.createCycle(patientId!, startDate),
+    onSuccess: () => {
+      toast.success('Đã bắt đầu chu kỳ UAS7 mới.');
       return queryClient.invalidateQueries({ queryKey: ['uas7'] });
     },
   });

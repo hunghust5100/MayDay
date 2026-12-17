@@ -6,7 +6,7 @@ const confirmPassword = z.string().min(1, 'Vui lòng nhập lại mật khẩu')
 const MISMATCH = 'Mật khẩu nhập lại không khớp';
 
 export const loginSchema = z.object({
-  phone: rules.phone(),
+  login_identifier: z.string().trim().min(1, 'Vui lòng nhập số điện thoại hoặc tên đăng nhập'),
   password: z.string().min(1, 'Vui lòng nhập mật khẩu'),
   remember: z.boolean(),
 });
@@ -14,10 +14,11 @@ export const loginSchema = z.object({
 export const signupSchema = z
   .object({
     full_name: rules.required('họ và tên'),
-    phone: rules.phone(),
+    phone_number: rules.phone(),
+    username: z.string().trim(),
     password: rules.password(),
     confirm_password: confirmPassword,
-    gender: z.enum(['male', 'female', 'other']).nullable(),
+    gender: z.enum(['Nam', 'Nu']).nullable(),
     year_of_birth: rules.yearOfBirth().nullable(),
   })
   .refine((v) => v.password === v.confirm_password, { path: ['confirm_password'], message: MISMATCH });
@@ -34,12 +35,12 @@ export const resetPasswordSchema = z
 
 export const changePasswordSchema = z
   .object({
-    old_password: z.string().min(1, 'Vui lòng nhập mật khẩu hiện tại'),
+    current_password: z.string().min(1, 'Vui lòng nhập mật khẩu hiện tại'),
     new_password: rules.password('mật khẩu mới'),
     confirm_password: confirmPassword,
   })
   .refine((v) => v.new_password === v.confirm_password, { path: ['confirm_password'], message: MISMATCH })
-  .refine((v) => v.new_password !== v.old_password, {
+  .refine((v) => v.new_password !== v.current_password, {
     path: ['new_password'],
     message: 'Mật khẩu mới phải khác mật khẩu hiện tại',
   });

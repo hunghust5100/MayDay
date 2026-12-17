@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
 import { IconButton } from '../icon-button/IconButton';
 import { Text } from '../text/Text';
 
@@ -24,13 +25,15 @@ export type BottomSheetProps = {
  */
 export function BottomSheet({ visible, onClose, title, children, fixedHeight = false, footer }: BottomSheetProps) {
   const insets = useSafeAreaInsets();
+  const { keyboardHeight } = useKeyboardHeight();
+  const androidIme = Platform.OS === 'android' ? keyboardHeight : 0;
 
   return (
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         className="flex-1 justify-end"
-        style={{ paddingLeft: insets.left, paddingRight: insets.right }}
+        style={{ paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: androidIme }}
       >
         <Pressable accessible={false} onPress={onClose} className="absolute inset-0 bg-text/50" />
         <View
@@ -40,7 +43,7 @@ export function BottomSheet({ visible, onClose, title, children, fixedHeight = f
             height: fixedHeight ? '72%' : undefined,
             maxHeight: '85%',
             maxWidth: 520,
-            paddingBottom: Math.max(insets.bottom, 12),
+            paddingBottom: androidIme > 0 ? 12 : Math.max(insets.bottom, 12),
           }}
         >
           {title && (

@@ -1,9 +1,10 @@
+import type { InfiniteData } from '@tanstack/react-query';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { usePaginatedQuery } from '@/core/api';
 
 import { notificationsApi } from '../api/notifications-api';
-import type { Notification } from '../types';
+import type { Notification, NotificationPage } from '../types';
 
 export const NOTIFICATIONS_QUERY_KEY = ['notifications', 'list'] as const;
 
@@ -31,8 +32,21 @@ export function useMarkNotificationRead() {
 }
 
 export function useMarkAllNotificationsRead() {
+  const queryClient = useQueryClient();
   const invalidate = useInvalidateNotifications();
-  return useMutation({ mutationFn: notificationsApi.markAllRead, onSuccess: invalidate });
+  return useMutation({
+    mutationFn: async () => {
+      const data = queryClient.getQueryData<InfiniteData<NotificationPage>>(NOTIFICATIONS_QUERY_KEY);
+      const unreadIds = (data?.pages ?? [])
+        .flatMap((page) => page.items)
+        .filter((item) => item.is_read === 0)
+        .map((item) => item.id);
+      if (unreadIds.length === 0) return { updated_count: 0 };
+      await Promise.all(unreadIds.map((id) => notificationsApi.markRead(id)));
+      return { updated_count: unreadIds.length };
+    },
+    onSuccess: invalidate,
+  });
 }
 
 export function useDeleteNotification() {

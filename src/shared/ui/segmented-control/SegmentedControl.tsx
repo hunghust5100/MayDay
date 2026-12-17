@@ -1,4 +1,5 @@
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
+import { ScrollView } from 'react-native-gesture-handler';
 
 import { cn } from '@/shared/utils';
 
@@ -33,12 +34,14 @@ export function SegmentedControl<T extends string>({ options, value, onChange, c
   ));
   if (wrap) return <View className={cn('flex-row flex-wrap gap-2', className)}>{chips}</View>;
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      className={cn('grow-0', className)}
-      contentContainerClassName="gap-2">
-      {chips}
-    </ScrollView>
+    <View className={cn('grow-0', className)}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ flexGrow: 0 }}
+        contentContainerStyle={{ gap: 8 }}>
+        {chips}
+      </ScrollView>
+    </View>
   );
 }
