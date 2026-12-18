@@ -3,18 +3,29 @@ import { api, ApiError } from '@/core/api';
 import type { Branch, Clinic } from '../types';
 import { normalizeBranch, normalizeClinic } from './management-api';
 
+export type BranchFilters = {
+  keyword?: string;
+  is_active?: boolean;
+};
+
 export const facilitiesApi = {
-  branches: async (signal?: AbortSignal): Promise<Branch[]> => {
+  branches: async (filters?: BranchFilters, signal?: AbortSignal): Promise<Branch[]> => {
+    const query = {
+      keyword: filters?.keyword,
+      is_active: filters?.is_active,
+      page: 1,
+      page_size: 100,
+    };
     try {
       const page = await api.getPage<Record<string, unknown>>('/branches', {
-        query: { page: 1, page_size: 100 },
+        query,
         signal,
       });
       return page.items.map(normalizeBranch);
     } catch (err) {
-      if (err instanceof ApiError && (err.httpStatus === 500 || err.code === '1012')) {
+      if (!filters?.keyword?.trim() && err instanceof ApiError && (err.httpStatus === 500 || err.code === '1012')) {
         const page = await api.getPage<Record<string, unknown>>('/branches', {
-          query: { keyword: '%', page: 1, page_size: 100 },
+          query: { ...query, keyword: '%' },
           signal,
         });
         return page.items.map(normalizeBranch);

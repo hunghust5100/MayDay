@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { facilitiesApi } from '../api/facilities-api';
+import { facilitiesApi, type BranchFilters } from '../api/facilities-api';
 
-export function useBranches(enabled = true) {
+export function useBranches(enabled = true, filters?: BranchFilters) {
+  const hasFilters = Boolean(filters && (filters.keyword || filters.is_active !== undefined));
   return useQuery({
-    queryKey: ['facilities', 'branches'],
-    queryFn: ({ signal }) => facilitiesApi.branches(signal),
+    queryKey: hasFilters ? ['facilities', 'branches', filters] : ['facilities', 'branches'],
+    queryFn: ({ signal }) => facilitiesApi.branches(filters, signal),
     enabled,
   });
 }

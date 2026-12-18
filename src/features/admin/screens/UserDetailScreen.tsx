@@ -24,7 +24,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { getErrorMessage } from '@/core/api';
-import { useSession } from '@/core/auth';
+import { getRoleGroup, useSession } from '@/core/auth';
 import type { PatientProfile } from '@/features/profile';
 import { genderLabel } from '@/shared/constants';
 import { shadowStyle } from '@/shared/theme';
@@ -45,6 +45,7 @@ import {
 } from '@/shared/ui';
 import { cn, formatDate, formatDateTime, formatPhone } from '@/shared/utils';
 
+import { AssignWorkplaceSheet } from '../components/AssignWorkplaceSheet';
 import { useWorkplaceText } from '../components/WorkplaceText';
 import { useRoleLabel } from '../hooks/useRbac';
 import { useDeleteUser, useEditUser, useUser } from '../hooks/useUsers';
@@ -156,6 +157,7 @@ export function UserDetailScreen() {
   const edit = useEditUser(id);
   const remove = useDeleteUser();
   const [dialog, setDialog] = useState<'lock' | 'delete' | null>(null);
+  const [assignOpen, setAssignOpen] = useState(false);
 
   const isSelf =
     currentUser !== null &&
@@ -163,6 +165,20 @@ export function UserDetailScreen() {
       (user?.person_id != null && currentUser.person_id != null && user.person_id === currentUser.person_id));
   const locked = user?.is_active !== 1;
   const avatarUrl = user?.avatar_url || (isSelf ? currentUser?.avatar_url : null);
+  const userGroup = user ? getRoleGroup(user.role_id, user.role_name) : null;
+  const staffProfile: Staff | null =
+    user && userGroup === 'staff'
+      ? user.profile && 'branch_id' in user.profile
+        ? user.profile
+        : {
+            user_id: user.user_id,
+            person_id: user.person_id,
+            full_name: user.full_name,
+            gender: user.gender ?? null,
+            branch_id: null,
+            created_at: user.created_at,
+          }
+      : null;
 
   const toggleLock = () =>
     edit.mutate(
@@ -276,26 +292,43 @@ export function UserDetailScreen() {
               </View>
             </Card>
 
-            {isPatientDetail(user) ? (
-              <PatientInfo profile={user.profile} />
-            ) : (
+            {userGroup === 'patient' ? (
+              isPatientDetail(user) ? (
+                <PatientInfo profile={user.profile} />
+              ) : (
+                <>
+                  <SectionHeading icon={CircleUserRound} title="Thông tin cá nhân" />
+                  <Card className="gap-1 py-2">
+                    <InfoRow label="Giới tính" value={genderLabel(user.gender)} />
+                    <Divider />
+                    <InfoRow label="Năm sinh" value={user.date_of_birth ?? null} />
+                  </Card>
+                </>
+              )
+            ) : userGroup === 'admin' ? (
+              <>
+                <SectionHeading icon={CircleUserRound} title="Thông tin cá nhân" />
+                <Card
+                  onPress={() => router.push(`/admin/users/${id}/edit`)}
+                  padding="md"
+                  className="flex-row items-center justify-between gap-3">
+                  <View className="flex-row items-center gap-2.5">
+                    <Icon as={Users} size={18} color="muted" />
+                    <Text>Giới tính</Text>
+                  </View>
+                  <View className="flex-row items-center gap-1.5">
+                    <Text tone="muted">{genderLabel(user.gender) ?? '—'}</Text>
+                    <Icon as={ChevronRight} size={18} color="subtle" />
+                  </View>
+                </Card>
+              </>
+            ) : staffProfile ? (
               <StaffInfo
-                staff={
-                  user.profile && 'branch_id' in user.profile
-                    ? user.profile
-                    : {
-                        user_id: user.user_id,
-                        person_id: user.person_id,
-                        full_name: user.full_name,
-                        gender: user.gender ?? null,
-                        branch_id: null,
-                        created_at: user.created_at,
-                      }
-                }
-                onAssign={() => router.push(`/admin/users/${id}/assign`)}
+                staff={staffProfile}
+                onAssign={() => setAssignOpen(true)}
                 onEdit={() => router.push(`/admin/users/${id}/edit`)}
               />
-            )}
+            ) : null}
 
             {isSelf ? (
               <View className="mt-6 flex-row items-center gap-3 rounded-card border border-primary/20 bg-primary-soft/50 px-4 py-3.5">
@@ -343,6 +376,13 @@ export function UserDetailScreen() {
               onCancel={() => setDialog(null)}
               onConfirm={deleteUser}
             />
+            {staffProfile && (
+              <AssignWorkplaceSheet
+                visible={assignOpen}
+                staff={staffProfile}
+                onClose={() => setAssignOpen(false)}
+              />
+            )}
           </>
         )}
       </View>

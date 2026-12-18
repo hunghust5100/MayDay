@@ -4,7 +4,7 @@ import { useWatch } from 'react-hook-form';
 import { View } from 'react-native';
 
 import { applyFieldErrors } from '@/core/api';
-import { ROLE_IDS } from '@/core/auth';
+import { getRoleGroup } from '@/core/auth';
 import { GENDER_OPTIONS } from '@/shared/constants';
 import { FormField, PasswordField, PhoneField, RadioGroup, SwitchField, TextField, useZodForm } from '@/shared/form';
 import { useUnsavedChangesGuard } from '@/shared/hooks';
@@ -38,10 +38,7 @@ export function UserCreateScreen() {
   const roleId = useWatch({ control, name: 'role_id' });
   const branchId = useWatch({ control, name: 'branch_id' });
   const selectedRole = roles.find((r) => r.id === roleId);
-  const isPatientRole = selectedRole
-    ? selectedRole.role_name === 'benh_nhan' || selectedRole.role_name === 'patient'
-    : roleId === ROLE_IDS.PATIENT;
-  const needsBranch = roleId !== null && !isPatientRole;
+  const needsBranch = roleId !== null && getRoleGroup(roleId, selectedRole?.role_name) === 'staff';
 
   const submit = form.handleSubmit(({ gender, is_active, branch_id, ...values }) => {
     if (needsBranch && !branch_id) {
@@ -104,10 +101,7 @@ export function UserCreateScreen() {
               onChange={(nextRoleId) => {
                 onChange(nextRoleId);
                 const role = roles.find((r) => r.id === nextRoleId);
-                const nextIsPatient = role
-                  ? role.role_name === 'benh_nhan' || role.role_name === 'patient'
-                  : nextRoleId === ROLE_IDS.PATIENT;
-                if (nextIsPatient) {
+                if (getRoleGroup(nextRoleId, role?.role_name) !== 'staff') {
                   form.setValue('branch_id', null);
                   form.clearErrors('branch_id');
                 }

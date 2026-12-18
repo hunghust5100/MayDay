@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 
 import { getErrorMessage } from '@/core/api';
+import { getRoleGroup } from '@/core/auth';
 import { useUnsavedChangesGuard } from '@/shared/hooks';
 import { AppHeader, Button, Card, ErrorState, Screen, Spinner, Text, toast } from '@/shared/ui';
 
@@ -73,8 +74,19 @@ export function AssignWorkplaceScreen() {
 
   if (isLoading) return <Spinner className="mt-10" />;
   if (!user) return <ErrorState description={getErrorMessage(error)} onRetry={() => refetch()} />;
-  if (user.profile === null || isPatientDetail(user) || !('branch_id' in user.profile)) {
-    return <ErrorState title="Không thể phân công" description="Tài khoản này không phải nhân viên y tế." onRetry={() => router.back()} />;
+  if (
+    getRoleGroup(user.role_id, user.role_name) !== 'staff' ||
+    user.profile === null ||
+    isPatientDetail(user) ||
+    !('branch_id' in user.profile)
+  ) {
+    return (
+      <ErrorState
+        title="Không thể phân công"
+        description="Chỉ nhân viên y tế mới có phân công công tác."
+        onRetry={() => router.back()}
+      />
+    );
   }
 
   return <AssignForm staff={user.profile} />;

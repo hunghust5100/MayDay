@@ -1,11 +1,19 @@
-import { CircleAlert, CircleCheck, Info, TriangleAlert, type LucideIcon } from 'lucide-react-native';
+import { CircleAlert, CircleCheck, Info, TriangleAlert, X, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useSyncExternalStore } from 'react';
 import { Pressable, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, FadeOutUp, LinearTransition, ReduceMotion, SlideInUp } from 'react-native-reanimated';
+import Animated, {
+  FadeIn,
+  FadeOut,
+  FadeOutDown,
+  LinearTransition,
+  ReduceMotion,
+  SlideInDown,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { shadowStyle } from '@/shared/theme';
 
+import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
 import { Icon, type IconColor } from '../icon/Icon';
 import { Text } from '../text/Text';
 import { dismissToast, getToasts, subscribeToasts, type ToastItem, type ToastType } from './toast-store';
@@ -27,31 +35,47 @@ function ToastView({ item }: { item: ToastItem }) {
 
   return (
     <Animated.View
-      entering={item.motion === 'fade' ? FadeIn.duration(160).reduceMotion(ReduceMotion.System) : SlideInUp.springify().damping(18)}
-      exiting={item.motion === 'fade' ? FadeOut.duration(120).reduceMotion(ReduceMotion.System) : FadeOutUp}
-      layout={item.motion === 'fade' ? undefined : LinearTransition}>
+      entering={
+        item.motion === 'fade'
+          ? FadeIn.duration(160).reduceMotion(ReduceMotion.System)
+          : SlideInDown.springify().damping(18)
+      }
+      exiting={
+        item.motion === 'fade'
+          ? FadeOut.duration(120).reduceMotion(ReduceMotion.System)
+          : FadeOutDown
+      }
+      layout={item.motion === 'fade' ? undefined : LinearTransition}
+      className="w-full max-w-[380px]">
       <Pressable
         accessibilityRole="alert"
         onPress={() => dismissToast(item.id)}
-        className="flex-row items-center gap-3 overflow-hidden rounded-card border border-border bg-surface py-3.5 pl-4 pr-4"
+        className="flex-row items-center gap-2.5 overflow-hidden rounded-card border border-border bg-surface py-2.5 pl-3.5 pr-3"
         style={shadowStyle.overlay}>
         <View className={`absolute bottom-0 left-0 top-0 w-1 ${bar}`} />
-        <Icon as={icon} size={22} color={color} />
-        <Text weight="medium" className="flex-1">
+        <Icon as={icon} size={19} color={color} />
+        <Text variant="caption" weight="medium" className="flex-1 text-text">
           {item.message}
         </Text>
+        <Icon as={X} size={15} color="subtle" />
       </Pressable>
     </Animated.View>
   );
 }
 
-/** Vùng hiển thị toast — đặt một lần ở gốc ứng dụng (AppProviders). */
+/** Vùng hiển thị toast — đặt một lần ở gốc ứng dụng (AppProviders), nổi phía trên thanh tab dưới đáy. */
 export function ToastHost() {
   const items = useSyncExternalStore(subscribeToasts, getToasts, getToasts);
   const insets = useSafeAreaInsets();
+  const { keyboardHeight } = useKeyboardHeight();
+
+  const bottomOffset = keyboardHeight > 0 ? keyboardHeight + 12 : Math.max(insets.bottom, 12) + 74;
 
   return (
-    <View pointerEvents="box-none" className="absolute left-4 right-4 gap-2" style={{ top: insets.top + 60 }}>
+    <View
+      pointerEvents="box-none"
+      className="absolute left-4 right-4 z-50 items-center gap-2"
+      style={{ bottom: bottomOffset }}>
       {items.map((item) => (
         <ToastView key={item.id} item={item} />
       ))}

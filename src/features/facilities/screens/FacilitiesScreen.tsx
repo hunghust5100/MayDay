@@ -1,44 +1,72 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { Building2, DoorOpen } from 'lucide-react-native';
+import { Building2, SlidersHorizontal } from 'lucide-react-native';
 import { useState } from 'react';
-import { RefreshControl, View } from 'react-native';
+import { RefreshControl, ScrollView, View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
-import { SelectField } from '@/shared/form';
+import { SearchBar } from '@/shared/form';
 import {
-  Badge,
+  BottomSheet,
   Button,
-  Card,
-  Divider,
+  Chip,
   EmptyState,
   ErrorState,
-  Icon,
-  ListItem,
+  IconButton,
   Screen,
   ScreenTitle,
   SegmentedControl,
   Spinner,
+  Text,
 } from '@/shared/ui';
 
-import { facilityLabels, type FacilityKind } from '../api/management-api';
-import { useBranches, useClinics } from '../hooks/useFacilities';
+import { BranchCard } from '../components/BranchCard';
+import { ClinicFormSheet } from '../components/ClinicFormSheet';
+import { useBranches } from '../hooks/useFacilities';
 import type { Branch, Clinic } from '../types';
 
-/** Quản lý cơ sở vật chất 2 cấp: Chi nhánh & Phòng khám trực thuộc. */
+type StatusFilter = 'all' | 'active' | 'inactive';
+
+function statusToIsActive(status: StatusFilter): boolean | undefined {
+  if (status === 'active') return true;
+  if (status === 'inactive') return false;
+  return undefined;
+}
+
+function isActiveToStatus(isActive: boolean | undefined): StatusFilter {
+  if (isActive === true) return 'active';
+  if (isActive === false) return 'inactive';
+  return 'all';
+}
+
+/** Quản lý cơ sở vật chất: danh sách Chi nhánh kèm Phòng khám trực thuộc. */
 export function FacilitiesScreen() {
   const router = useRouter();
-  const [kind, setKind] = useState<FacilityKind>('branches');
-  const [selectedBranchId, setSelectedBranchId] = useState<number | null>(null);
+  const queryClient = useQueryClient();
 
-  const branches = useBranches();
-  const effectiveBranchId = selectedBranchId ?? branches.data?.[0]?.id ?? null;
-  const clinics = useClinics(effectiveBranchId, kind === 'clinics');
+  const [search, setSearch] = useState('');
+  const [keyword, setKeyword] = useState('');
+  const [isActiveFilter, setIsActiveFilter] = useState<boolean | undefined>(undefined);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draftStatus, setDraftStatus] = useState<StatusFilter>('all');
+  const [clinicModal, setClinicModal] = useState<{ branch: Branch; clinic: Clinic | null } | null>(null);
 
-  const activeQuery = kind === 'branches' ? branches : clinics;
-  const items = activeQuery.data ?? [];
+  const branches = useBranches(true, {
+    keyword: keyword || undefined,
+    is_active: isActiveFilter,
+  });
+  const items = branches.data ?? [];
+  const activeFilterCount = Number(isActiveFilter !== undefined);
 
-  const renderBranchSubtitle = (row: Branch) =>
-    [row.address, row.phone || null].filter(Boolean).join(' · ') || undefined;
+  const openFilters = () => {
+    setDraftStatus(isActiveToStatus(isActiveFilter));
+    setFilterOpen(true);
+  };
+
+  const applyFilters = () => {
+    setIsActiveFilter(statusToIsActive(draftStatus));
+    setFilterOpen(false);
+  };
 
   return (
     <Screen
@@ -47,103 +75,126 @@ export function FacilitiesScreen() {
           title="Cơ sở vật chất"
           right={
             <Button
-              title={kind === 'branches' ? 'Thêm chi nhánh' : 'Thêm phòng'}
+              title="Thêm chi nhánh"
               size="sm"
-              leftIcon={kind === 'branches' ? Building2 : DoorOpen}
-              onPress={() => {
-                if (kind === 'clinics' && effectiveBranchId) {
-                  router.push(`/admin/facilities/${kind}/new?branchId=${effectiveBranchId}`);
-                } else {
-                  router.push(`/admin/facilities/${kind}/new`);
-                }
-              }}
+              leftIcon={Building2}
+              onPress={() => router.push('/admin/facilities/branches/new')}
             />
           }
         />
       }
       refreshControl={
         <RefreshControl
-          refreshing={activeQuery.isRefetching}
+          refreshing={branches.isRefetching}
           onRefresh={() => {
-            void activeQuery.refetch();
+            void queryClient.invalidateQueries({ queryKey: ['facilities'] });
           }}
         />
-      }
-    >
-      <View className="gap-4">
-        <SegmentedControl
-          value={kind}
-          onChange={setKind}
-          options={(Object.keys(facilityLabels) as FacilityKind[]).map((value) => ({
-            value,
-            label: facilityLabels[value],
-          }))}
-        />
-
-        {kind === 'clinics' && (
-          <SelectField
-            label="Chi nhánh"
-            leftIcon={Building2}
-            placeholder={branches.isLoading ? 'Đang tải…' : 'Chọn chi nhánh'}
-            options={(branches.data ?? []).map((b) => ({ value: b.id, label: b.name, description: b.address }))}
-            value={effectiveBranchId}
-            onChange={(id) => setSelectedBranchId(id)}
+      }>
+      <View className="gap-3">
+        <View className="flex-row items-center gap-2">
+          <SearchBar
+            value={search}
+            onChange={setSearch}
+            onSearch={setKeyword}
+            placeholder="Tìm theo tên chi nhánh, địa chỉ, SĐT…"
+            className="flex-1"
           />
+          <IconButton
+            icon={SlidersHorizontal}
+            accessibilityLabel="Bộ lọc cơ sở"
+            variant={activeFilterCount > 0 ? 'soft' : 'surface'}
+            badge={activeFilterCount > 0 ? activeFilterCount : undefined}
+            onPress={openFilters}
+          />
+        </View>
+
+        {isActiveFilter !== undefined && (
+          <View className="flex-row flex-wrap items-center gap-2">
+            <Chip
+              variant="soft"
+              label={`Trạng thái: ${isActiveFilter ? 'Hoạt động' : 'Ngừng hoạt động'}`}
+              onRemove={() => setIsActiveFilter(undefined)}
+            />
+          </View>
         )}
 
-        {activeQuery.isLoading ? (
+        {branches.isLoading ? (
           <View className="py-10">
             <Spinner />
           </View>
-        ) : activeQuery.error ? (
+        ) : branches.error ? (
           <ErrorState
-            description={getErrorMessage(activeQuery.error)}
-            onRetry={() => void activeQuery.refetch()}
-          />
-        ) : kind === 'clinics' && !effectiveBranchId ? (
-          <EmptyState
-            icon={Building2}
-            title="Chưa có chi nhánh"
-            description="Hãy tạo ít nhất một chi nhánh trước khi thêm phòng khám."
+            description={getErrorMessage(branches.error)}
+            onRetry={() => void branches.refetch()}
           />
         ) : items.length === 0 ? (
           <EmptyState
-            icon={kind === 'branches' ? Building2 : DoorOpen}
-            title={`Chưa có ${facilityLabels[kind].toLowerCase()}`}
-            description="Nhấn Thêm ở góc trên để tạo mới."
+            icon={Building2}
+            title={keyword || activeFilterCount > 0 ? 'Không tìm thấy chi nhánh' : 'Chưa có chi nhánh'}
+            description={
+              keyword || activeFilterCount > 0
+                ? 'Thử đổi từ khóa hoặc bộ lọc.'
+                : 'Nhấn Thêm chi nhánh ở góc trên để tạo mới.'
+            }
           />
         ) : (
-          <Card padding="none" className="px-4">
-            {items.map((row, index) => (
-              <View key={row.id}>
-                {index > 0 && <Divider />}
-                {kind === 'branches' ? (
-                  <ListItem
-                    title={(row as Branch).name}
-                    description={renderBranchSubtitle(row as Branch)}
-                    leading={<Icon as={Building2} size={18} color="primary" />}
-                    trailing={
-                      <Badge
-                        label={(row as Branch).is_active ? 'Hoạt động' : 'Ngưng'}
-                        tone={(row as Branch).is_active ? 'success' : 'neutral'}
-                        dot={false}
-                      />
-                    }
-                    onPress={() => router.push(`/admin/facilities/branches/${row.id}`)}
-                  />
-                ) : (
-                  <ListItem
-                    title={(row as Clinic).name}
-                    description={`Chi nhánh #${(row as Clinic).branch_id}`}
-                    leading={<Icon as={DoorOpen} size={18} color="primary" />}
-                    onPress={() => router.push(`/admin/facilities/clinics/${row.id}`)}
-                  />
-                )}
-              </View>
+          <View className="gap-3">
+            {items.map((branch) => (
+              <BranchCard
+                key={branch.id}
+                branch={branch}
+                onPressBranch={() => router.push(`/admin/facilities/branches/${branch.id}`)}
+                onAddClinic={() => setClinicModal({ branch, clinic: null })}
+                onPressClinic={(clinic) => setClinicModal({ branch, clinic })}
+              />
             ))}
-          </Card>
+          </View>
         )}
       </View>
+
+      <BottomSheet
+        visible={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        title="Lọc cơ sở"
+        footer={
+          <View className="flex-row items-stretch gap-2">
+            <Button
+              title="Đặt lại"
+              size="sm"
+              variant="ghost"
+              className="min-w-0 flex-1 self-stretch"
+              onPress={() => {
+                setIsActiveFilter(undefined);
+                setFilterOpen(false);
+              }}
+            />
+            <Button title="Áp dụng" size="sm" className="min-w-0 flex-1 self-stretch" onPress={applyFilters} />
+          </View>
+        }>
+        <ScrollView className="min-h-0" keyboardShouldPersistTaps="handled" contentContainerClassName="gap-4 pb-3">
+          <View className="gap-2">
+            <Text variant="label">Trạng thái</Text>
+            <SegmentedControl
+              wrap
+              value={draftStatus}
+              onChange={setDraftStatus}
+              options={[
+                { value: 'all', label: 'Tất cả' },
+                { value: 'active', label: 'Hoạt động' },
+                { value: 'inactive', label: 'Ngừng hoạt động' },
+              ]}
+            />
+          </View>
+        </ScrollView>
+      </BottomSheet>
+
+      <ClinicFormSheet
+        visible={clinicModal !== null}
+        branch={clinicModal?.branch ?? null}
+        clinic={clinicModal?.clinic ?? null}
+        onClose={() => setClinicModal(null)}
+      />
     </Screen>
   );
 }
