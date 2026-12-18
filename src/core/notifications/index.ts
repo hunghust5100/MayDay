@@ -5,6 +5,12 @@ import { Platform } from 'react-native';
 import { secureStorage } from '@/core/storage';
 
 export { getPushTransport } from './push-transport';
+export {
+  getDiaryReminderSettings,
+  scheduleFollowUpReminder,
+  setDailyDiaryReminder,
+  type DiaryReminderSettings,
+} from './local-reminders';
 
 const bindingKey = 'drmayday.fcm_binding_v1';
 export type PushBinding = { userId: number; scope: string; token: string };

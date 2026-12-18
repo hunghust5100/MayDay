@@ -37,4 +37,10 @@ export const STORAGE_KEYS = {
   accessToken: 'drmayday.access_token',
   refreshToken: 'drmayday.refresh_token',
   sessionUser: 'drmayday.session_user',
+  /** Cờ bền vững đánh dấu thiết bị đã từng đăng nhập thành công (không xóa khi đăng xuất). */
+  deviceHasLoggedIn: 'drmayday.device_has_logged_in',
+  pendingTriageSessionId: 'drmayday.pending_triage_session_id',
+  patientIntakeDraft: 'drmayday.patient_intake_draft',
+  aas7LocalDiary: 'drmayday.aas7_local_diary',
+  diaryReminderSettings: 'drmayday.diary_reminder_settings',
 } as const;

@@ -1,8 +1,11 @@
+import { useRouter } from 'expo-router';
 import { Lock, UserRound } from 'lucide-react-native';
 import { useRef } from 'react';
 import { View, type TextInputInstance } from 'react-native';
 
 import { applyFieldErrors } from '@/core/api';
+import { setPostAuthRedirect } from '@/core/auth';
+import { usePatientIntake } from '@/features/patient-intake';
 import { GENDER_OPTIONS } from '@/shared/constants';
 import {
   FormField,
@@ -14,30 +17,33 @@ import {
   useZodForm,
 } from '@/shared/form';
 import { useUnsavedChangesGuard } from '@/shared/hooks';
-import { Button, toast } from '@/shared/ui';
+import { Badge, Button, Text, toast } from '@/shared/ui';
 
 import { AuthScaffold } from '../components/AuthScaffold';
 import { TextLink } from '../components/TextLink';
-import { useSignup } from '../hooks/useAuthMutations';
+import { useLogin, useSignup } from '../hooks/useAuthMutations';
 import { useBackToLogin } from '../hooks/useBackToLogin';
 import { signupSchema } from '../schemas';
 
 export function SignupScreen() {
+  const router = useRouter();
   const backToLogin = useBackToLogin();
   const signup = useSignup();
+  const login = useLogin();
+  const { draft, patchIdentity } = usePatientIntake();
   const phoneRef = useRef<TextInputInstance>(null);
   const usernameRef = useRef<TextInputInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
   const confirmRef = useRef<TextInputInstance>(null);
   const form = useZodForm(signupSchema, {
     defaultValues: {
-      full_name: '',
-      phone_number: '',
+      full_name: draft.identity.fullName ?? '',
+      phone_number: draft.identity.phoneNumber ?? '',
       username: '',
       password: '',
       confirm_password: '',
-      gender: null,
-      year_of_birth: null,
+      gender: draft.identity.gender ?? null,
+      year_of_birth: draft.identity.yearOfBirth ?? null,
     },
   });
   const { confirmDialog, allowExit } = useUnsavedChangesGuard(form.formState.isDirty);
@@ -51,10 +57,31 @@ export function SignupScreen() {
         date_of_birth: year_of_birth ? `${year_of_birth}-01-01` : undefined,
       },
       {
-        onSuccess: (user) => {
+        onSuccess: async (user) => {
           allowExit();
-          toast.success('Đăng ký thành công. Mời bạn đăng nhập.');
-          backToLogin(user.phone_number ?? user.phone ?? values.phone_number);
+          const phone = user.phone_number ?? user.phone ?? values.phone_number;
+          patchIdentity({
+            visitMode: 'first_time',
+            fullName: values.full_name,
+            phoneNumber: phone,
+            gender: gender === 'Nam' || gender === 'Nu' ? gender : null,
+            yearOfBirth: year_of_birth ?? null,
+          });
+          // Tự động đăng nhập ngay sau Sign-up để chuyển thẳng sang Màn 1.2 Thông tin định danh.
+          setPostAuthRedirect('/patient/intake/identity-confirm');
+          try {
+            await login.mutateAsync({
+              login_identifier: phone,
+              password: values.password,
+              remember: true,
+            });
+            toast.success('Đã tạo tài khoản. Vui lòng hoàn tất thông tin định danh.');
+            router.replace('/patient/intake/identity-confirm');
+          } catch {
+            setPostAuthRedirect(null);
+            toast.success('Đăng ký thành công. Mời bạn đăng nhập để tiếp tục.');
+            backToLogin(phone);
+          }
         },
         onError: (error) =>
           applyFieldErrors(error, form.setError, {
@@ -69,9 +96,23 @@ export function SignupScreen() {
   return (
     <AuthScaffold
       title="Tạo tài khoản"
-      onBack={() => backToLogin()}
-      footer={<TextLink prompt="Đã có tài khoản?" label="Đăng nhập" onPress={() => backToLogin()} />}>
+      subtitle={
+        draft.identity.hisPatientCode
+          ? `Liên kết mã HIS: ${draft.identity.hisPatientCode}`
+          : undefined
+      }
+      onBack={() => (router.canGoBack() ? router.back() : backToLogin())}
+      footer={<TextLink prompt="Đã có tài khoản?" label="Đăng nhập" onPress={() => backToLogin()} />}
+    >
       <View className="gap-3 roomy:gap-[18px]">
+        {draft.identity.hisPatientCode ? (
+          <View className="flex-row items-center justify-between rounded-input bg-primary-soft px-3 py-2">
+            <Text variant="caption" tone="primary" weight="semibold">
+              Mã bệnh nhân HIS đã nhập
+            </Text>
+            <Badge label={draft.identity.hisPatientCode} tone="primary" dot={false} />
+          </View>
+        ) : null}
         <FormField
           control={form.control}
           name="full_name"
@@ -80,7 +121,7 @@ export function SignupScreen() {
               label="Họ và tên"
               required
               leftIcon={UserRound}
-              placeholder="VD: Nguyễn Văn A"
+              placeholder="VD: Nguyễn Thị M."
               autoCapitalize="words"
               autoComplete="name"
               returnKeyType="next"
@@ -166,9 +207,15 @@ export function SignupScreen() {
         <FormField
           control={form.control}
           name="year_of_birth"
-          render={(field) => <NumberField label="Năm sinh" placeholder="VD: 1990" maxLength={4} {...field} />}
+          render={(field) => <NumberField label="Năm sinh" placeholder="VD: 1991" maxLength={4} {...field} />}
         />
-        <Button title="Đăng ký" fullWidth loading={signup.isPending} onPress={() => submit()} className="mt-1" />
+        <Button
+          title="Đăng ký và tiếp tục"
+          fullWidth
+          loading={signup.isPending || login.isPending}
+          onPress={() => submit()}
+          className="mt-1"
+        />
       </View>
       {confirmDialog}
     </AuthScaffold>

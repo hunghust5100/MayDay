@@ -1,4 +1,4 @@
-export { useEmployeeProfile, useProfile, useUpdateEmployeeProfile } from './hooks/useProfile';
+export { useEmployeeProfile, useProfile, useUpdateEmployeeProfile, useUpdateProfile } from './hooks/useProfile';
 export { AccountScreen } from './screens/AccountScreen';
 export { ProfileEditScreen } from './screens/ProfileEditScreen';
 export { ProfileScreen } from './screens/ProfileScreen';

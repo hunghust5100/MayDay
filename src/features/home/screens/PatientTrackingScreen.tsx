@@ -1,5 +1,13 @@
-import { useRouter } from 'expo-router';
-import { Activity, ChevronRight, ScanFace, ShieldAlert, type LucideIcon } from 'lucide-react-native';
+import { useRouter, type Href } from 'expo-router';
+import {
+  Activity,
+  CalendarClock,
+  ChevronRight,
+  ClipboardPlus,
+  ScanFace,
+  ShieldAlert,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { View } from 'react-native';
 
 import { Card, Icon, IconTile, Screen, ScreenTitle, Text, type IconTileTone } from '@/shared/ui';
@@ -29,12 +37,12 @@ function TrackingCard({
   );
 }
 
-/** Tab "Theo dõi" của bệnh nhân — lối vào UAS7, tổn thương da. */
+/** Tab "Theo dõi" của bệnh nhân — lối vào sàng lọc, UAS7, AAS7, tổn thương da & tái khám. */
 export function PatientTrackingScreen() {
   const router = useRouter();
   return (
     <Screen header={<ScreenTitle title="Theo dõi" />}>
-      <View className="gap-3">
+      <View className="gap-3 pb-6">
         <TrackingCard
           icon={ShieldAlert}
           tone="rose"
@@ -45,15 +53,36 @@ export function PatientTrackingScreen() {
         <TrackingCard
           icon={Activity}
           tone="teal"
-          title="Chấm điểm UAS7"
-          description="Ghi điểm hằng ngày"
+          title="Nhật ký UAS7 (7 ngày)"
+          description="Ghi điểm sẩn phù & ngứa hằng tối, hỗ trợ điền bù hôm qua"
           onPress={() => router.push('/patient/uas7')}
+        />
+        <TrackingCard
+          icon={Activity}
+          tone="amber"
+          title="Nhật ký AAS7 (Phù mạch)"
+          description="Theo dõi sưng phù 7 ngày liên tiếp (Bản xem trước)"
+          onPress={() => router.push('/patient/aas7' as Href)}
+        />
+        <TrackingCard
+          icon={CalendarClock}
+          tone="indigo"
+          title="Dặn dò bác sĩ & Lịch tái khám"
+          description="Xem lời dặn, thuốc cần ngưng trước hẹn & lịch tái khám"
+          onPress={() => router.push('/patient/follow-up' as Href)}
+        />
+        <TrackingCard
+          icon={ClipboardPlus}
+          tone="teal"
+          title="Chuẩn bị trước tái khám (B.9–B.10)"
+          description="Báo cáo tuân thủ, tác dụng phụ & ảnh tiến triển"
+          onPress={() => router.push('/patient/intake/pre-visit' as Href)}
         />
         <TrackingCard
           icon={ScanFace}
           tone="rose"
           title="Theo dõi tổn thương da"
-          description="Ghi đợt, vị trí và ảnh"
+          description="Ghi đợt, vị trí và ảnh theo mốc thời gian"
           onPress={() => router.push('/patient/lesions')}
         />
       </View>

@@ -1,20 +1,27 @@
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import {
   Activity,
   Bell,
+  CalendarClock,
   ClipboardPlus,
   FlaskConical,
   Pill,
   ScanFace,
   ShieldAlert,
+  Stethoscope,
   UserRoundPen,
 } from 'lucide-react-native';
-
 import { View } from 'react-native';
+
 import { useSession } from '@/core/auth';
+import { useExamsList } from '@/features/exams';
 import { useRecords } from '@/features/medical-records';
+import { usePatientIntake } from '@/features/patient-intake';
 import {
+  Badge,
+  Button,
   Card,
+  Icon,
   IconButton,
   ListItem,
   Screen,
@@ -23,18 +30,36 @@ import {
   StatusBadge,
   Text,
 } from '@/shared/ui';
-import { formatDateTime } from '@/shared/utils';
+import { formatDate, formatDateTime, parseApiDate, startOfDay } from '@/shared/utils';
 
 import { ActionBanner } from '../components/ActionBanner';
 import { QuickActions } from '../components/QuickActions';
 
-/** Trang chủ bệnh nhân — lối vào các chức năng. */
+function daysRemaining(dateStr: string | null | undefined): number | null {
+  const target = parseApiDate(dateStr);
+  if (!target) return null;
+  return Math.round((startOfDay(target).getTime() - startOfDay(new Date()).getTime()) / 86400000);
+}
+
+/** Trang chủ bệnh nhân — lối vào các chức năng Mobile. */
 export function PatientHomeScreen() {
   const router = useRouter();
   const auth = useSession();
   const user = auth.status === 'signedIn' ? auth.user : null;
   const records = useRecords({}, user ? (user.person_id ?? user.user_id) : undefined, Boolean(user));
   const latest = records.items[0];
+  const examsQuery = useExamsList(latest?.medical_record_id ?? 0);
+  const { draft, hasResumeDraft, resetDraft } = usePatientIntake();
+
+  const upcomingExam =
+    (examsQuery.data ?? []).find((e) => {
+      const days = daysRemaining(e.follow_up_date);
+      return days !== null && days >= 0;
+    }) ?? (examsQuery.data ?? [])[0];
+  const followUpDays = daysRemaining(upcomingExam?.follow_up_date);
+  const hasAdviceOrFollowUp = Boolean(
+    upcomingExam?.follow_up_date || upcomingExam?.instructions || latest?.instructions,
+  );
 
   return (
     <Screen
@@ -51,15 +76,99 @@ export function PatientHomeScreen() {
         />
       }
     >
-      <View className="gap-4 lg:flex-row lg:items-start lg:gap-6">
+      <View className="gap-4 pb-4 lg:flex-row lg:items-start lg:gap-6">
         <View className="min-w-0 gap-4 lg:flex-1">
+          {hasResumeDraft && draft.lastRoute && (
+            <Card padding="lg" className="gap-3 border-primary bg-primary-soft/55">
+              <View className="flex-row items-center justify-between gap-2">
+                <Text variant="h3" tone="primary">
+                  Tiếp tục khai báo bệnh án dở
+                </Text>
+                <Badge label="Đã tự lưu" tone="primary" />
+              </View>
+              <Text variant="caption" tone="muted" className="text-[14px]">
+                Bạn có bản khai báo đang thực hiện chưa gửi. Bấm tiếp tục để điền tiếp từ bước đang dừng.
+              </Text>
+              <View className="flex-row gap-2">
+                <Button
+                  title="Tiếp tục khai báo"
+                  size="sm"
+                  className="flex-1"
+                  onPress={() => router.push(draft.lastRoute as Href)}
+                />
+                <Button
+                  title="Bỏ bản nháp"
+                  size="sm"
+                  variant="ghost"
+                  onPress={() => void resetDraft()}
+                />
+              </View>
+            </Card>
+          )}
+
+          {hasAdviceOrFollowUp && latest && (
+            <Card padding="lg" className="gap-3 border-primary/40">
+              <View className="flex-row items-center justify-between gap-2">
+                <View className="flex-row items-center gap-2">
+                  <Icon as={CalendarClock} size={18} color="primary" />
+                  <Text variant="h3">Lịch tái khám &amp; Dặn dò</Text>
+                </View>
+                {followUpDays !== null && followUpDays >= 0 && (
+                  <Badge
+                    label={followUpDays === 0 ? 'Hôm nay' : `Còn ${followUpDays} ngày`}
+                    tone={followUpDays <= 3 ? 'warning' : 'primary'}
+                  />
+                )}
+              </View>
+              {upcomingExam?.follow_up_date ? (
+                <Text weight="semibold" tone="primary" className="text-[15px]">
+                  Hẹn tái khám: {formatDate(upcomingExam.follow_up_date)}
+                  {upcomingExam.clinic?.clinic_name ? ` · ${upcomingExam.clinic.clinic_name}` : ''}
+                </Text>
+              ) : null}
+              {(upcomingExam?.instructions || latest.instructions) ? (
+                <Text variant="caption" tone="muted" numberOfLines={2} className="text-[14px]">
+                  Dặn dò: {upcomingExam?.instructions || latest.instructions}
+                </Text>
+              ) : null}
+              <View className="flex-row gap-2">
+                <Button
+                  title="Xem dặn dò"
+                  size="sm"
+                  variant="soft"
+                  className="flex-1"
+                  onPress={() =>
+                    router.push({
+                      pathname: '/patient/follow-up' as '/patient/follow-up',
+                      params: { recordId: String(latest.medical_record_id) },
+                    } as Href)
+                  }
+                />
+                {followUpDays !== null && followUpDays >= 0 && followUpDays <= 3 && (
+                  <Button
+                    title="Khai báo B.9–B.10"
+                    size="sm"
+                    className="flex-1"
+                    onPress={() =>
+                      router.push({
+                        pathname: '/patient/intake/pre-visit' as '/patient/intake/pre-visit',
+                        params: { recordId: String(latest.medical_record_id) },
+                      } as Href)
+                    }
+                  />
+                )}
+              </View>
+            </Card>
+          )}
+
           <ActionBanner
             icon={Activity}
             title="Chấm điểm UAS7 hôm nay"
-            description="Ghi điểm ngứa và số nốt sẩn."
+            description="Ghi điểm ngứa & nốt sẩn trên dải 7 ngày, hỗ trợ điền bù hôm qua."
             actionLabel="Chấm điểm ngay"
             onPress={() => router.push('/patient/uas7')}
           />
+
           <View>
             <SectionHeader
               title="Bệnh án gần nhất"
@@ -88,6 +197,7 @@ export function PatientHomeScreen() {
             </Card>
           </View>
         </View>
+
         <View className="min-w-0 lg:flex-1">
           <SectionHeader title="Truy cập nhanh" className="mb-2 mt-0" />
           <QuickActions
@@ -100,7 +210,17 @@ export function PatientHomeScreen() {
               {
                 label: 'Khai báo bệnh án',
                 icon: ClipboardPlus,
-                onPress: () => router.push('/patient/records/new'),
+                onPress: () => router.push('/patient/intake/classify' as Href),
+              },
+              {
+                label: 'Dặn dò & Tái khám',
+                icon: Stethoscope,
+                onPress: () => router.push('/patient/follow-up' as Href),
+              },
+              {
+                label: 'Nhật ký AAS7',
+                icon: Activity,
+                onPress: () => router.push('/patient/aas7' as Href),
               },
               {
                 label: 'Ghi nhận tổn thương',

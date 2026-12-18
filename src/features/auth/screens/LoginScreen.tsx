@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { Pressable, View, type TextInputInstance } from 'react-native';
 
 import { applyFieldErrors } from '@/core/api';
+import { secureStorage, STORAGE_KEYS } from '@/core/storage';
 import { Checkbox, FormField, PasswordField, TextField, useZodForm } from '@/shared/form';
 import { useLayoutMode } from '@/shared/hooks';
 import { Button, Text } from '@/shared/ui';
@@ -54,7 +55,14 @@ export function LoginScreen() {
         title="Đăng ký tài khoản bệnh nhân"
         variant="outline"
         fullWidth
-        onPress={() => router.push('/signup')}
+        onPress={async () => {
+          if (!isDesktopWeb) {
+            const hasLogged = await secureStorage.get(STORAGE_KEYS.deviceHasLoggedIn);
+            router.push(hasLogged === '1' ? '/(auth)/signup' : '/(auth)/identify');
+            return;
+          }
+          router.push('/signup');
+        }}
       />
     </>
   );
@@ -133,7 +141,15 @@ export function LoginScreen() {
   }
 
   return (
-    <AuthScaffold title="Đăng nhập" footer={footerContent}>
+    <AuthScaffold
+      title="Đăng nhập"
+      onBack={
+        router.canGoBack()
+          ? () => router.back()
+          : () => router.replace('/triage')
+      }
+      footer={footerContent}
+    >
       {formContent}
     </AuthScaffold>
   );

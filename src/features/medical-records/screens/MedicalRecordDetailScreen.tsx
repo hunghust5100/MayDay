@@ -1,6 +1,7 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import {
   Activity,
+  CalendarClock,
   Camera,
   ChevronRight,
   ClipboardCheck,
@@ -604,6 +605,17 @@ function DetailBody({
                 <Divider />
               </>
             )}
+            <ActionLink
+              icon={CalendarClock}
+              title="Dặn dò của bác sĩ & Lịch tái khám"
+              onPress={() =>
+                router.push({
+                  pathname: '/patient/follow-up' as '/patient/follow-up',
+                  params: { recordId: String(record.medical_record_id) },
+                } as Href)
+              }
+            />
+            <Divider />
             <ActionLink
               icon={Pill}
               title="Đơn thuốc của bệnh án"

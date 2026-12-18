@@ -1,0 +1,84 @@
+import { useRouter, type Href } from 'expo-router';
+import { AlertCircle } from 'lucide-react-native';
+import { View } from 'react-native';
+
+import { Button, Card, Icon, Screen, Text } from '@/shared/ui';
+
+import { AlertBannerCard } from '../components/AlertBannerCard';
+import { StepProgressHeader } from '../components/StepProgressHeader';
+import { usePatientIntake } from '../store/PatientIntakeContext';
+
+const RETURN_TO_HOSPITAL_SIGNS = [
+  'Triệu chứng nặng lên hoặc lan rộng nhanh',
+  'Xuất hiện khó thở, sưng môi – lưỡi, chóng mặt',
+  'Kéo dài quá 6 tuần',
+];
+
+/** Màn A.0 (Slide 7 trái): Tư vấn mức độ mày đay cấp trước khi khai báo 9 phần. */
+export function AcuteAdviceScreen() {
+  const router = useRouter();
+  const { setLastRoute } = usePatientIntake();
+
+  return (
+    <Screen
+      header={
+        <StepProgressHeader
+          stepLabel="NHÁNH A · MÀY ĐAY CẤP"
+          progress={0.1}
+          refTag="A.0"
+          onBack={() => (router.canGoBack() ? router.back() : router.replace('/patient'))}
+        />
+      }
+      footer={
+        <View className="gap-2">
+          <Button
+            title="Khai báo chi tiết bệnh án"
+            fullWidth
+            onPress={() => {
+              const target = '/patient/intake/acute/map';
+              setLastRoute(target);
+              router.push(target as Href);
+            }}
+          />
+          <Button
+            title="Để sau"
+            variant="ghost"
+            fullWidth
+            onPress={() => router.replace('/patient')}
+          />
+        </View>
+      }
+    >
+      <View className="gap-4 pb-6 pt-2">
+        <AlertBannerCard
+          variant="primary"
+          eyebrow="KẾT QUẢ SÀNG LỌC"
+          title="Mày đay cấp thông thường"
+          description="Bạn có thể theo dõi tại nhà và dùng thuốc theo hướng dẫn nếu đã có đơn trước đó."
+        />
+
+        <View className="gap-2.5">
+          <Text variant="tiny" weight="bold" tone="muted" className="uppercase tracking-[0.6px]">
+            Hãy đến cơ sở y tế nếu
+          </Text>
+          {RETURN_TO_HOSPITAL_SIGNS.map((item) => (
+            <Card key={item} padding="md" className="flex-row items-center gap-3">
+              <View className="h-8 w-8 shrink-0 items-center justify-center rounded-full bg-warning-soft">
+                <Icon as={AlertCircle} size={17} color="warning" />
+              </View>
+              <Text weight="medium" className="flex-1 text-[15px] leading-[22px]">
+                {item}
+              </Text>
+            </Card>
+          ))}
+        </View>
+
+        <Card padding="md" className="bg-surface-2">
+          <Text variant="caption" tone="muted" className="text-[14px] leading-[20px]">
+            Nội dung tư vấn thuốc không kê đơn (OTC) chi tiết sẽ được bác sĩ xác nhận thêm sau khi tiếp nhận hồ sơ của bạn.
+          </Text>
+        </Card>
+      </View>
+    </Screen>
+  );
+}

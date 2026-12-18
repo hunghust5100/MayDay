@@ -18,9 +18,15 @@ export const triageApi = {
   attachPatient: (sessionId: string) =>
     api.post<TriageScreening>(`/triage/red-alert/${encodeURIComponent(sessionId)}/attach-patient`),
 
-  recordEmergencyCall: (sessionId: string, emergencyCallPressedAt = new Date().toISOString()) =>
+  recordEmergencyCall: (
+    sessionId: string,
+    phoneNumber = '115',
+    emergencyCallPressedAt = new Date().toISOString(),
+  ) =>
     api.put<TriageScreening>(`/triage/red-alert/${encodeURIComponent(sessionId)}/emergency-call`, {
+      confirmed_emergency_call: true,
       emergency_call_button_pressed: true,
+      emergency_phone_number: phoneNumber,
       emergency_call_pressed_at: emergencyCallPressedAt,
     }),
 };

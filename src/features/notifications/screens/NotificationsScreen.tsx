@@ -113,7 +113,13 @@ export function NotificationsScreen() {
               <Text>{opened?.body}</Text>
               {relatedRoute && (
                 <Button
-                  title={opened?.type === 'prescription' ? 'Xem đơn thuốc' : 'Xem xét nghiệm'}
+                  title={
+                    relatedRoute === '/patient/follow-up'
+                      ? 'Xem dặn dò & lịch tái khám'
+                      : opened?.type === 'prescription'
+                        ? 'Xem đơn thuốc'
+                        : 'Xem xét nghiệm'
+                  }
                   fullWidth
                   onPress={() => {
                     closeNotification();

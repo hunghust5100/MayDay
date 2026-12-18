@@ -1,5 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { session } from '@/core/auth';
+import { secureStorage, STORAGE_KEYS } from '@/core/storage';
+
 import { triageApi } from '../api/triage-api';
 import type { SubmitTriageRequest } from '../types';
 
@@ -24,12 +27,16 @@ export function useSubmitTriage() {
   return useMutation({
     mutationFn: async (body: SubmitTriageRequest) => {
       const result = await triageApi.submit(body);
+      const isSignedIn = session.getState().status === 'signedIn';
       if (result.application_session_id && !result.patient_id) {
-        try {
-          return await triageApi.attachPatient(result.application_session_id);
-        } catch {
-          return result;
+        if (isSignedIn) {
+          try {
+            return await triageApi.attachPatient(result.application_session_id);
+          } catch {
+            return result;
+          }
         }
+        await secureStorage.set(STORAGE_KEYS.pendingTriageSessionId, result.application_session_id).catch(() => {});
       }
       return result;
     },
@@ -40,7 +47,8 @@ export function useSubmitTriage() {
 export function useRecordEmergencyCall() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (sessionId: string) => triageApi.recordEmergencyCall(sessionId),
+    mutationFn: ({ sessionId, phoneNumber }: { sessionId: string; phoneNumber?: string }) =>
+      triageApi.recordEmergencyCall(sessionId, phoneNumber),
     onSuccess: () => client.invalidateQueries({ queryKey: ['triage', 'history'] }),
   });
 }
