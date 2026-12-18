@@ -1,14 +1,34 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Lock, LockOpen, MapPinned, Pencil, Trash2 } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import {
+  ArrowRight,
+  Building2,
+  ChevronLeft,
+  ChevronRight,
+  CircleUserRound,
+  Hospital,
+  Lock,
+  LockOpen,
+  MapPin,
+  Pencil,
+  Phone,
+  Shield,
+  Trash2,
+  UserRound,
+  Users,
+  type LucideIcon,
+} from 'lucide-react-native';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { getErrorMessage } from '@/core/api';
 import { useSession } from '@/core/auth';
 import type { PatientProfile } from '@/features/profile';
 import { genderLabel } from '@/shared/constants';
+import { shadowStyle } from '@/shared/theme';
 import {
-  AppHeader,
   Avatar,
   Badge,
   Button,
@@ -16,73 +36,110 @@ import {
   ConfirmDialog,
   Divider,
   ErrorState,
-  IconButton,
+  Icon,
   InfoRow,
   Screen,
   Spinner,
   Text,
   toast,
 } from '@/shared/ui';
-import { formatDate, formatDateTime, formatPhone } from '@/shared/utils';
+import { cn, formatDate, formatDateTime, formatPhone } from '@/shared/utils';
 
 import { useWorkplaceText } from '../components/WorkplaceText';
 import { useRoleLabel } from '../hooks/useRbac';
 import { useDeleteUser, useEditUser, useUser } from '../hooks/useUsers';
 import { isPatientDetail, type Staff } from '../types';
 
-function Section({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
+function SectionHeading({ icon, title }: { icon: LucideIcon; title: string }) {
   return (
-    <>
-      <Text variant="label" tone="muted" className="mb-2 mt-6">
-        {title}
-      </Text>
-      <Card className="gap-1 py-2">
-        {children}
-        {action}
-      </Card>
-    </>
+    <View className="mb-2.5 mt-6 flex-row items-center gap-2">
+      <Icon as={icon} size={18} color="primary" />
+      <Text variant="h3">{title}</Text>
+    </View>
   );
 }
 
 function PatientInfo({ profile }: { profile: PatientProfile }) {
   const address = [profile.hamlet_address, profile.commune_address, profile.city_address].filter(Boolean).join(', ');
   return (
-    <Section title="Hồ sơ bệnh nhân">
-      <InfoRow label="Giới tính" value={genderLabel(profile.gender)} />
-      <Divider />
-      <InfoRow label="Năm sinh" value={profile.year_of_birth} />
-      <Divider />
-      <InfoRow label="Nghề nghiệp" value={profile.career} />
-      <Divider />
-      <InfoRow label="Địa chỉ" value={address} layout="stacked" />
-      <Divider />
-      <InfoRow label="Số thẻ BHYT" value={profile.health_insurance_number} />
-      <Divider />
-      <InfoRow label="Người nhà" value={profile.next_of_kin_name && `${profile.next_of_kin_name} · ${formatPhone(profile.next_of_kin_phone)}`} />
-      <Divider />
-      <InfoRow label="Khám lần đầu" value={profile.first_visit && formatDateTime(profile.first_visit)} />
-    </Section>
+    <>
+      <SectionHeading icon={CircleUserRound} title="Thông tin cá nhân" />
+      <Card className="gap-1 py-2">
+        <InfoRow label="Giới tính" value={genderLabel(profile.gender)} />
+        <Divider />
+        <InfoRow label="Năm sinh" value={profile.year_of_birth} />
+        <Divider />
+        <InfoRow label="Nghề nghiệp" value={profile.career} />
+        <Divider />
+        <InfoRow label="Địa chỉ" value={address} layout="stacked" />
+        <Divider />
+        <InfoRow label="Số thẻ BHYT" value={profile.health_insurance_number} />
+        <Divider />
+        <InfoRow
+          label="Người nhà"
+          value={profile.next_of_kin_name && `${profile.next_of_kin_name} · ${formatPhone(profile.next_of_kin_phone)}`}
+        />
+        <Divider />
+        <InfoRow label="Khám lần đầu" value={profile.first_visit && formatDateTime(profile.first_visit)} />
+      </Card>
+    </>
   );
 }
 
-function StaffInfo({ staff, onAssign }: { staff: Staff; onAssign: () => void }) {
+function StaffInfo({
+  staff,
+  onAssign,
+  onEdit,
+}: {
+  staff: Staff;
+  onAssign: () => void;
+  onEdit: () => void;
+}) {
   const workplace = useWorkplaceText(staff.branch_id);
+  const branchText = staff.branch_name || workplace?.branch;
+
   return (
     <>
-      <Section
-        title="Vị trí công tác"
-        action={<Button title="Phân công công tác" variant="soft" size="sm" leftIcon={MapPinned} fullWidth onPress={onAssign} className="my-2" />}>
-        {workplace ? (
-          <InfoRow label="Chi nhánh" value={staff.branch_name || workplace.branch} />
-        ) : (
-          <Text tone="muted" className="py-2">
-            Chưa được phân công vị trí công tác.
+      <SectionHeading icon={Building2} title="Vị trí công tác" />
+      <Card padding="md" className="gap-4">
+        <View className="flex-row items-center gap-3.5">
+          <View className="h-12 w-12 shrink-0 items-center justify-center rounded-tile bg-primary-soft">
+            <Icon as={Hospital} size={22} color="primary-strong" />
+          </View>
+          <View className="min-w-0 flex-1 gap-0.5">
+            <Text variant="caption" tone="muted">
+              Chi nhánh
+            </Text>
+            {branchText ? (
+              <Text weight="bold">{branchText}</Text>
+            ) : (
+              <Text tone="muted">Chưa được phân công vị trí công tác.</Text>
+            )}
+          </View>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onAssign}
+          className="flex-row items-center justify-center gap-2 rounded-btn bg-primary-soft px-4 py-3 active:opacity-80">
+          <Icon as={MapPin} size={17} color="primary-strong" />
+          <Text weight="semibold" tone="primary">
+            Phân công công tác
           </Text>
-        )}
-      </Section>
-      <Section title="Thông tin">
-        <InfoRow label="Giới tính" value={genderLabel(staff.gender)} />
-      </Section>
+          <Icon as={ArrowRight} size={16} color="primary-strong" />
+        </Pressable>
+      </Card>
+
+      <SectionHeading icon={CircleUserRound} title="Thông tin cá nhân" />
+      <Card onPress={onEdit} padding="md" className="flex-row items-center justify-between gap-3">
+        <View className="flex-row items-center gap-2.5">
+          <Icon as={Users} size={18} color="muted" />
+          <Text>Giới tính</Text>
+        </View>
+        <View className="flex-row items-center gap-1.5">
+          <Text tone="muted">{genderLabel(staff.gender) ?? '—'}</Text>
+          <Icon as={ChevronRight} size={18} color="subtle" />
+        </View>
+      </Card>
     </>
   );
 }
@@ -90,16 +147,22 @@ function StaffInfo({ staff, onAssign }: { staff: Staff; onAssign: () => void }) 
 /** admin03 — Chi tiết người dùng + khóa/mở khóa (admin04), xóa (admin05). */
 export function UserDetailScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const auth = useSession();
+  const currentUser = auth.status === 'signedIn' ? auth.user : null;
   const roleLabel = useRoleLabel();
   const { data: user, isLoading, error, refetch } = useUser(id);
   const edit = useEditUser(id);
   const remove = useDeleteUser();
   const [dialog, setDialog] = useState<'lock' | 'delete' | null>(null);
 
-  const isSelf = auth.status === 'signedIn' && auth.user.user_id === id;
+  const isSelf =
+    currentUser !== null &&
+    (currentUser.user_id === id ||
+      (user?.person_id != null && currentUser.person_id != null && user.person_id === currentUser.person_id));
   const locked = user?.is_active !== 1;
+  const avatarUrl = user?.avatar_url || (isSelf ? currentUser?.avatar_url : null);
 
   const toggleLock = () =>
     edit.mutate(
@@ -122,98 +185,167 @@ export function UserDetailScreen() {
     });
 
   return (
-    <Screen
-      header={
-        <AppHeader
-          title="Chi tiết người dùng"
-          onBack={() => router.canGoBack() ? router.back() : router.replace('/admin/users')}
-          right={user && <IconButton icon={Pencil} accessibilityLabel="Sửa" onPress={() => router.push(`/admin/users/${id}/edit`)} />}
-        />
-      }>
-      {isLoading && <Spinner fill />}
-      {error && !user && <ErrorState fill description={getErrorMessage(error)} onRetry={() => refetch()} />}
-      {user && (
-        <>
-          <Card padding="lg" className="items-center gap-2">
-            <Avatar uri={user.avatar_url} name={user.full_name} size="lg" />
-            <Text variant="h2" align="center" className="mt-1">
-              {user.full_name}
-            </Text>
-            <Text tone="muted">{formatPhone(user.phone)}</Text>
-            <View className="mt-1 flex-row flex-wrap justify-center gap-2">
-              <Badge label={roleLabel(user.role_id)} tone="primary" dot={false} />
-              <Badge label={locked ? 'Đã khóa' : 'Đang hoạt động'} tone={locked ? 'danger' : 'success'} />
-            </View>
-            <Text variant="caption" tone="subtle" className="mt-1">
-              Mã #{user.user_id} · Tạo ngày {formatDate(user.created_at)}
-            </Text>
+    <Screen padded={false} safeTop={false}>
+      <StatusBar style="light" />
+      <View className="relative overflow-hidden" style={{ minHeight: 176 + insets.top }}>
+        <View pointerEvents="none" className="absolute inset-0">
+          <Svg width="100%" height="100%" viewBox="0 0 400 220" preserveAspectRatio="none">
+            <Defs>
+              <LinearGradient id="userHeroGrad" x1="0" y1="0" x2="1" y2="1">
+                <Stop offset="0" stopColor="#064E47" />
+                <Stop offset="0.55" stopColor="#08665D" />
+                <Stop offset="1" stopColor="#1E9B87" />
+              </LinearGradient>
+            </Defs>
+            <Rect x="0" y="0" width="400" height="220" fill="url(#userHeroGrad)" />
+            <Path d="M220,0 Q290,95 400,70 L400,0 Z" fill="rgba(255,255,255,0.06)" />
+            <Path d="M0,120 Q120,70 240,125 T400,105 L400,220 L0,220 Z" fill="rgba(255,255,255,0.08)" />
+            <Path d="M0,155 Q110,120 230,165 T400,145 L400,220 L0,220 Z" fill="rgba(255,255,255,0.06)" />
+          </Svg>
+        </View>
+        <View
+          className="flex-row items-center justify-between px-3 roomy:px-5"
+          style={{ paddingTop: Math.max(insets.top, 12) + 8 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Quay lại"
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/admin/users'))}
+            className="h-[44px] w-[44px] items-center justify-center rounded-btn border border-white/25 bg-white/15 active:opacity-75">
+            <Icon as={ChevronLeft} size={22} color="on-primary" />
+          </Pressable>
+          <Text variant="h2" accessibilityRole="header" className="flex-1 text-center text-on-primary">
+            Chi tiết người dùng
+          </Text>
+          {user ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Sửa"
+              onPress={() => router.push(`/admin/users/${id}/edit`)}
+              className="h-[44px] w-[44px] items-center justify-center rounded-btn border border-white/25 bg-white/15 active:opacity-75">
+              <Icon as={Pencil} size={20} color="on-primary" />
+            </Pressable>
+          ) : (
+            <View className="h-[44px] w-[44px]" />
+          )}
+        </View>
+      </View>
+
+      <View className="-mt-16 px-3 pb-6 roomy:px-5">
+        {isLoading && (
+          <Card padding="lg" style={shadowStyle.raised} className="items-center py-10">
+            <Spinner />
           </Card>
+        )}
+        {error && !user && (
+          <Card padding="lg" style={shadowStyle.raised}>
+            <ErrorState description={getErrorMessage(error)} onRetry={() => refetch()} />
+          </Card>
+        )}
+        {user && (
+          <>
+            <Card padding="lg" className="rounded-[20px] border-0" style={shadowStyle.raised}>
+              <View className="flex-row items-center gap-4">
+                <View className="relative shrink-0">
+                  <Avatar uri={avatarUrl} name={user.full_name} size="xl" />
+                  <View
+                    className={cn(
+                      'absolute bottom-0.5 right-0.5 h-4 w-4 rounded-full border-2 border-surface',
+                      locked ? 'bg-danger' : 'bg-success',
+                    )}
+                  />
+                </View>
+                <View className="min-w-0 flex-1 gap-1.5">
+                  <Text variant="h2" numberOfLines={2}>
+                    {user.full_name}
+                  </Text>
+                  <View className="flex-row items-center gap-1.5">
+                    <Icon as={Phone} size={15} color="primary" />
+                    <Text tone="muted">{formatPhone(user.phone)}</Text>
+                  </View>
+                  <View className="flex-row flex-wrap items-center gap-2">
+                    <View className="min-h-[26px] flex-row items-center gap-1.5 rounded-xl bg-primary-soft px-2.5 py-1">
+                      <Icon as={UserRound} size={13} color="primary-strong" />
+                      <Text className="font-sans-semibold text-xs text-primary-strong">{roleLabel(user.role_id)}</Text>
+                    </View>
+                    <Badge label={locked ? 'Đã khóa' : 'Đang hoạt động'} tone={locked ? 'danger' : 'success'} />
+                  </View>
+                  <Text variant="caption" tone="muted">
+                    Tạo ngày: {formatDate(user.created_at)}
+                  </Text>
+                </View>
+              </View>
+            </Card>
 
-          {isPatientDetail(user) ? (
-            <PatientInfo profile={user.profile} />
-          ) : (
-            <StaffInfo
-              staff={
-                user.profile && 'branch_id' in user.profile
-                  ? user.profile
-                  : {
-                      user_id: user.user_id,
-                      person_id: user.person_id,
-                      full_name: user.full_name,
-                      gender: user.gender ?? null,
-                      branch_id: null,
-                      created_at: user.created_at,
-                    }
-              }
-              onAssign={() => router.push(`/admin/users/${id}/assign`)}
-            />
-          )}
-
-          {isSelf ? (
-            <Text variant="caption" tone="muted" align="center" className="mt-6">
-              Đây là tài khoản của bạn — không thể tự khóa hoặc xóa.
-            </Text>
-          ) : (
-            <View className="mt-6 gap-3">
-              <Button
-                title={locked ? 'Mở khóa tài khoản' : 'Khóa tài khoản'}
-                variant="outline"
-                leftIcon={locked ? LockOpen : Lock}
-                fullWidth
-                onPress={() => setDialog('lock')}
+            {isPatientDetail(user) ? (
+              <PatientInfo profile={user.profile} />
+            ) : (
+              <StaffInfo
+                staff={
+                  user.profile && 'branch_id' in user.profile
+                    ? user.profile
+                    : {
+                        user_id: user.user_id,
+                        person_id: user.person_id,
+                        full_name: user.full_name,
+                        gender: user.gender ?? null,
+                        branch_id: null,
+                        created_at: user.created_at,
+                      }
+                }
+                onAssign={() => router.push(`/admin/users/${id}/assign`)}
+                onEdit={() => router.push(`/admin/users/${id}/edit`)}
               />
-              <Button title="Xóa người dùng" variant="danger-soft" leftIcon={Trash2} fullWidth onPress={() => setDialog('delete')} />
-            </View>
-          )}
+            )}
 
-          <ConfirmDialog
-            visible={dialog === 'lock'}
-            icon={locked ? LockOpen : Lock}
-            destructive={!locked}
-            title={locked ? 'Mở khóa tài khoản?' : 'Khóa tài khoản?'}
-            description={
-              locked
-                ? `${user.full_name} sẽ đăng nhập lại được.`
-                : `${user.full_name} sẽ không đăng nhập được cho đến khi được mở khóa.`
-            }
-            confirmLabel={locked ? 'Mở khóa' : 'Khóa'}
-            loading={edit.isPending}
-            onCancel={() => setDialog(null)}
-            onConfirm={toggleLock}
-          />
-          <ConfirmDialog
-            visible={dialog === 'delete'}
-            icon={Trash2}
-            destructive
-            title="Xóa người dùng?"
-            description={`Xóa vĩnh viễn tài khoản ${user.full_name}. Các bệnh án liên quan vẫn được giữ lại.`}
-            confirmLabel="Xóa"
-            loading={remove.isPending}
-            onCancel={() => setDialog(null)}
-            onConfirm={deleteUser}
-          />
-        </>
-      )}
+            {isSelf ? (
+              <View className="mt-6 flex-row items-center gap-3 rounded-card border border-primary/20 bg-primary-soft/50 px-4 py-3.5">
+                <Icon as={Shield} size={20} color="primary" />
+                <Text variant="caption" className="flex-1 text-text">
+                  Đây là tài khoản của bạn – không thể tự khóa hoặc xóa.
+                </Text>
+              </View>
+            ) : (
+              <View className="mt-6 gap-3">
+                <Button
+                  title={locked ? 'Mở khóa tài khoản' : 'Khóa tài khoản'}
+                  variant="outline"
+                  leftIcon={locked ? LockOpen : Lock}
+                  fullWidth
+                  onPress={() => setDialog('lock')}
+                />
+                <Button title="Xóa người dùng" variant="danger-soft" leftIcon={Trash2} fullWidth onPress={() => setDialog('delete')} />
+              </View>
+            )}
+
+            <ConfirmDialog
+              visible={dialog === 'lock'}
+              icon={locked ? LockOpen : Lock}
+              destructive={!locked}
+              title={locked ? 'Mở khóa tài khoản?' : 'Khóa tài khoản?'}
+              description={
+                locked
+                  ? `${user.full_name} sẽ đăng nhập lại được.`
+                  : `${user.full_name} sẽ không đăng nhập được cho đến khi được mở khóa.`
+              }
+              confirmLabel={locked ? 'Mở khóa' : 'Khóa'}
+              loading={edit.isPending}
+              onCancel={() => setDialog(null)}
+              onConfirm={toggleLock}
+            />
+            <ConfirmDialog
+              visible={dialog === 'delete'}
+              icon={Trash2}
+              destructive
+              title="Xóa người dùng?"
+              description={`Xóa vĩnh viễn tài khoản ${user.full_name}. Các bệnh án liên quan vẫn được giữ lại.`}
+              confirmLabel="Xóa"
+              loading={remove.isPending}
+              onCancel={() => setDialog(null)}
+              onConfirm={deleteUser}
+            />
+          </>
+        )}
+      </View>
     </Screen>
   );
 }

@@ -1,16 +1,20 @@
 import { useRouter } from 'expo-router';
-import { UserPlus, UsersRound } from 'lucide-react-native';
+import { SlidersHorizontal, UserPlus, UsersRound } from 'lucide-react-native';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
+import { useSession } from '@/core/auth';
 import { SearchBar } from '@/shared/form';
 import {
+  BottomSheet,
   Button,
   Chip,
+  IconButton,
   PaginatedList,
   Screen,
   ScreenTitle,
   SegmentedControl,
+  Text,
 } from '@/shared/ui';
 
 import { UserCard } from '../components/UserCard';
@@ -18,34 +22,73 @@ import { roleTitle, useRoleLabel, useRoles } from '../hooks/useRbac';
 import { useUsers } from '../hooks/useUsers';
 import type { UserFilters } from '../types';
 
-/** Bộ lọc gộp: tất cả / đã khóa / theo từng vai trò (`role:<id>`). */
-type FilterValue = 'all' | 'locked' | `role:${number}`;
+type StatusFilter = 'all' | 'active' | 'locked';
 
-function toFilters(filter: FilterValue, keyword: string): UserFilters {
-  return {
-    keyword: keyword || undefined,
-    is_active: filter === 'locked' ? false : undefined,
-    role_id: filter.startsWith('role:') ? Number(filter.slice(5)) : undefined,
-  };
+function statusToIsActive(status: StatusFilter): boolean | undefined {
+  if (status === 'active') return true;
+  if (status === 'locked') return false;
+  return undefined;
+}
+
+function isActiveToStatus(isActive: boolean | undefined): StatusFilter {
+  if (isActive === true) return 'active';
+  if (isActive === false) return 'locked';
+  return 'all';
 }
 
 /** admin02 — Tab "Người dùng": tìm kiếm, lọc, phân trang. */
 export function AdminUsersScreen() {
   const router = useRouter();
+  const auth = useSession();
+  const currentUser = auth.status === 'signedIn' ? auth.user : null;
+
   const [search, setSearch] = useState('');
   const [keyword, setKeyword] = useState('');
-  const [filter, setFilter] = useState<FilterValue>('all');
+  const [filters, setFilters] = useState<Pick<UserFilters, 'role_id' | 'is_active'>>({});
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draftStatus, setDraftStatus] = useState<StatusFilter>('all');
+  const [draftRoleId, setDraftRoleId] = useState('');
+
   const { data: roles = [] } = useRoles();
   const roleLabel = useRoleLabel();
-  const { listProps } = useUsers(toFilters(filter, keyword));
+  const { listProps } = useUsers({
+    keyword: keyword || undefined,
+    role_id: filters.role_id,
+    is_active: filters.is_active,
+  });
 
-  const filterOptions = [
-    { value: 'all' as const, label: 'Tất cả' },
-    { value: 'locked' as const, label: 'Đã khóa' },
-    ...roles.map((role) => ({ value: `role:${role.id}` as const, label: roleTitle(role) })),
-  ];
-  const activeFilterLabel =
-    filter !== 'all' ? filterOptions.find((option) => option.value === filter)?.label : undefined;
+  const activeFilterCount = Number(filters.role_id !== undefined) + Number(filters.is_active !== undefined);
+
+  const openFilters = () => {
+    setDraftStatus(isActiveToStatus(filters.is_active));
+    setDraftRoleId(filters.role_id !== undefined ? String(filters.role_id) : '');
+    setFilterOpen(true);
+  };
+
+  const applyFilters = () => {
+    setFilters({
+      is_active: statusToIsActive(draftStatus),
+      role_id: draftRoleId ? Number(draftRoleId) : undefined,
+    });
+    setFilterOpen(false);
+  };
+
+  const filterChips = [
+    filters.is_active !== undefined
+      ? {
+          key: 'status',
+          label: `Trạng thái: ${filters.is_active ? 'Đang hoạt động' : 'Đã khóa'}`,
+          onRemove: () => setFilters((prev) => ({ ...prev, is_active: undefined })),
+        }
+      : null,
+    filters.role_id !== undefined
+      ? {
+          key: 'role',
+          label: `Vai trò: ${roleLabel(filters.role_id)}`,
+          onRemove: () => setFilters((prev) => ({ ...prev, role_id: undefined })),
+        }
+      : null,
+  ].filter((chip): chip is { key: string; label: string; onRemove: () => void } => chip !== null);
 
   return (
     <Screen
@@ -56,12 +99,31 @@ export function AdminUsersScreen() {
           right={<Button title="Thêm mới" size="sm" leftIcon={UserPlus} onPress={() => router.push('/admin/users/new')} />}
         />
       }>
-      <View className="gap-3 pb-3">
-        <SearchBar value={search} onChange={setSearch} onSearch={setKeyword} placeholder="Tìm theo tên, số điện thoại…" />
-        <SegmentedControl options={filterOptions} value={filter} onChange={setFilter} />
-        {activeFilterLabel && (
-          <View className="flex-row items-center gap-2">
-            <Chip variant="soft" label={`Lọc: ${activeFilterLabel}`} onRemove={() => setFilter('all')} />
+      <View className="gap-2.5 pb-3">
+        <View className="flex-row items-center gap-2">
+          <SearchBar
+            value={search}
+            onChange={setSearch}
+            onSearch={setKeyword}
+            placeholder="Tìm theo tên, số điện thoại…"
+            className="flex-1"
+          />
+          <IconButton
+            icon={SlidersHorizontal}
+            accessibilityLabel="Bộ lọc người dùng"
+            variant={activeFilterCount > 0 ? 'soft' : 'surface'}
+            badge={activeFilterCount > 0 ? activeFilterCount : undefined}
+            onPress={openFilters}
+          />
+        </View>
+        {filterChips.length > 0 && (
+          <View className="flex-row flex-wrap items-center gap-2">
+            {filterChips.map((chip) => (
+              <Chip key={chip.key} variant="soft" label={chip.label} onRemove={chip.onRemove} />
+            ))}
+            {filterChips.length > 1 && (
+              <Button title="Xóa tất cả" size="sm" variant="ghost" onPress={() => setFilters({})} />
+            )}
           </View>
         )}
       </View>
@@ -69,13 +131,74 @@ export function AdminUsersScreen() {
         {...listProps}
         padded={false}
         keyExtractor={(user) => String(user.user_id)}
-        renderItem={({ item }) => (
-          <UserCard user={item} roleLabel={roleLabel(item.role_id)} onPress={() => router.push(`/admin/users/${item.user_id}`)} />
-        )}
+        renderItem={({ item }) => {
+          const isCurrentUser =
+            currentUser != null &&
+            (item.user_id === currentUser.user_id ||
+              (item.person_id != null && currentUser.person_id != null && item.person_id === currentUser.person_id));
+          const resolvedUser =
+            item.avatar_url || !isCurrentUser
+              ? item
+              : { ...item, avatar_url: currentUser?.avatar_url ?? null };
+          return (
+            <UserCard
+              user={resolvedUser}
+              roleLabel={roleLabel(item.role_id)}
+              onPress={() => router.push(`/admin/users/${item.user_id}`)}
+            />
+          );
+        }}
         emptyIcon={UsersRound}
         emptyTitle="Không có người dùng"
-        emptyDescription={keyword || filter !== 'all' ? 'Thử đổi từ khóa hoặc bộ lọc.' : undefined}
+        emptyDescription={keyword || activeFilterCount > 0 ? 'Thử đổi từ khóa hoặc bộ lọc.' : undefined}
       />
+      <BottomSheet
+        visible={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        title="Lọc người dùng"
+        footer={
+          <View className="flex-row items-stretch gap-2">
+            <Button
+              title="Đặt lại"
+              size="sm"
+              variant="ghost"
+              className="min-w-0 flex-1 self-stretch"
+              onPress={() => {
+                setFilters({});
+                setFilterOpen(false);
+              }}
+            />
+            <Button title="Áp dụng" size="sm" className="min-w-0 flex-1 self-stretch" onPress={applyFilters} />
+          </View>
+        }>
+        <ScrollView className="min-h-0" keyboardShouldPersistTaps="handled" contentContainerClassName="gap-4 pb-3">
+          <View className="gap-2">
+            <Text variant="label">Trạng thái</Text>
+            <SegmentedControl
+              wrap
+              value={draftStatus}
+              onChange={setDraftStatus}
+              options={[
+                { value: 'all', label: 'Tất cả' },
+                { value: 'active', label: 'Đang hoạt động' },
+                { value: 'locked', label: 'Đã khóa' },
+              ]}
+            />
+          </View>
+          <View className="gap-2">
+            <Text variant="label">Vai trò</Text>
+            <SegmentedControl
+              wrap
+              value={draftRoleId}
+              onChange={setDraftRoleId}
+              options={[
+                { value: '', label: 'Tất cả' },
+                ...roles.map((role) => ({ value: String(role.id), label: roleTitle(role) })),
+              ]}
+            />
+          </View>
+        </ScrollView>
+      </BottomSheet>
     </Screen>
   );
 }

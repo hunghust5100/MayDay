@@ -106,18 +106,30 @@ export const adminApi = {
     const gender = normalizeGender(raw.gender ? String(raw.gender) : null) ?? null;
 
     let profile: Staff | PatientProfile | null = null;
+    let personRaw: Record<string, unknown> | null = null;
+    const personFetch =
+      personId > 0 && !base.avatar_url
+        ? api.get<Record<string, unknown>>(`/admin/persons/${personId}`, { signal }).catch(() => null)
+        : Promise.resolve(null);
+
     if (personId > 0) {
       const isPatientRole = base.role_name === 'benh_nhan' || base.role_name === 'patient';
       if (isPatientRole) {
-        try {
-          const pat = await api.get<Record<string, unknown>>(`/admin/patients/${personId}`, { signal });
+        const [pat, fetchedPerson] = await Promise.all([
+          api.get<Record<string, unknown>>(`/admin/patients/${personId}`, { signal }).catch(() => null),
+          personFetch,
+        ]);
+        personRaw = fetchedPerson;
+        const resolvedAvatarUrl =
+          base.avatar_url ?? (personRaw?.avatar_url ? String(personRaw.avatar_url) : null);
+        if (pat) {
           profile = {
             user_id: base.user_id,
             person_id: personId,
             full_name: String(pat.full_name ?? base.full_name),
             phone: String(pat.phone_number ?? base.phone),
             role_id: base.role_id,
-            avatar_url: base.avatar_url,
+            avatar_url: resolvedAvatarUrl,
             is_active: base.is_active,
             gender: normalizeGender(pat.gender ? String(pat.gender) : null) ?? gender,
             year_of_birth: pat.date_of_birth === undefined || pat.date_of_birth === null ? null : Number(pat.date_of_birth),
@@ -134,12 +146,14 @@ export const adminApi = {
             first_visit: null,
             created_at: base.created_at,
           };
-        } catch {
-          profile = null;
         }
       } else {
-        try {
-          const st = await api.get<Record<string, unknown>>(`/admin/staff/${personId}`, { signal });
+        const [st, fetchedPerson] = await Promise.all([
+          api.get<Record<string, unknown>>(`/admin/staff/${personId}`, { signal }).catch(() => null),
+          personFetch,
+        ]);
+        personRaw = fetchedPerson;
+        if (st) {
           profile = {
             user_id: base.user_id,
             person_id: personId,
@@ -149,14 +163,15 @@ export const adminApi = {
             branch_name: st.branch_name ? String(st.branch_name) : null,
             created_at: base.created_at,
           };
-        } catch {
-          profile = null;
         }
       }
     }
 
+    const avatarUrl = base.avatar_url ?? (personRaw?.avatar_url ? String(personRaw.avatar_url) : null);
+
     return {
       ...base,
+      avatar_url: avatarUrl,
       date_of_birth: raw.date_of_birth === undefined || raw.date_of_birth === null ? null : Number(raw.date_of_birth),
       gender,
       profile,

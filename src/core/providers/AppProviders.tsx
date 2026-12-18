@@ -9,12 +9,12 @@ import {
 import { focusManager, QueryClientProvider } from '@tanstack/react-query';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { queryClient } from '@/core/api';
+import { api, queryClient } from '@/core/api';
 import { session, useSession } from '@/core/auth';
 import { ScreenNoticeContext, Text, ToastHost } from '@/shared/ui';
 
@@ -42,8 +42,10 @@ export function AppProviders({ children }: { children: ReactNode }) {
     BeVietnamPro_800ExtraBold,
   });
   const [sessionReady, setSessionReady] = useState(false);
+  const avatarSyncedUserRef = useRef<number | null>(null);
   const online = useOnline();
   const auth = useSession();
+  const signedInUserId = auth.status === 'signedIn' ? auth.user.user_id : null;
   // Lỗi font thì vẫn chạy bằng font hệ thống.
   const ready = (fontsLoaded || Boolean(fontError)) && sessionReady;
 
@@ -71,6 +73,30 @@ export function AppProviders({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
+
+  useEffect(() => {
+    if (!sessionReady || signedInUserId === null) {
+      avatarSyncedUserRef.current = null;
+      return;
+    }
+    if (!online || avatarSyncedUserRef.current === signedInUserId) return;
+
+    let active = true;
+    avatarSyncedUserRef.current = signedInUserId;
+    void api
+      .get<{ avatar_url?: string | null }>('/profile/person')
+      .then((person) => {
+        if (active && person && person.avatar_url !== undefined) {
+          return session.updateUser({ avatar_url: person.avatar_url ?? null });
+        }
+      })
+      .catch(() => {
+        if (active) avatarSyncedUserRef.current = null;
+      });
+    return () => {
+      active = false;
+    };
+  }, [sessionReady, online, signedInUserId]);
 
   useAppFocusRefetch();
 
