@@ -18,8 +18,8 @@ export function TextLink({
   return (
     <View className={cn('flex-row items-center justify-center gap-1', className)}>
       {prompt && <Text tone="muted">{prompt}</Text>}
-      <Pressable accessibilityRole="link" hitSlop={8} onPress={onPress}>
-        <Text weight="semibold" tone="primary">
+      <Pressable accessibilityRole="link" hitSlop={8} onPress={onPress} className="web:cursor-pointer">
+        <Text weight="semibold" tone="primary" className="web:hover:underline">
           {label}
         </Text>
       </Pressable>

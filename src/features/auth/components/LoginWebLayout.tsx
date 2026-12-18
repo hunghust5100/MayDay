@@ -1,16 +1,30 @@
 import { StatusBar } from 'expo-status-bar';
-import { Activity, HeartPulse, ShieldCheck, Stethoscope, type LucideIcon } from 'lucide-react-native';
-import { useContext, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import {
+  Activity,
+  ArrowLeft,
+  HeartPulse,
+  ShieldCheck,
+  Stethoscope,
+  type LucideIcon,
+} from 'lucide-react-native';
+import { useContext, useId, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { APP_NAME } from '@/shared/constants';
 import { colors, shadowStyle } from '@/shared/theme';
 import { Divider, Icon, ScreenNoticeContext, Text } from '@/shared/ui';
+import { cn } from '@/shared/utils';
 
 type LoginWebLayoutProps = {
   title: string;
   subtitle?: string;
+  badgeLabel?: string;
+  size?: 'default' | 'wide';
+  backAction?: { label: string; onPress: () => void };
+  heroTitle?: string;
+  heroSubtitle?: string;
+  cardClassName?: string;
   children: ReactNode;
   footer?: ReactNode;
 };
@@ -40,6 +54,8 @@ const HIGHLIGHTS: readonly HighlightItem[] = [
 ];
 
 function BrandBackdrop() {
+  const gradientId = useId();
+
   return (
     <Svg
       width="100%"
@@ -49,13 +65,13 @@ function BrandBackdrop() {
       style={StyleSheet.absoluteFill}
     >
       <Defs>
-        <LinearGradient id="maydayLoginBg" x1="0" y1="0" x2="1" y2="1">
+        <LinearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
           <Stop offset="0%" stopColor={colors.primary.strong} />
           <Stop offset="55%" stopColor={colors.primary.DEFAULT} />
           <Stop offset="100%" stopColor="#0A7C71" />
         </LinearGradient>
       </Defs>
-      <Rect x="0" y="0" width="600" height="900" fill="url(#maydayLoginBg)" />
+      <Rect x="0" y="0" width="600" height="900" fill={`url(#${gradientId})`} />
       <Circle cx="520" cy="110" r="190" fill="#FFFFFF" fillOpacity={0.055} />
       <Circle cx="70" cy="790" r="220" fill="#FFFFFF" fillOpacity={0.05} />
       <Path
@@ -72,9 +88,21 @@ function BrandBackdrop() {
   );
 }
 
-/** Khung đăng nhập Split-Screen 2 cột dành riêng cho Desktop Web. */
-export function LoginWebLayout({ title, subtitle, children, footer }: LoginWebLayoutProps) {
+/** Khung xác thực Split-Screen 2 cột dành riêng cho Desktop Web. */
+export function LoginWebLayout({
+  title,
+  subtitle,
+  badgeLabel = 'Cổng đăng nhập',
+  size = 'default',
+  backAction,
+  heroTitle = 'Theo dõi triệu chứng & quản lý bệnh án tập trung',
+  heroSubtitle = 'Kết nối xuyên suốt giữa bệnh nhân, bác sĩ lâm sàng và quản trị cơ sở y tế trên một nền tảng thống nhất.',
+  cardClassName,
+  children,
+  footer,
+}: LoginWebLayoutProps) {
   const notice = useContext(ScreenNoticeContext);
+  const isWide = size === 'wide';
 
   return (
     <View className="flex-1 bg-bg">
@@ -82,7 +110,14 @@ export function LoginWebLayout({ title, subtitle, children, footer }: LoginWebLa
       {notice}
       <View className="flex-1 flex-row">
         {/* Cột trái — Hero nhận diện thương hiệu */}
-        <View className="w-[46%] min-w-[420px] max-w-[640px] overflow-hidden bg-primary">
+        <View
+          className={cn(
+            'overflow-hidden bg-primary',
+            isWide
+              ? 'w-[40%] min-w-[360px] max-w-[540px]'
+              : 'w-[46%] min-w-[420px] max-w-[640px]',
+          )}
+        >
           <BrandBackdrop />
           <ScrollView
             className="flex-1"
@@ -106,10 +141,10 @@ export function LoginWebLayout({ title, subtitle, children, footer }: LoginWebLa
             <View className="my-8 gap-6">
               <View className="gap-3">
                 <Text variant="display" tone="inverse" className="leading-[42px]">
-                  Theo dõi triệu chứng &amp; quản lý bệnh án tập trung
+                  {heroTitle}
                 </Text>
                 <Text variant="body-lg" tone="inverse" className="leading-[25px] opacity-85">
-                  Kết nối xuyên suốt giữa bệnh nhân, bác sĩ lâm sàng và quản trị cơ sở y tế trên một nền tảng thống nhất.
+                  {heroSubtitle}
                 </Text>
               </View>
 
@@ -150,15 +185,40 @@ export function LoginWebLayout({ title, subtitle, children, footer }: LoginWebLa
             showsVerticalScrollIndicator={false}
           >
             <View
-              className="w-full max-w-[440px] gap-6 rounded-card border border-border bg-surface p-8"
+              className={cn(
+                'w-full gap-6 rounded-card border border-border bg-surface p-8',
+                isWide ? 'max-w-[600px]' : 'max-w-[440px]',
+                cardClassName,
+              )}
               style={shadowStyle.raised}
             >
               <View className="gap-2">
-                <View className="self-start rounded-full bg-primary-soft px-3 py-1">
-                  <Text variant="tiny" weight="semibold" tone="primary">
-                    Cổng đăng nhập
-                  </Text>
-                </View>
+                {backAction ? (
+                  <View className="flex-row items-center justify-between gap-2">
+                    <View className="rounded-full bg-primary-soft px-3 py-1">
+                      <Text variant="tiny" weight="semibold" tone="primary">
+                        {badgeLabel}
+                      </Text>
+                    </View>
+                    <Pressable
+                      accessibilityRole="button"
+                      hitSlop={8}
+                      onPress={backAction.onPress}
+                      className="flex-row items-center gap-1.5 rounded-btn px-2 py-1 web:cursor-pointer hover:bg-surface-2/80 active:opacity-75"
+                    >
+                      <Icon as={ArrowLeft} size={15} color="muted" />
+                      <Text variant="caption" weight="semibold" tone="muted">
+                        {backAction.label}
+                      </Text>
+                    </Pressable>
+                  </View>
+                ) : (
+                  <View className="self-start rounded-full bg-primary-soft px-3 py-1">
+                    <Text variant="tiny" weight="semibold" tone="primary">
+                      {badgeLabel}
+                    </Text>
+                  </View>
+                )}
                 <Text variant="h1" accessibilityRole="header">
                   {title}
                 </Text>

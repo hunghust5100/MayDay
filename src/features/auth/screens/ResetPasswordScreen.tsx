@@ -5,12 +5,13 @@ import { View, type TextInputInstance } from 'react-native';
 
 import { applyFieldErrors } from '@/core/api';
 import { FormField, OtpInput, PasswordField, useZodForm } from '@/shared/form';
-import { useUnsavedChangesGuard } from '@/shared/hooks';
+import { useLayoutMode, useUnsavedChangesGuard } from '@/shared/hooks';
 import { Button, Text, toast } from '@/shared/ui';
 import { formatPhone, isValidPhone } from '@/shared/utils';
 
 import { AuthScaffold } from '../components/AuthScaffold';
 import { TextLink } from '../components/TextLink';
+import { ResetPasswordWebView } from '../components/web/ResetPasswordWebView';
 import { useForgotPassword, useResetPassword } from '../hooks/useAuthMutations';
 import { useBackToLogin } from '../hooks/useBackToLogin';
 import { resetPasswordSchema } from '../schemas';
@@ -19,6 +20,7 @@ const RESEND_SECONDS = 60;
 
 /** auth05 — nhập OTP + mật khẩu mới. */
 export function ResetPasswordScreen() {
+  const { isDesktopWeb } = useLayoutMode();
   const backToLogin = useBackToLogin();
   const { phone = '' } = useLocalSearchParams<{ phone?: string }>();
   const reset = useResetPassword();
@@ -29,7 +31,7 @@ export function ResetPasswordScreen() {
   const form = useZodForm(resetPasswordSchema, {
     defaultValues: { otp: '', new_password: '', confirm_password: '' },
   });
-  const { confirmDialog, allowExit } = useUnsavedChangesGuard(form.formState.isDirty);
+  const { confirmDialog, allowExit, guardAction } = useUnsavedChangesGuard(form.formState.isDirty);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -49,7 +51,8 @@ export function ResetPasswordScreen() {
       onError: (error) => applyFieldErrors(error, form.setError, {}),
     });
 
-  const submit = form.handleSubmit((values) =>
+  const submit = form.handleSubmit((values) => {
+    if (reset.isPending) return;
     reset.mutate(
       {
         phone_number: phone,
@@ -69,10 +72,26 @@ export function ResetPasswordScreen() {
             '3005': ['otp', 'Mã OTP đã hết hạn, vui lòng gửi lại mã'],
           }),
       },
-    ),
-  );
+    );
+  });
 
   if (!isValidPhone(phone)) return <Redirect href="/forgot-password" />;
+
+  if (isDesktopWeb) {
+    return (
+      <ResetPasswordWebView
+        control={form.control}
+        phone={phone}
+        cooldown={cooldown}
+        isResetPending={reset.isPending}
+        isResendPending={resend.isPending}
+        onSubmit={() => submit()}
+        onResendOtp={resendOtp}
+        onBackToLogin={() => guardAction(() => backToLogin())}
+        confirmDialog={confirmDialog}
+      />
+    );
+  }
 
   return (
     <AuthScaffold

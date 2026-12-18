@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Platform, useWindowDimensions } from 'react-native';
 
-const DESKTOP_MIN_WIDTH = 1024;
-const DESKTOP_MIN_HEIGHT = 600;
+const DESKTOP_MIN_WIDTH = 960;
+const DESKTOP_MIN_HEIGHT = 480;
 const FINE_POINTER_QUERY = '(hover: hover) and (pointer: fine)';
 
 function getHasFinePointer(): boolean {
