@@ -50,3 +50,6 @@ yarn-error.*
 # Local-only verification suite and artifacts for notifications/dynamic-form
 # Keep the team's tracked scripts/test-modules.cjs and docs/ reports.
 /tests/frontend-modules/
+
+# Vercel
+.vercel
