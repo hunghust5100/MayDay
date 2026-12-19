@@ -5,7 +5,7 @@ import { View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
 import { FormField, SelectField, SwitchField, TextField, useZodForm } from '@/shared/form';
-import { useUnsavedChangesGuard } from '@/shared/hooks';
+import { useLayoutMode, useUnsavedChangesGuard } from '@/shared/hooks';
 import {
   AppHeader,
   Button,
@@ -18,6 +18,7 @@ import {
 } from '@/shared/ui';
 
 import { facilityLabels, isFacilityKind, type Facility, type FacilityKind } from '../api/management-api';
+import { FacilityDetailWebFallback, FacilityDetailWebView } from '../components/web/FacilityDetailWebView';
 import { useBranches } from '../hooks/useFacilities';
 import { useFacility, useFacilityMutation } from '../hooks/useFacilityManagement';
 import { facilitySchema } from '../schemas';
@@ -32,6 +33,7 @@ function FacilityForm({
   row?: Facility;
   defaultBranchId?: number | null;
 }) {
+  const { isDesktopWeb } = useLayoutMode();
   const router = useRouter();
   const isNew = !row;
   const { save, remove } = useFacilityMutation(kind, row?.id);
@@ -88,6 +90,31 @@ function FacilityForm({
       },
     });
   };
+
+  if (isDesktopWeb) {
+    return (
+      <FacilityDetailWebView
+        kind={kind}
+        row={row}
+        isNew={isNew}
+        control={form.control}
+        branches={branches.data ?? []}
+        isDirty={form.formState.isDirty}
+        busy={busy}
+        savePending={save.isPending}
+        removePending={remove.isPending}
+        confirmDelete={confirmDelete}
+        onOpenDelete={() => setConfirmDelete(true)}
+        onCloseDelete={() => setConfirmDelete(false)}
+        onConfirmDelete={handleDelete}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/facilities'))}
+        onNavigateHome={() => router.navigate('/admin')}
+        onNavigateFacilities={() => router.navigate('/admin/facilities')}
+        onSubmit={() => void submit()}
+        confirmDialog={confirmDialog}
+      />
+    );
+  }
 
   return (
     <Screen
@@ -213,9 +240,21 @@ function FacilityForm({
 }
 
 function ExistingFacility({ kind, id }: { kind: FacilityKind; id: number }) {
+  const { isDesktopWeb } = useLayoutMode();
   const router = useRouter();
   const { data, isLoading, error, refetch } = useFacility(kind, id);
   if (isLoading) {
+    if (isDesktopWeb) {
+      return (
+        <FacilityDetailWebFallback
+          title={facilityLabels[kind]}
+          isLoading
+          onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/facilities'))}
+          onNavigateHome={() => router.navigate('/admin')}
+          onNavigateFacilities={() => router.navigate('/admin/facilities')}
+        />
+      );
+    }
     return (
       <Screen header={<AppHeader title={facilityLabels[kind]} onBack={() => router.back()} />}>
         <Spinner />
@@ -223,6 +262,18 @@ function ExistingFacility({ kind, id }: { kind: FacilityKind; id: number }) {
     );
   }
   if (error || !data) {
+    if (isDesktopWeb) {
+      return (
+        <FacilityDetailWebFallback
+          title={facilityLabels[kind]}
+          errorMessage={error ? getErrorMessage(error) : 'Không tìm thấy cơ sở.'}
+          onRetry={() => void refetch()}
+          onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/facilities'))}
+          onNavigateHome={() => router.navigate('/admin')}
+          onNavigateFacilities={() => router.navigate('/admin/facilities')}
+        />
+      );
+    }
     return (
       <Screen header={<AppHeader title={facilityLabels[kind]} onBack={() => router.back()} />}>
         <ErrorState
@@ -236,12 +287,25 @@ function ExistingFacility({ kind, id }: { kind: FacilityKind; id: number }) {
 }
 
 export function FacilityDetailScreen() {
+  const { isDesktopWeb } = useLayoutMode();
+  const router = useRouter();
   const { kind, id, branchId } = useLocalSearchParams<{
     kind: string;
     id: string;
     branchId?: string;
   }>();
   if (!isFacilityKind(kind) || (id !== 'new' && !/^[1-9]\d*$/.test(id ?? ''))) {
+    if (isDesktopWeb) {
+      return (
+        <FacilityDetailWebFallback
+          title="Cơ sở"
+          errorMessage="Đường dẫn cơ sở không hợp lệ."
+          onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/facilities'))}
+          onNavigateHome={() => router.navigate('/admin')}
+          onNavigateFacilities={() => router.navigate('/admin/facilities')}
+        />
+      );
+    }
     return (
       <Screen header={<AppHeader title="Cơ sở" />}>
         <ErrorState description="Đường dẫn cơ sở không hợp lệ." />

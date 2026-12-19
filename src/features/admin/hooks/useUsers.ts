@@ -7,11 +7,22 @@ import type { AssignWorkplaceRequest, EditUserRequest, UserFilters } from '../ty
 
 const USERS = ['admin', 'users'] as const;
 
-export function useUsers(filters: UserFilters) {
+export function useUsers(filters: UserFilters, options?: { enabled?: boolean; limit?: number }) {
   return usePaginatedQuery({
     queryKey: [...USERS, 'list', filters],
     queryFn: ({ page, limit, signal }) => adminApi.users({ ...filters, page, limit }, signal),
+    enabled: options?.enabled,
+    limit: options?.limit,
     pageErrorFeedback: true,
+  });
+}
+
+export function useStaffList(enabled = true) {
+  return useQuery({
+    queryKey: [...USERS, 'staff-list'],
+    queryFn: ({ signal }) => adminApi.staffList(signal),
+    enabled,
+    staleTime: 60_000,
   });
 }
 
@@ -63,6 +74,15 @@ export function useCreateStaff() {
 export function useEditUser(id: number) {
   const invalidate = useInvalidateUsers();
   return useMutation({ mutationFn: (body: EditUserRequest) => adminApi.editUser(id, body), onSuccess: invalidate });
+}
+
+export function useToggleUserActive() {
+  const invalidate = useInvalidateUsers();
+  return useMutation({
+    mutationFn: ({ userId, isActive }: { userId: number; isActive: boolean }) =>
+      adminApi.editUser(userId, { is_active: isActive }),
+    onSuccess: invalidate,
+  });
 }
 
 export function useDeleteUser() {

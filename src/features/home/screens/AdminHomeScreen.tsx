@@ -12,15 +12,48 @@ import {
 } from 'lucide-react-native';
 import { View } from 'react-native';
 
-import { useUserStats } from '@/features/admin';
+import { useRoleLabel, useUserStats, useUsers } from '@/features/admin';
+import { useBranches } from '@/features/facilities';
+import { useLayoutMode } from '@/shared/hooks';
 import { Screen, ScreenTitle, SectionHeader, StatCard } from '@/shared/ui';
 
 import { QuickActions } from '../components/QuickActions';
+import { AdminHomeWebView } from '../components/web/AdminHomeWebView';
 
 /** Trang chủ admin — số liệu tài khoản + lối tắt quản trị. */
 export function AdminHomeScreen() {
   const router = useRouter();
+  const { isDesktopWeb } = useLayoutMode();
   const { data: stats } = useUserStats();
+  const recentUsersQuery = useUsers({}, { enabled: isDesktopWeb, limit: 6 });
+  const roleLabel = useRoleLabel(isDesktopWeb);
+  const branchesQuery = useBranches(isDesktopWeb);
+
+  if (isDesktopWeb) {
+    return (
+      <AdminHomeWebView
+        stats={stats}
+        recentUsers={recentUsersQuery.items}
+        usersLoading={recentUsersQuery.isLoading}
+        usersError={recentUsersQuery.error}
+        onRetryUsers={() => void recentUsersQuery.refetch()}
+        roleLabel={roleLabel}
+        branches={branchesQuery.data ?? []}
+        branchesLoading={branchesQuery.isLoading}
+        branchesError={branchesQuery.error}
+        onRetryBranches={() => void branchesQuery.refetch()}
+        onNavigateUsers={() => router.push('/admin/users')}
+        onNavigateNewUser={() => router.push('/admin/users/new')}
+        onOpenUser={(userId) => router.push(`/admin/users/${userId}`)}
+        onNavigateRbac={() => router.push('/admin/rbac')}
+        onNavigateFacilities={() => router.push('/admin/facilities')}
+        onNavigateTemplates={() => router.push('/admin/templates')}
+        onNavigateCatalogs={() => router.push('/admin/catalogs')}
+        onNavigateRecords={() => router.push('/admin/records')}
+      />
+    );
+  }
+
   const value = (n: number | undefined) => (n === undefined ? '–' : n);
   const toUsers = () => router.push('/admin/users');
 

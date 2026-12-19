@@ -10,10 +10,11 @@ type WorkplaceFieldsProps = {
   value: WorkplaceValue;
   onChange: (next: WorkplaceValue) => void;
   errors?: Partial<Record<keyof WorkplaceValue, string>>;
+  presentation?: 'sheet' | 'dialog';
 };
 
 /** Chọn Chi nhánh công tác (backend 2 cấp: Chi nhánh & Phòng khám trực thuộc). */
-export function WorkplaceFields({ value, onChange, errors }: WorkplaceFieldsProps) {
+export function WorkplaceFields({ value, onChange, errors, presentation = 'sheet' }: WorkplaceFieldsProps) {
   const branches = useBranches();
 
   return (
@@ -21,6 +22,7 @@ export function WorkplaceFields({ value, onChange, errors }: WorkplaceFieldsProp
       <SelectField
         label="Chi nhánh"
         required
+        presentation={presentation}
         leftIcon={Building2}
         placeholder={branches.isLoading ? 'Đang tải…' : 'Chọn chi nhánh'}
         options={(branches.data ?? []).map((b) => ({

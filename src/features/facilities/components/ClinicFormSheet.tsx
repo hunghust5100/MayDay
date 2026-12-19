@@ -4,10 +4,12 @@ import { View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
 import { TextField } from '@/shared/form';
+import { useLayoutMode } from '@/shared/hooks';
 import { BottomSheet, Button, ConfirmDialog, Icon, Text, toast } from '@/shared/ui';
 
 import { useFacilityMutation } from '../hooks/useFacilityManagement';
 import type { Branch, Clinic } from '../types';
+import { ClinicFormWebModal } from './web/ClinicFormWebModal';
 
 export type ClinicFormSheetProps = {
   visible: boolean;
@@ -18,6 +20,7 @@ export type ClinicFormSheetProps = {
 
 /** BottomSheet thêm, sửa, xóa phòng khám trực tiếp trên màn hình Cơ sở vật chất. */
 export function ClinicFormSheet({ visible, branch, clinic, onClose }: ClinicFormSheetProps) {
+  const { isDesktopWeb } = useLayoutMode();
   const { save, remove } = useFacilityMutation('clinics', clinic?.id);
   const [draftName, setDraftName] = useState<string | undefined>(undefined);
   const [error, setError] = useState('');
@@ -71,6 +74,32 @@ export function ClinicFormSheet({ visible, branch, clinic, onClose }: ClinicForm
       },
     });
   };
+
+  if (isDesktopWeb) {
+    return (
+      <ClinicFormWebModal
+        visible={visible}
+        branch={branch}
+        clinic={clinic}
+        name={name}
+        error={error}
+        isNew={isNew}
+        busy={busy}
+        savePending={save.isPending}
+        removePending={remove.isPending}
+        confirmDelete={confirmDelete}
+        onChangeName={(v) => {
+          setDraftName(v);
+          setError('');
+        }}
+        onClose={handleClose}
+        onSubmit={submit}
+        onRequestDelete={() => setConfirmDelete(true)}
+        onCancelDelete={() => setConfirmDelete(false)}
+        onConfirmDelete={handleDelete}
+      />
+    );
+  }
 
   return (
     <>

@@ -104,8 +104,8 @@ Sử dụng duy nhất hook [useLayoutMode](../src/shared/hooks/useLayoutMode.ts
 | **Prep** | Đồng bộ môi trường local (`npm ci`, `.env`, `typedRoutes`, `typecheck`, `lint`) | 🟢 Hoàn tất | 100% |
 | **Phase 0** | Nền tảng Desktop Web Shell & Shared Web UI Kit (`src/shared/ui/web/`) | 🟢 Hoàn tất | 100% |
 | **Phase 1** | Đồng bộ các màn Auth & Đổi mật khẩu trên Desktop Web (4 màn) | 🟢 Hoàn tất | 100% |
-| **Phase 2** | Admin Web — Tổng quan, Người dùng & Phân quyền RBAC (11 route) | ⬜ Chưa bắt đầu | 0% |
-| **Phase 3** | Admin Web — Cơ sở, Danh mục, Mẫu phiếu, Bệnh án & Tài khoản (10 route) | ⬜ Chưa bắt đầu | 0% |
+| **Phase 2** | Admin Web — Tổng quan, Người dùng & Phân quyền RBAC (11 route) | 🟢 Hoàn tất | 100% |
+| **Phase 3** | Admin Web — Cơ sở, Danh mục, Mẫu phiếu, Bệnh án & Tài khoản (10 route) | 🟢 Hoàn tất | 100% |
 | **Phase 4** | Bệnh nhân Web — Trang chủ, Bệnh án, Dặn dò, Đơn thuốc, XN, Thông báo, Hồ sơ (11 route) | ⬜ Chưa bắt đầu | 0% |
 | **Phase 5** | Bệnh nhân Web — Theo dõi, UAS7, AAS7, Tổn thương da & Báo động đỏ (7 route) | ⬜ Chưa bắt đầu | 0% |
 | **Phase 6** | Bệnh nhân Web — Toàn bộ Wizard Khai báo & Tái khám (11 route) | ⬜ Chưa bắt đầu | 0% |
@@ -149,70 +149,70 @@ Sử dụng duy nhất hook [useLayoutMode](../src/shared/hooks/useLayoutMode.ts
 ### Phase 2 — Admin Web: Tổng quan, Người dùng & Phân quyền RBAC
 
 #### 2.1. Tổng quan Admin
-- [ ] `/admin` → `src/features/home/screens/AdminHomeScreen.tsx`:
+- [x] `/admin` → `src/features/home/screens/AdminHomeScreen.tsx`:
   - 4 KPI `StatCard` trên 1 hàng (`lg:grid-cols-4`) kèm lối tắt điều hướng nhanh.
   - Khối **Thao tác nhanh** (6–8 card 3 cột) + bảng **Người dùng mới gần đây** / **Cơ sở hoạt động** (tận dụng dữ liệu `useUsers`, `useFacilities` đã có) giúp trang tổng quan giàu thông tin đúng chất Web Admin.
 
 #### 2.2. Quản lý Người dùng (`src/features/admin/`)
-- [ ] `/admin/users` → `AdminUsersScreen.tsx`:
+- [x] `/admin/users` → `AdminUsersScreen.tsx`:
   - `WebFilterBar` inline (Ô tìm kiếm + lọc Trạng thái dạng segmented + dropdown Vai trò + nút `Thêm mới` & `Thêm nhân viên`).
   - `WebDataTable` gồm các cột: `Người dùng (Avatar + Tên)` · `SĐT / Tài khoản` · `Vai trò` · `Đơn vị công tác` · `Trạng thái` · `Thao tác nhanh` (Xem / Sửa / Phân công / Khóa-Mở khóa).
-- [ ] `/admin/users/[id]` → `UserDetailScreen.tsx`:
+- [x] `/admin/users/[id]` → `UserDetailScreen.tsx`:
   - `WebDetailLayout` 2 cột: Trái là thẻ hồ sơ chi tiết (thông tin cá nhân, liên hệ, vị trí công tác — ẩn với Bệnh nhân/Admin theo checklist); Phải là thẻ Avatar + Trạng thái + Nhóm nút hành động (Sửa, Phân công công tác mở `WebModal`, Khóa/Mở khóa, Xóa — ẩn khóa/xóa với chính tài khoản đang đăng nhập).
-- [ ] `/admin/users/new` & `/admin/users/new-staff` → `UserCreateScreen.tsx`:
+- [x] `/admin/users/new` & `/admin/users/new-staff` → `UserCreateScreen.tsx`:
   - Form 2 cột rõ ràng theo nhóm: *Thông tin tài khoản*, *Thông tin cá nhân*, *Vai trò & Đơn vị công tác* (chỉ hiện chi nhánh/phòng khi chọn nhân viên y tế).
-- [ ] `/admin/users/[id]/edit` → `UserEditScreen.tsx`:
+- [x] `/admin/users/[id]/edit` → `UserEditScreen.tsx`:
   - Form 2 cột có breadcrumb `Người dùng / [Tên] / Chỉnh sửa` + `WebStickyActionBar`.
-- [ ] `/admin/users/[id]/assign` → `AssignWorkplaceScreen.tsx` & `AssignWorkplaceSheet.tsx`:
+- [x] `/admin/users/[id]/assign` → `AssignWorkplaceScreen.tsx` & `AssignWorkplaceSheet.tsx`:
   - Khi mở từ `UserDetailScreen` trên Desktop Web dùng `WebModal` gọn gàng; route trực tiếp `/admin/users/[id]/assign` render card trung tâm 2 cột.
 
 #### 2.3. Phân quyền RBAC (`src/features/admin/`)
-- [ ] `/admin/rbac` → `RbacScreen.tsx`:
+- [x] `/admin/rbac` → `RbacScreen.tsx`:
   - Tab ngang chuẩn mockup (`Vai trò` | `Quyền hạn`) + nút CTA tạo mới theo tab.
   - Tab `Vai trò`: Bảng/Lưới hiển thị cây vai trò, mô tả, số lượng quyền, thao tác Xem/Sửa quyền.
   - Tab `Quyền hạn`: Thanh lọc nhóm quyền + tìm kiếm inline + `WebDataTable` quyền hạn.
   - **Lưu ý API (`api-docs.json` & Excel mục #9):** Kiểm tra xử lý lỗi/fallback khi `GET /api/v1/permissions` chưa truyền `permission_group`/`keyword` (tránh crash UI nếu BE còn trả HTTP 500; truyền params hợp lệ hoặc hiển thị thông báo rõ ràng kèm nút thử lại).
-- [ ] `/admin/roles/new` → `RoleCreateScreen.tsx`: Form 2 cột + chọn vai trò cha.
-- [ ] `/admin/roles/[id]` → `RoleDetailScreen.tsx`: Bố cục 2 cột — Trái: thông tin vai trò (sửa tên/mô tả, xóa); Phải: ma trận checkbox gán/thu hồi quyền theo nhóm (`permission_group`) với nút tìm kiếm nhanh quyền.
-- [ ] `/admin/permissions/new` & `/admin/permissions/[id]` → `PermissionFormScreen.tsx`: Form gọn chuẩn web kèm breadcrumb về `Phân quyền`.
+- [x] `/admin/roles/new` → `RoleCreateScreen.tsx`: Form 2 cột + chọn vai trò cha.
+- [x] `/admin/roles/[id]` → `RoleDetailScreen.tsx`: Bố cục 2 cột — Trái: thông tin vai trò (sửa tên/mô tả, xóa); Phải: ma trận checkbox gán/thu hồi quyền theo nhóm (`permission_group`) với nút tìm kiếm nhanh quyền.
+- [x] `/admin/permissions/new` & `/admin/permissions/[id]` → `PermissionFormScreen.tsx`: Form gọn chuẩn web kèm breadcrumb về `Phân quyền`.
 
-- [ ] **DoD Phase 2**: Khớp checklist mục 1–9 trong sheet `Màn Admin`; `typecheck` & `lint` pass.
+- [x] **DoD Phase 2**: Khớp checklist mục 1–9 trong sheet `Màn Admin`; `typecheck` & `lint` pass.
 
 ---
 
 ### Phase 3 — Admin Web: Cơ sở vật chất, Danh mục, Mẫu phiếu khám, Bệnh án & Tài khoản
 
 #### 3.1. Cơ sở vật chất (`src/features/facilities/`)
-- [ ] `/admin/facilities` → `FacilitiesScreen.tsx`:
+- [x] `/admin/facilities` → `FacilitiesScreen.tsx`:
   - `WebFilterBar` (Tìm kiếm + Trạng thái hoạt động + nút `+ Thêm chi nhánh`).
   - Bố cục **Master-Detail 2 cột** (hoặc bảng chi nhánh mở rộng hàng): Trái là danh sách Chi nhánh (tên, địa chỉ, SĐT, badge số phòng khám, trạng thái); Phải là chi tiết chi nhánh đang chọn + bảng **Phòng khám trực thuộc** có nút `+ Thêm phòng`, Sửa, Xóa bằng `WebModal`.
-- [ ] `/admin/facilities/[kind]/[id]` → `FacilityDetailScreen.tsx`: Form 2 cột tạo/sửa Chi nhánh hoặc Phòng khám kèm breadcrumb.
+- [x] `/admin/facilities/[kind]/[id]` → `FacilityDetailScreen.tsx`: Form 2 cột tạo/sửa Chi nhánh hoặc Phòng khám kèm breadcrumb.
 
 #### 3.2. Danh mục y khoa (`src/features/catalogs/`)
-- [ ] `/admin/catalogs` → `CatalogsScreen.tsx`:
+- [x] `/admin/catalogs` → `CatalogsScreen.tsx`:
   - Tab ngang 3 mục: `Thuốc` (`/api/v1/medicines`) · `Loại xét nghiệm` (`/api/v1/test-types`) · `Đặc điểm sẩn phù` (`/api/v1/wheal-characteristics`).
   - Mỗi tab hiển thị `WebFilterBar` + `WebDataTable` + nút `+ Thêm mới` mở `WebModal` thêm/sửa trực tiếp không mất ngữ cảnh.
 
 #### 3.3. Bộ tạo mẫu phiếu khám động (`src/features/dynamic-form/`)
-- [ ] `/admin/templates` → `TemplatesScreen.tsx`:
+- [x] `/admin/templates` → `TemplatesScreen.tsx`:
   - `WebFilterBar` (Tìm kiếm + lọc Trạng thái + nút `+ Tạo mẫu phiếu`).
   - `WebDataTable`: Tên mẫu, mô tả, phiên bản, trạng thái, ngày cập nhật, thao tác (Thiết kế / Sửa thông tin). Giữ đúng quy tắc Excel mục #13: không hiện ID thô và không đặt nút xóa ngoài danh sách.
-- [ ] `/admin/templates/new` & `/admin/templates/[id]/edit` → `TemplateFormScreen.tsx`: Form thông tin mẫu chuẩn web 2 cột.
-- [ ] `/admin/templates/[id]` → `TemplateDetailScreen.tsx`:
+- [x] `/admin/templates/new` & `/admin/templates/[id]/edit` → `TemplateFormScreen.tsx`: Form thông tin mẫu chuẩn web 2 cột.
+- [x] `/admin/templates/[id]` → `TemplateDetailScreen.tsx`:
   - Bố cục **Builder 2–3 cột chuyên nghiệp trên Desktop Web**:
     - Header tóm tắt mẫu gọn (tên, phiên bản, trạng thái, nút `Sửa thông tin`, nút `Xem thử (Preview)` mở `WebModal` rộng, nút xóa mẫu).
     - Cột trái: Cây **Phần (Sections)** & **Câu hỏi (Questions)** dạng outline có số thứ tự (`1.1`, `1.2`…), nút `+ Thêm phần` / `+ Thêm câu hỏi`.
     - Cột phải (Inspector): Chỉnh sửa trực tiếp **Nội dung câu hỏi**, **Cài đặt**, **Rẽ nhánh (Branching)** và **Danh sách lựa chọn** (nhấn Enter thêm nhanh, bật/tắt Yêu cầu ảnh, sắp xếp lên/xuống, xóa) mà không phải nhảy qua lại quá nhiều màn hình.
 
 #### 3.4. Hồ sơ bệnh án phía Admin (`src/features/medical-records/`)
-- [ ] `/admin/records` → `RecordsScreen.tsx`: `WebFilterBar` (Tìm kiếm, loại `CAP`/`MAN`, trạng thái) + `WebDataTable` bệnh án + nút `+ Tạo bệnh án`.
-- [ ] `/admin/records/new` → `MedicalRecordCreateScreen.tsx`: Form 2 cột chọn bệnh nhân, loại bệnh án, mẫu phiếu động (nếu có).
-- [ ] `/admin/records/[id]` → `MedicalRecordDetailScreen.tsx`: Bố cục 2 cột (thông tin hành chính + câu trả lời/tóm tắt bên trái, trạng thái/thao tác xóa bên phải). *(Lưu ý: component này dùng chung Admin/Bệnh nhân/Bác sĩ — chỉ kích hoạt WebView riêng khi role là `admin` hoặc `patient`, giữ nguyên `doctor` nếu bác sĩ có luồng riêng).*
+- [x] `/admin/records` → `RecordsScreen.tsx`: `WebFilterBar` (Tìm kiếm, loại `CAP`/`MAN`, trạng thái) + `WebDataTable` bệnh án + nút `+ Tạo bệnh án`.
+- [x] `/admin/records/new` → `MedicalRecordCreateScreen.tsx`: Form 2 cột chọn bệnh nhân, loại bệnh án, mẫu phiếu động (nếu có).
+- [x] `/admin/records/[id]` → `MedicalRecordDetailScreen.tsx`: Bố cục 2 cột (thông tin hành chính + câu trả lời/tóm tắt bên trái, trạng thái/thao tác xóa bên phải). *(Lưu ý: component này dùng chung Admin/Bệnh nhân/Bác sĩ — chỉ kích hoạt WebView riêng khi role là `admin` hoặc `patient`, giữ nguyên `doctor` nếu bác sĩ có luồng riêng).*
 
 #### 3.5. Tài khoản Admin (`src/features/profile/`)
-- [ ] `/admin/account` → `AccountScreen.tsx`: Bố cục 2 cột (thẻ hồ sơ & avatar đổi/xóa ảnh bên trái; thẻ bảo mật Đổi mật khẩu & Đăng xuất bên phải; không hiện Vị trí công tác đối với Admin).
+- [x] `/admin/account` → `AccountScreen.tsx`: Bố cục 2 cột (thẻ hồ sơ & avatar đổi/xóa ảnh bên trái; thẻ bảo mật Đổi mật khẩu & Đăng xuất bên phải; không hiện Vị trí công tác đối với Admin).
 
-- [ ] **DoD Phase 3**: Khớp đủ 19/19 mục sheet `Màn Admin`; toàn bộ phân hệ Admin dùng mượt trên Desktop Web.
+- [x] **DoD Phase 3**: Khớp đủ 19/19 mục sheet `Màn Admin`; toàn bộ phân hệ Admin dùng mượt trên Desktop Web.
 
 ---
 
@@ -336,3 +336,5 @@ Các điểm đã xác nhận trong `API/công_việc_hiện_tại/api-docs.json
 | 2026-12-18 | Prep | Đọc tài liệu dự án, đồng bộ `node_modules` (`npm ci`), `.env`, xóa cache `typedRoutes` cũ, lập kế hoạch triển khai | `npm run typecheck` pass (0 lỗi), `npm run lint` pass (0 lỗi, 0 cảnh báo) |
 | 2026-12-19 | Phase 0 | Xây dựng Desktop Web UI Kit tại `src/shared/ui/web/` (`DesktopAppShell`, `WebPageHeader`, `WebDataTable`, `WebFilterBar`, `WebDetailLayout`, `WebModal`, `WebSideDrawer`, `WebStickyActionBar`, `WebStatusPill`), tạo `AdminWebShell` (8 mục) & `PatientWebShell` (13 mục + badge thông báo/nháp) và tích hợp vào layout Admin & Bệnh nhân (ẩn Bottom TabBar khi `isDesktopWeb`) | `npm run typecheck` pass (0 lỗi), `npm run lint` pass (0 lỗi, 0 cảnh báo) |
 | 2026-12-19 | Phase 1 | Mở rộng `LoginWebLayout` (`badgeLabel`, `size: 'default' \| 'wide'`, `backAction`, `useId()` cho gradient), tạo `SignupWebView`, `ForgotPasswordWebView`, `ResetPasswordWebView`, `ChangePasswordWebView` và gắn nhánh `if (isDesktopWeb)` cho 4 màn; bọc `/change-password` bằng `AdminWebShell`/`PatientWebShell` theo vai trò và đồng bộ `matchPrefixes` Sidebar | `npm run typecheck` pass (0 lỗi), `npm run lint` pass (0 lỗi, 0 cảnh báo) |
+| 2026-12-19 | Phase 2 | Bổ sung `adminApi.staffList`, fallback `keyword: '%'` cho `adminApi.permissions`, `useStaffList`, `useToggleUserActive`, `useUpdateRole`; tạo `AdminHomeWebView`, `AdminUsersWebView`, `UserDetailWebView`, `UserCreateWebView`, `UserEditWebView`, `AssignWorkplaceWebModal`, `AssignWorkplaceWebView`, `RbacWebView`, `RoleCreateWebView`, `RoleDetailWebView`, `PermissionFormWebView` và gắn nhánh `isDesktopWeb` cho toàn bộ 10 màn hình + `AssignWorkplaceSheet` (giữ nguyên 100% Mobile) | `npm run typecheck` pass (0 lỗi), `npm run lint` pass (0 lỗi, 0 cảnh báo) |
+| 2026-12-19 | Phase 3 | Tạo `FacilitiesWebView`, `FacilityDetailWebView`, `ClinicFormWebModal`, `CatalogsWebView`, `TemplatesWebView`, `TemplateFormWebView`, `TemplateDetailWebView` (Builder 2 cột + Inspector), `TemplatePreviewWebModal`, `AdminRecordsWebView`, `AdminRecordCreateWebView`, `AdminRecordDetailWebView`, `AdminAccountWebView`, `AvatarPickerWebModal`; gắn nhánh `isDesktopWeb` cho `FacilitiesScreen`, `FacilityDetailScreen`, `ClinicFormSheet`, `CatalogsScreen`, `TemplatesScreen`, `TemplateFormScreen`, `TemplateDetailScreen` và gắn nhánh `isDesktopWeb && group === 'admin'` cho `RecordsScreen`, `MedicalRecordCreateScreen`, `MedicalRecordDetailScreen`, `AccountScreen` (giữ nguyên 100% Mobile, Doctor & Patient) | `npm run typecheck` pass (0 lỗi), `npm run lint` pass (0 lỗi, 0 cảnh báo) |

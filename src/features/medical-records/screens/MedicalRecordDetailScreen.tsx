@@ -26,7 +26,7 @@ import {
 import { QuestionImageField, useRecordImages } from '@/features/media';
 import { useOnline } from '@/core/providers';
 import { SwitchField, TextField } from '@/shared/form';
-import { useUnsavedChangesGuard } from '@/shared/hooks';
+import { useLayoutMode, useUnsavedChangesGuard } from '@/shared/hooks';
 import {
   AppHeader,
   Badge,
@@ -49,6 +49,7 @@ import { canFill, serializeAnswers } from '@/shared/utils/clinical-form';
 import { formatDate, formatDateTime } from '@/shared/utils';
 
 import { saveRecordImages, visibleRecordImages } from '../api/record-media';
+import { AdminRecordDetailWebFallback, AdminRecordDetailWebView } from '../components/web/AdminRecordDetailWebView';
 import { useRecord, useRecordMutations } from '../hooks/useRecords';
 import { recordUpdateSchema } from '../schemas';
 import type { MedicalRecord, RecordAnswer, RecordSummary } from '../types';
@@ -207,6 +208,7 @@ function DetailBody({
   answers: RecordAnswer[];
   template?: ClinicalTemplate;
 }) {
+  const { isDesktopWeb } = useLayoutMode();
   const router = useRouter();
   const online = useOnline();
   const { user } = useSession();
@@ -417,6 +419,105 @@ function DetailBody({
     mutations.upsertAllergyContext.isPending ||
     mutations.upsertInfectionStatus.isPending ||
     mutations.upsertPreviousEpisodes.isPending;
+
+  if (isDesktopWeb && isAdmin) {
+    return (
+      <AdminRecordDetailWebView
+        record={record}
+        summary={summary}
+        template={template}
+        contextLabels={CONTEXT_LABELS}
+        actor={actor}
+        editable={editable}
+        online={online}
+        doctor={doctor}
+        isAdmin={isAdmin}
+        busy={busy}
+        values={values}
+        onChangeValues={setValues}
+        errors={errors}
+        linkedImagesLoading={linkedImages.loading}
+        images={images}
+        onChangeImage={(questionId, next) =>
+          setImages((prev) => ({ ...prev, [questionId]: next }))
+        }
+        saveAnswersPending={mutations.saveAnswers.isPending}
+        onSaveAnswers={() => {
+          void (async () => {
+            try {
+              if (await saveAnswers()) toast.success('Đã lưu câu trả lời.');
+            } catch (e) {
+              toast.error(getErrorMessage(e));
+            }
+          })();
+        }}
+        instructions={instructions}
+        onChangeInstructions={setInstructions}
+        confirm={confirm}
+        onOpenConfirm={setConfirm}
+        onCloseConfirm={() => setConfirm(null)}
+        onRunConfirm={() => void runConfirm()}
+        editModal={editModal}
+        onOpenEditModal={openEditModal}
+        onCloseEditModal={() => setEditModal(null)}
+        onSaveContextModal={() => void saveContextModal()}
+        contextModalState={{
+          primaryDiag,
+          setPrimaryDiag,
+          csuSubtype,
+          setCsuSubtype,
+          suspectedTrigger,
+          setSuspectedTrigger,
+          hospitalized,
+          setHospitalized,
+          atopicHistory,
+          setAtopicHistory,
+          allergyHistory,
+          setAllergyHistory,
+          suspectedFood,
+          setSuspectedFood,
+          suspectedMedication,
+          setSuspectedMedication,
+          suspectedInsect,
+          setSuspectedInsect,
+          otherTrigger,
+          setOtherTrigger,
+          cough,
+          setCough,
+          soreThroat,
+          setSoreThroat,
+          sneezing,
+          setSneezing,
+          runnyNose,
+          setRunnyNose,
+          painfulUrination,
+          setPainfulUrination,
+          burningUrination,
+          setBurningUrination,
+          acne,
+          setAcne,
+          skinAbscess,
+          setSkinAbscess,
+          otherInfectionDetails,
+          setOtherInfectionDetails,
+          hadSimilarEpisodes,
+          setHadSimilarEpisodes,
+          previousEpisodeCount,
+          setPreviousEpisodeCount,
+          whealManifestation,
+          setWhealManifestation,
+          angioedemaManifestation,
+          setAngioedemaManifestation,
+          episodeCourse,
+          setEpisodeCourse,
+        }}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/records'))}
+        onNavigateHome={() => router.navigate('/admin')}
+        onNavigateRecords={() => router.navigate('/admin/records')}
+        confirmDialog={confirmDialog}
+      />
+    );
+  }
 
   return (
     <Screen
@@ -852,6 +953,9 @@ function DetailBody({
 }
 
 function RecordDetail({ id }: { id: number }) {
+  const { isDesktopWeb } = useLayoutMode();
+  const { user } = useSession();
+  const isAdmin = user ? getRoleGroup(user.role_id, user.role_name) === 'admin' : false;
   const router = useRouter();
   const { detail, summary, answers } = useRecord(id);
   const templateId = detail.data?.template_id;
@@ -863,6 +967,31 @@ function RecordDetail({ id }: { id: number }) {
     (needsTemplate && (answers.isLoading || template.isLoading));
 
   if (!detail.data || (needsTemplate && (!answers.data || !template.data))) {
+    if (isDesktopWeb && isAdmin) {
+      return (
+        <AdminRecordDetailWebFallback
+          title={`Bệnh án #${id}`}
+          isLoading={loading}
+          errorMessage={
+            detail.error
+              ? getErrorMessage(detail.error)
+              : template.error
+                ? getErrorMessage(template.error)
+                : 'Không tải được chi tiết bệnh án.'
+          }
+          onRetry={() => {
+            void detail.refetch();
+            if (needsTemplate) {
+              void answers.refetch();
+              void template.refetch();
+            }
+          }}
+          onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/records'))}
+          onNavigateHome={() => router.navigate('/admin')}
+          onNavigateRecords={() => router.navigate('/admin/records')}
+        />
+      );
+    }
     return (
       <Screen
         header={
@@ -908,9 +1037,23 @@ function RecordDetail({ id }: { id: number }) {
 }
 
 export function MedicalRecordDetailScreen() {
+  const { isDesktopWeb } = useLayoutMode();
+  const { user } = useSession();
+  const isAdmin = user ? getRoleGroup(user.role_id, user.role_name) === 'admin' : false;
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   if (!/^[1-9]\d*$/.test(id ?? '')) {
+    if (isDesktopWeb && isAdmin) {
+      return (
+        <AdminRecordDetailWebFallback
+          title="Chi tiết bệnh án"
+          errorMessage="Mã bệnh án không hợp lệ."
+          onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/records'))}
+          onNavigateHome={() => router.navigate('/admin')}
+          onNavigateRecords={() => router.navigate('/admin/records')}
+        />
+      );
+    }
     return (
       <Screen
         header={

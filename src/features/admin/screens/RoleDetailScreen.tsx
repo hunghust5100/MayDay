@@ -5,6 +5,7 @@ import { ScrollView, View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
 import { CheckboxGroup } from '@/shared/form';
+import { useLayoutMode } from '@/shared/hooks';
 import {
   AppHeader,
   BottomSheet,
@@ -24,6 +25,8 @@ import {
   toast,
 } from '@/shared/ui';
 import { formatDate } from '@/shared/utils';
+
+import { RoleDetailWebView } from '../components/web/RoleDetailWebView';
 
 import {
   roleTitle,
@@ -104,6 +107,7 @@ function AssignSheet({ roleId, assigned, visible, onClose }: { roleId: number; a
 /** roleperm01–03 — Xem quyền của vai trò, cấp thêm, thu hồi. */
 export function RoleDetailScreen() {
   const router = useRouter();
+  const { isDesktopWeb } = useLayoutMode();
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const { data: roles } = useRoles();
   const { data: granted, isLoading, error, refetch } = useRolePermissions(id);
@@ -112,6 +116,24 @@ export function RoleDetailScreen() {
   const [revoking, setRevoking] = useState<RolePermission | null>(null);
 
   const role = roles?.find((r) => r.id === id);
+
+  if (isDesktopWeb) {
+    return (
+      <RoleDetailWebView
+        roleId={id}
+        role={role}
+        rolesLoaded={Boolean(roles)}
+        granted={granted}
+        grantedLoading={isLoading}
+        grantedError={error}
+        onRetryGranted={() => void refetch()}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/rbac'))}
+        onNavigateHome={() => router.navigate('/admin')}
+        onNavigateRbac={() => router.navigate('/admin/rbac')}
+        onDeletedRole={() => router.replace('/admin/rbac')}
+      />
+    );
+  }
 
   return (
     <Screen header={<AppHeader title={role ? roleTitle(role) : 'Vai trò'} onBack={() => router.canGoBack() ? router.back() : router.replace('/admin/rbac')} />}>

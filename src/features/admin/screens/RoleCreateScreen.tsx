@@ -3,15 +3,17 @@ import { ShieldCheck, Tag } from 'lucide-react-native';
 
 import { applyFieldErrors } from '@/core/api';
 import { FormField, TextField, useZodForm } from '@/shared/form';
-import { useUnsavedChangesGuard } from '@/shared/hooks';
+import { useLayoutMode, useUnsavedChangesGuard } from '@/shared/hooks';
 import { AppHeader, Button, Card, Screen, toast } from '@/shared/ui';
 
+import { RoleCreateWebView } from '../components/web/RoleCreateWebView';
 import { useCreateRole } from '../hooks/useRbac';
 import { roleSchema } from '../schemas';
 
 /** role01 — Tạo vai trò mới. */
 export function RoleCreateScreen() {
   const router = useRouter();
+  const { isDesktopWeb } = useLayoutMode();
   const create = useCreateRole();
   const form = useZodForm(roleSchema, { defaultValues: { name: '', display_name: '', description: '' } });
   const { control } = form;
@@ -30,6 +32,21 @@ export function RoleCreateScreen() {
       },
     ),
   );
+
+  if (isDesktopWeb) {
+    return (
+      <RoleCreateWebView
+        control={control}
+        isDirty={form.formState.isDirty}
+        isPending={create.isPending}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/rbac'))}
+        onNavigateHome={() => router.navigate('/admin')}
+        onNavigateRbac={() => router.navigate('/admin/rbac')}
+        onSubmit={() => void submit()}
+        confirmDialog={confirmDialog}
+      />
+    );
+  }
 
   return (
     <Screen

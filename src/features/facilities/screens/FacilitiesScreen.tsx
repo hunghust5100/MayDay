@@ -6,6 +6,7 @@ import { RefreshControl, ScrollView, View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
 import { SearchBar } from '@/shared/form';
+import { useLayoutMode } from '@/shared/hooks';
 import {
   BottomSheet,
   Button,
@@ -22,6 +23,7 @@ import {
 
 import { BranchCard } from '../components/BranchCard';
 import { ClinicFormSheet } from '../components/ClinicFormSheet';
+import { FacilitiesWebView } from '../components/web/FacilitiesWebView';
 import { useBranches } from '../hooks/useFacilities';
 import type { Branch, Clinic } from '../types';
 
@@ -41,6 +43,7 @@ function isActiveToStatus(isActive: boolean | undefined): StatusFilter {
 
 /** Quản lý cơ sở vật chất: danh sách Chi nhánh kèm Phòng khám trực thuộc. */
 export function FacilitiesScreen() {
+  const { isDesktopWeb } = useLayoutMode();
   const router = useRouter();
   const queryClient = useQueryClient();
 
@@ -67,6 +70,28 @@ export function FacilitiesScreen() {
     setIsActiveFilter(statusToIsActive(draftStatus));
     setFilterOpen(false);
   };
+
+  if (isDesktopWeb) {
+    return (
+      <FacilitiesWebView
+        search={search}
+        onSearchChange={setSearch}
+        onSearch={setKeyword}
+        isActiveFilter={isActiveFilter}
+        onChangeActiveFilter={setIsActiveFilter}
+        branches={items}
+        isLoading={branches.isLoading}
+        error={branches.error}
+        onRetry={() => void branches.refetch()}
+        onNavigateHome={() => router.navigate('/admin')}
+        onAddBranch={() => router.push('/admin/facilities/branches/new')}
+        onEditBranch={(branchId) => router.push(`/admin/facilities/branches/${branchId}`)}
+        clinicModal={clinicModal}
+        onOpenClinicModal={(branch, clinic) => setClinicModal({ branch, clinic })}
+        onCloseClinicModal={() => setClinicModal(null)}
+      />
+    );
+  }
 
   return (
     <Screen

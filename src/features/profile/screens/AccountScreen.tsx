@@ -22,12 +22,14 @@ import { getRoleGroup, ROLE_GROUP_LABELS, useSession } from '@/core/auth';
 import { useLogout } from '@/features/auth';
 import { useBranches } from '@/features/facilities';
 import { APP_NAME } from '@/shared/constants';
+import { useLayoutMode } from '@/shared/hooks';
 import { shadowStyle } from '@/shared/theme';
 import { Avatar, Badge, Button, Card, ConfirmDialog, Divider, Icon, Screen, Text } from '@/shared/ui';
 import { formatPhone } from '@/shared/utils';
 
 import { AvatarPickerSheet } from '../components/AvatarPickerSheet';
 import { MenuItem } from '../components/MenuItem';
+import { AdminAccountWebView } from '../components/web/AdminAccountWebView';
 import { useEmployeeProfile, useUpdateAvatar } from '../hooks/useProfile';
 
 function SectionHeading({ icon, title }: { icon: LucideIcon; title: string }) {
@@ -41,6 +43,7 @@ function SectionHeading({ icon, title }: { icon: LucideIcon; title: string }) {
 
 /** Tab "Tài khoản" — dùng chung cho bệnh nhân, nhân viên y tế và admin. */
 export function AccountScreen() {
+  const { isDesktopWeb } = useLayoutMode();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const auth = useSession();
@@ -56,6 +59,29 @@ export function AccountScreen() {
   if (auth.status !== 'signedIn') return null;
 
   const { user } = auth;
+
+  if (isDesktopWeb && group === 'admin') {
+    return (
+      <AdminAccountWebView
+        user={user}
+        roleLabel={ROLE_GROUP_LABELS[group]}
+        avatarPending={updateAvatar.isPending}
+        logoutPending={logout.isPending}
+        confirmingLogout={confirming}
+        onOpenLogout={() => setConfirming(true)}
+        onCloseLogout={() => setConfirming(false)}
+        onConfirmLogout={() => logout.mutate()}
+        avatarModalOpen={avatarSheet}
+        onOpenAvatarModal={() => setAvatarSheet(true)}
+        onCloseAvatarModal={() => setAvatarSheet(false)}
+        onSelectAvatar={(file) => updateAvatar.mutate(file)}
+        onNavigateHome={() => router.navigate('/admin')}
+        onChangePassword={() => router.push('/change-password')}
+        appVersion={Constants.expoConfig?.version ?? '1.0.0'}
+      />
+    );
+  }
+
   const branchId = employee.data?.branch_id;
   const branchName = branchId
     ? (branches.data?.find((b) => b.id === branchId)?.name ?? `Chi nhánh #${branchId}`)

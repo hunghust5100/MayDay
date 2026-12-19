@@ -3,15 +3,17 @@ import { useState } from 'react';
 
 import { getErrorMessage } from '@/core/api';
 import { getRoleGroup } from '@/core/auth';
-import { useUnsavedChangesGuard } from '@/shared/hooks';
+import { useLayoutMode, useUnsavedChangesGuard } from '@/shared/hooks';
 import { AppHeader, Button, Card, ErrorState, Screen, Spinner, Text, toast } from '@/shared/ui';
 
+import { AssignWorkplaceWebFallback, AssignWorkplaceWebView } from '../components/web/AssignWorkplaceWebView';
 import { WorkplaceFields, type WorkplaceValue } from '../components/WorkplaceFields';
 import { useAssignUser, useUser } from '../hooks/useUsers';
 import { isPatientDetail, type Staff } from '../types';
 
 function AssignForm({ staff }: { staff: Staff }) {
   const router = useRouter();
+  const { isDesktopWeb } = useLayoutMode();
   const assign = useAssignUser(staff.user_id);
   const [value, setValue] = useState<WorkplaceValue>({
     branch_id: staff.branch_id,
@@ -39,6 +41,28 @@ function AssignForm({ staff }: { staff: Staff }) {
       },
     );
   };
+
+  if (isDesktopWeb) {
+    return (
+      <AssignWorkplaceWebView
+        staff={staff}
+        value={value}
+        onChange={(next) => {
+          setValue(next);
+          setErrors({});
+        }}
+        errors={errors}
+        dirty={dirty}
+        isPending={assign.isPending}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/users'))}
+        onNavigateHome={() => router.navigate('/admin')}
+        onNavigateUsers={() => router.navigate('/admin/users')}
+        onNavigateUserDetail={() => router.replace(`/admin/users/${staff.user_id}`)}
+        onSubmit={submit}
+        confirmDialog={confirmDialog}
+      />
+    );
+  }
 
   return (
     <Screen header={<AppHeader title="Phân công công tác" onBack={() => router.back()} />}>
@@ -69,8 +93,34 @@ function AssignForm({ staff }: { staff: Staff }) {
 /** admin06 — Phân công / điều chuyển chi nhánh công tác cho nhân viên. */
 export function AssignWorkplaceScreen() {
   const router = useRouter();
+  const { isDesktopWeb } = useLayoutMode();
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const { data: user, isLoading, error, refetch } = useUser(id);
+
+  const nonStaff =
+    Boolean(user) &&
+    (getRoleGroup(user!.role_id, user!.role_name) !== 'staff' ||
+      user!.profile === null ||
+      isPatientDetail(user!) ||
+      !('branch_id' in user!.profile));
+
+  if (isDesktopWeb && (isLoading || !user || nonStaff)) {
+    return (
+      <AssignWorkplaceWebFallback
+        isLoading={isLoading}
+        errorTitle={nonStaff ? 'Không thể phân công' : undefined}
+        errorDescription={
+          nonStaff
+            ? 'Chỉ nhân viên y tế mới có phân công công tác.'
+            : getErrorMessage(error)
+        }
+        onRetry={() => (nonStaff ? router.back() : void refetch())}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/users'))}
+        onNavigateHome={() => router.navigate('/admin')}
+        onNavigateUsers={() => router.navigate('/admin/users')}
+      />
+    );
+  }
 
   if (isLoading) return <Spinner className="mt-10" />;
   if (!user) return <ErrorState description={getErrorMessage(error)} onRetry={() => refetch()} />;

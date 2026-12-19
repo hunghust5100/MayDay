@@ -4,6 +4,7 @@ import { Fragment, useState } from 'react';
 import { View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
+import { useLayoutMode } from '@/shared/hooks';
 import {
   Button,
   Card,
@@ -18,6 +19,7 @@ import {
   Spinner,
 } from '@/shared/ui';
 
+import { RbacWebView } from '../components/web/RbacWebView';
 import { roleTitle, usePermissions, useRoles } from '../hooks/useRbac';
 
 type Tab = 'roles' | 'permissions';
@@ -91,7 +93,21 @@ function PermissionsList() {
 /** Tab "Phân quyền": vai trò (role01–02) và quyền hạn (perm01–04). */
 export function RbacScreen() {
   const router = useRouter();
+  const { isDesktopWeb } = useLayoutMode();
   const [tab, setTab] = useState<Tab>('roles');
+
+  if (isDesktopWeb) {
+    return (
+      <RbacWebView
+        tab={tab}
+        onTabChange={setTab}
+        onNavigateHome={() => router.navigate('/admin')}
+        onCreateRole={() => router.push('/admin/roles/new')}
+        onOpenRole={(roleId) => router.push(`/admin/roles/${roleId}`)}
+        onOpenPermission={(permId) => router.push(`/admin/permissions/${permId}`)}
+      />
+    );
+  }
 
   return (
     <Screen

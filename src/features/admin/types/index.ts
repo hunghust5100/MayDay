@@ -15,6 +15,14 @@ export type Staff = {
   created_at: string;
 };
 
+export type AdminStaffSummary = {
+  person_id: number;
+  full_name: string;
+  phone: string;
+  branch_id: number | null;
+  branch_name: string | null;
+};
+
 export type UserListItem = {
   user_id: number;
   person_id?: number;
