@@ -2,10 +2,12 @@ import { useRouter, type Href } from 'expo-router';
 import { Check, ChevronRight } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 
+import { useLayoutMode } from '@/shared/hooks';
 import { Button, Icon, Screen, Text } from '@/shared/ui';
 import { cn } from '@/shared/utils';
 
 import { StepProgressHeader } from '../components/StepProgressHeader';
+import { AcuteMapWebView } from '../components/web/AcuteMapWebView';
 import { usePatientIntake } from '../store/PatientIntakeContext';
 
 export const ACUTE_SECTIONS = [
@@ -23,7 +25,8 @@ export const ACUTE_SECTIONS = [
 /** Màn A.map (Slide 7 giữa): Bản đồ 9 phần khai báo mày đay cấp có tiến độ tự lưu. */
 export function AcuteMapScreen() {
   const router = useRouter();
-  const { draft, setLastRoute } = usePatientIntake();
+  const { isDesktopWeb } = useLayoutMode();
+  const { draft, lastSavedAt, setLastRoute } = usePatientIntake();
   const doneSet = new Set(draft.acute.completedSteps);
   const nextItem = ACUTE_SECTIONS.find((s) => !doneSet.has(s.id)) ?? ACUTE_SECTIONS[0];
   const progress = Math.max(doneSet.size / ACUTE_SECTIONS.length, 0.08);
@@ -33,6 +36,21 @@ export function AcuteMapScreen() {
     setLastRoute(target);
     router.push(target as Href);
   };
+
+  if (isDesktopWeb) {
+    return (
+      <AcuteMapWebView
+        sections={ACUTE_SECTIONS}
+        completedSteps={draft.acute.completedSteps}
+        nextStep={nextItem}
+        progress={progress}
+        lastSavedAt={lastSavedAt}
+        onOpenStep={openStep}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/patient'))}
+        onNavigateHome={() => router.replace('/patient')}
+      />
+    );
+  }
 
   return (
     <Screen

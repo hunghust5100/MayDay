@@ -4,12 +4,14 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { ImagePickerField } from '@/shared/form';
+import { useLayoutMode } from '@/shared/hooks';
 import { Button, Card, Icon, Screen, Text, toast } from '@/shared/ui';
 import { cn } from '@/shared/utils';
 
 import { LesionTypeIllustration } from '../components/LesionTypeIllustration';
 import { SelectableOptionCard } from '../components/SelectableOptionCard';
 import { StepProgressHeader } from '../components/StepProgressHeader';
+import { ClassifyStepWebView } from '../components/web/ClassifyStepWebView';
 import { usePatientIntake } from '../store/PatientIntakeContext';
 import type { LesionKind, WhealDurationChoice } from '../types';
 
@@ -40,7 +42,8 @@ const DURATION_CHOICES: { value: WhealDurationChoice; label: string }[] = [
 /** Bước 2/4 (Slide 5): Phân biệt loại tổn thương, tải ảnh dùng chung và ngưỡng 6 tuần. */
 export function ClassifyStepScreen() {
   const router = useRouter();
-  const { draft, patchClassify, patchChronic, setLastRoute } = usePatientIntake();
+  const { isDesktopWeb } = useLayoutMode();
+  const { draft, lastSavedAt, patchClassify, patchChronic, setLastRoute } = usePatientIntake();
   const [subStep, setSubStep] = useState<1 | 2 | 3>(1);
 
   const { lesionKind, photos, over6Weeks, whealDuration, branch } = draft.classify;
@@ -89,6 +92,32 @@ export function ClassifyStepScreen() {
       : subStep === 2
         ? { label: 'BƯỚC 2/4 · ẢNH TỔN THƯƠNG', progress: 0.55, refTag: 'Dùng lại Bước 3' }
         : { label: 'BƯỚC 2/4 · PHÂN NHÁNH 6 TUẦN', progress: 0.65, refTag: 'APP' };
+
+  if (isDesktopWeb) {
+    return (
+      <ClassifyStepWebView
+        subStep={subStep}
+        lesionChoices={LESION_CHOICES}
+        durationChoices={DURATION_CHOICES}
+        lesionKind={lesionKind}
+        photos={photos}
+        over6Weeks={over6Weeks}
+        whealDuration={whealDuration}
+        branch={branch}
+        lastSavedAt={lastSavedAt}
+        onSelectSubStep={setSubStep}
+        onSelectLesionKind={(next) => patchClassify({ lesionKind: next })}
+        onChangePhotos={(nextPhotos) => patchClassify({ photos: nextPhotos })}
+        onSelectOver6Weeks={(nextOver6) =>
+          patchClassify({ over6Weeks: nextOver6, branch: nextOver6 ? 'MAN' : 'CAP' })
+        }
+        onSelectWhealDuration={(nextDuration) => patchClassify({ whealDuration: nextDuration })}
+        onBack={handleBack}
+        onNext={handleNext}
+        onNavigateHome={() => router.replace('/patient')}
+      />
+    );
+  }
 
   return (
     <Screen

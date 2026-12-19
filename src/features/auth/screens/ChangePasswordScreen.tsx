@@ -74,7 +74,7 @@ export function ChangePasswordScreen() {
     });
   });
 
-  if (isDesktopWeb) {
+  if (isDesktopWeb && group !== 'staff') {
     return (
       <ChangePasswordWebView
         control={form.control}

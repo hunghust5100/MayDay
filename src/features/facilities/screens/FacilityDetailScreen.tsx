@@ -69,7 +69,8 @@ function FacilityForm({
         onSuccess: () => {
           allowExit();
           toast.success(isNew ? `Đã tạo ${facilityLabels[kind].toLowerCase()}.` : 'Đã cập nhật.');
-          router.back();
+          if (router.canGoBack()) router.back();
+          else router.replace('/admin/facilities');
         },
         onError: (e) => toast.error(getErrorMessage(e)),
       },
@@ -82,7 +83,8 @@ function FacilityForm({
         allowExit();
         setConfirmDelete(false);
         toast.success(`Đã xóa ${facilityLabels[kind].toLowerCase()}.`);
-        router.back();
+        if (router.canGoBack()) router.back();
+        else router.replace('/admin/facilities');
       },
       onError: (e) => {
         setConfirmDelete(false);

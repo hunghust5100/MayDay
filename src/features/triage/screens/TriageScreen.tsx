@@ -210,9 +210,8 @@ export function TriageScreen() {
             `Vui lòng bật GPS trên điện thoại và đọc rõ địa chỉ hiện tại cho tổng đài ${emergencyPhone}.`,
           )
         }
-        onNavigateSignIn={async () => {
-          const target = await resolvePostTriageRoute();
-          router.push(target === '/(auth)/identify' ? '/(auth)/identify' : '/(auth)/login');
+        onNavigateSignIn={() => {
+          router.push('/(auth)/login');
         }}
         onNavigateHome={() => router.navigate('/patient')}
       />

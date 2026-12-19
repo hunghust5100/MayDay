@@ -343,11 +343,22 @@ export const adminApi = {
       return page.items.map(normalizePermission);
     } catch (err) {
       if (isServerNullKeywordBug(err)) {
-        const page = await api.getPage<Record<string, unknown>>('/permissions', {
-          query: { ...query, keyword: '%' },
-          signal,
-        });
-        return page.items.map(normalizePermission);
+        try {
+          const page = await api.getPage<Record<string, unknown>>('/permissions', {
+            query: { ...query, keyword: '%' },
+            signal,
+          });
+          return page.items.map(normalizePermission);
+        } catch (err2) {
+          if (isServerNullKeywordBug(err2)) {
+            const page = await api.getPage<Record<string, unknown>>('/permissions', {
+              query: { ...query, keyword: '%', permission_group: '%' },
+              signal,
+            });
+            return page.items.map(normalizePermission);
+          }
+          throw err2;
+        }
       }
       throw err;
     }

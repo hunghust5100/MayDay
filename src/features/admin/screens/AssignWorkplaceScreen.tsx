@@ -35,7 +35,8 @@ function AssignForm({ staff }: { staff: Staff }) {
         onSuccess: () => {
           allowExit();
           toast.success('Đã cập nhật chi nhánh công tác.');
-          router.back();
+          if (router.canGoBack()) router.back();
+          else router.replace(`/admin/users/${staff.user_id}`);
         },
         onError: (e) => toast.error(getErrorMessage(e)),
       },
@@ -97,12 +98,21 @@ export function AssignWorkplaceScreen() {
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const { data: user, isLoading, error, refetch } = useUser(id);
 
-  const nonStaff =
-    Boolean(user) &&
-    (getRoleGroup(user!.role_id, user!.role_name) !== 'staff' ||
-      user!.profile === null ||
-      isPatientDetail(user!) ||
-      !('branch_id' in user!.profile));
+  const staffProfile: Staff | null =
+    user && getRoleGroup(user.role_id, user.role_name) === 'staff' && !isPatientDetail(user)
+      ? user.profile && 'branch_id' in user.profile
+        ? user.profile
+        : {
+            user_id: user.user_id,
+            person_id: user.person_id,
+            full_name: user.full_name,
+            gender: user.gender ?? null,
+            branch_id: null,
+            created_at: user.created_at,
+          }
+      : null;
+
+  const nonStaff = Boolean(user) && !staffProfile;
 
   if (isDesktopWeb && (isLoading || !user || nonStaff)) {
     return (
@@ -114,7 +124,13 @@ export function AssignWorkplaceScreen() {
             ? 'Chỉ nhân viên y tế mới có phân công công tác.'
             : getErrorMessage(error)
         }
-        onRetry={() => (nonStaff ? router.back() : void refetch())}
+        onRetry={() =>
+          nonStaff
+            ? router.canGoBack()
+              ? router.back()
+              : router.replace('/admin/users')
+            : void refetch()
+        }
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/users'))}
         onNavigateHome={() => router.navigate('/admin')}
         onNavigateUsers={() => router.navigate('/admin/users')}
@@ -124,12 +140,7 @@ export function AssignWorkplaceScreen() {
 
   if (isLoading) return <Spinner className="mt-10" />;
   if (!user) return <ErrorState description={getErrorMessage(error)} onRetry={() => refetch()} />;
-  if (
-    getRoleGroup(user.role_id, user.role_name) !== 'staff' ||
-    user.profile === null ||
-    isPatientDetail(user) ||
-    !('branch_id' in user.profile)
-  ) {
+  if (!staffProfile) {
     return (
       <ErrorState
         title="Không thể phân công"
@@ -139,5 +150,5 @@ export function AssignWorkplaceScreen() {
     );
   }
 
-  return <AssignForm staff={user.profile} />;
+  return <AssignForm staff={staffProfile} />;
 }

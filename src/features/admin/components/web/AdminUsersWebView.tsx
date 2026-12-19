@@ -56,6 +56,7 @@ export type AdminUsersWebViewProps = {
   filters: Pick<UserFilters, 'role_id' | 'is_active'>;
   onChangeFilters: (next: Pick<UserFilters, 'role_id' | 'is_active'>) => void;
   onResetAll: () => void;
+  onNavigateHome: () => void;
   onOpenUser: (userId: number) => void;
   onEditUser: (userId: number) => void;
   onCreateUser: () => void;
@@ -91,6 +92,7 @@ export function AdminUsersWebView({
   filters,
   onChangeFilters,
   onResetAll,
+  onNavigateHome,
   onOpenUser,
   onEditUser,
   onCreateUser,
@@ -320,7 +322,7 @@ export function AdminUsersWebView({
       >
         <View className="mx-auto w-full max-w-[1360px]">
           <WebPageHeader
-            breadcrumbs={[{ label: 'Tổng quan', onPress: () => onResetAll() }, { label: 'Người dùng' }]}
+            breadcrumbs={[{ label: 'Tổng quan', onPress: onNavigateHome }, { label: 'Người dùng' }]}
             title="Quản lý người dùng"
             subtitle="Tìm kiếm, lọc theo vai trò/trạng thái, phân công đơn vị công tác cho nhân viên và quản lý khóa tài khoản."
             badge={

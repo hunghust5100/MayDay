@@ -7,6 +7,7 @@ import { useSession } from '@/core/auth';
 import { mediaApi } from '@/features/media';
 import { useRecords } from '@/features/medical-records';
 import { TextField } from '@/shared/form';
+import { useLayoutMode } from '@/shared/hooks';
 import { Button, Card, Screen, Text, toast } from '@/shared/ui';
 import { cn, formatDate } from '@/shared/utils';
 
@@ -15,6 +16,7 @@ import { LesionPhotoCompareCard } from '../components/LesionPhotoCompareCard';
 import { NearestClinicsSheet } from '../components/NearestClinicsSheet';
 import { SelectableOptionCard } from '../components/SelectableOptionCard';
 import { StepProgressHeader } from '../components/StepProgressHeader';
+import { RiskAndAllergenWebView } from '../components/web/RiskAndAllergenWebView';
 import { evaluateRiskScreen } from '../rules/riskRules';
 import { usePatientIntake } from '../store/PatientIntakeContext';
 import type { YesNoUnknown } from '../types';
@@ -25,7 +27,7 @@ const YES_NO_UNKNOWN: { value: YesNoUnknown; label: string }[] = [
   { value: 'unknown', label: 'Không rõ' },
 ];
 
-const COMORBIDITIES: { code: string; label: string }[] = [
+export const COMORBIDITIES: { code: string; label: string }[] = [
   { code: 'asthma', label: 'Hen phế quản' },
   { code: 'copd', label: 'COPD' },
   { code: 'allergic_rhinitis', label: 'Viêm mũi dị ứng' },
@@ -77,9 +79,10 @@ function YesNoSegmented({
 /** Bước 3/4 (Slide 6): Đối chiếu ảnh, 4 nhóm dị nguyên, bệnh nền & Auto cảnh báo (dùng chung 2 nhánh). */
 export function RiskAndAllergenScreen() {
   const router = useRouter();
+  const { isDesktopWeb } = useLayoutMode();
   const auth = useSession();
   const userId = auth.status === 'signedIn' ? (auth.user.person_id ?? auth.user.user_id) : undefined;
-  const { draft, patchRisk, patchChronic, setLastRoute } = usePatientIntake();
+  const { draft, lastSavedAt, patchRisk, patchChronic, setLastRoute } = usePatientIntake();
   const [subStep, setSubStep] = useState<1 | 2 | 3>(1);
   const [clinicsOpen, setClinicsOpen] = useState(false);
 
@@ -175,6 +178,56 @@ export function RiskAndAllergenScreen() {
       };
     });
   };
+
+  if (isDesktopWeb) {
+    return (
+      <RiskAndAllergenWebView
+        subStep={subStep}
+        branch={draft.classify.branch}
+        over6Weeks={draft.classify.over6Weeks}
+        previousPhotoUri={previousPhoto?.file_url ?? null}
+        previousPhotoDateLabel={
+          previousPhoto?.created_at ? formatDate(previousPhoto.created_at) : null
+        }
+        currentPhotoUri={currentPhotoUri}
+        risk={draft.risk}
+        comorbidities={COMORBIDITIES}
+        riskEval={riskEval}
+        clinicsOpen={clinicsOpen}
+        lastSavedAt={lastSavedAt}
+        onSelectSubStep={setSubStep}
+        onChangePhotoTrend={(photoTrend) => patchRisk((prev) => ({ ...prev, photoTrend }))}
+        onChangeAllergenField={(field, value) =>
+          patchRisk((prev) => ({ ...prev, allergen: { ...prev.allergen, [field]: value } }))
+        }
+        onChangePreviousReaction={(previousSimilarReaction) =>
+          patchRisk((prev) => ({
+            ...prev,
+            allergen: { ...prev.allergen, previousSimilarReaction },
+          }))
+        }
+        onChangeAllergyHistory={(hasAllergyHistory) =>
+          patchRisk((prev) => ({ ...prev, hasAllergyHistory }))
+        }
+        onChangeAllergyDetail={(allergyHistoryDetail) =>
+          patchRisk((prev) => ({ ...prev, allergyHistoryDetail }))
+        }
+        onChangeAnaphylaxisHistory={(hasAnaphylaxisHistory) =>
+          patchRisk((prev) => ({ ...prev, hasAnaphylaxisHistory }))
+        }
+        onChangeAnaphylaxisDetail={(anaphylaxisHistoryDetail) =>
+          patchRisk((prev) => ({ ...prev, anaphylaxisHistoryDetail }))
+        }
+        onToggleComorbidity={toggleComorbidity}
+        onOpenClinics={() => setClinicsOpen(true)}
+        onCloseClinics={() => setClinicsOpen(false)}
+        onBack={handleBack}
+        onNext={handleNext}
+        onNavigateToBranch={navigateToBranch}
+        onNavigateHome={() => router.replace('/patient')}
+      />
+    );
+  }
 
   return (
     <Screen

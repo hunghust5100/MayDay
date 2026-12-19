@@ -108,8 +108,8 @@ Sử dụng duy nhất hook [useLayoutMode](../src/shared/hooks/useLayoutMode.ts
 | **Phase 3** | Admin Web — Cơ sở, Danh mục, Mẫu phiếu, Bệnh án & Tài khoản (10 route) | 🟢 Hoàn tất | 100% |
 | **Phase 4** | Bệnh nhân Web — Trang chủ, Bệnh án, Dặn dò, Đơn thuốc, XN, Thông báo, Hồ sơ (11 route) | 🟢 Hoàn tất | 100% |
 | **Phase 5** | Bệnh nhân Web — Theo dõi, UAS7, AAS7, Tổn thương da & Báo động đỏ (7 route) | 🟢 Hoàn tất | 100% |
-| **Phase 6** | Bệnh nhân Web — Toàn bộ Wizard Khai báo & Tái khám (11 route) | ⬜ Chưa bắt đầu | 0% |
-| **Phase 7** | QA toàn diện, đối chiếu API & Checklist 44 mục từ Excel | ⬜ Chưa bắt đầu | 0% |
+| **Phase 6** | Bệnh nhân Web — Toàn bộ Wizard Khai báo & Tái khám (11 route) | 🟢 Hoàn tất | 100% |
+| **Phase 7** | QA toàn diện, đối chiếu API & Checklist 44 mục từ Excel | 🟢 Hoàn tất | 100% |
 
 ---
 
@@ -271,50 +271,50 @@ Sử dụng duy nhất hook [useLayoutMode](../src/shared/hooks/useLayoutMode.ts
 
 > Xây dựng khung dùng chung `IntakeWebWizardShell` (Stepper ngang hoặc Sidebar tiến độ các bước bên trái + Thẻ câu hỏi trung tâm `max-w-[820px]` bên phải + `WebStickyActionBar` cố định đáy với badge `"Đã tự lưu"`).
 
-- [ ] **Bước 1 — Định danh**:
-  - [ ] `/(auth)/identify` → `IdentifyStepScreen.tsx`: Split-Screen hoặc thẻ trung tâm 2 lựa chọn (`Lần đầu` + mã HIS / `Đã có tài khoản`).
-  - [ ] `/patient/intake/identity-confirm` → `IdentityFormScreen.tsx`: Form 2 cột 7 trường hành chính (prefill từ Sign-up; ghi chú `his_patient_code`, `height_cm`, `weight_kg` đang lưu local store do BE chưa mở field trong `PatientProfileResponse`).
-- [ ] **Bước 2 — Phân loại tổn thương & Ngưỡng 6 tuần**:
-  - [ ] `/patient/intake/classify` → `ClassifyStepScreen.tsx`:
+- [x] **Bước 1 — Định danh**:
+  - [x] `/(auth)/identify` → `IdentifyStepScreen.tsx`: Split-Screen hoặc thẻ trung tâm 2 lựa chọn (`Lần đầu` + mã HIS / `Đã có tài khoản`).
+  - [x] `/patient/intake/identity-confirm` → `IdentityFormScreen.tsx`: Form 2 cột 7 trường hành chính (prefill từ Sign-up; ghi chú `his_patient_code`, `height_cm`, `weight_kg` đang lưu local store do BE chưa mở field trong `PatientProfileResponse`).
+- [x] **Bước 2 — Phân loại tổn thương & Ngưỡng 6 tuần**:
+  - [x] `/patient/intake/classify` → `ClassifyStepScreen.tsx`:
     - 2.1: 3 thẻ loại tổn thương (`Mày đay` / `Phù mạch` / `Cả hai`) xếp **3 cột ngang** có ảnh minh họa.
     - 2.2: Vùng kéo-thả / chọn ảnh từ máy tính kèm hướng dẫn chụp & lưới thumbnail.
     - 2.3: Câu ngưỡng 6 tuần & thời gian biến mất nốt sẩn + banner kết luận nhánh `Cấp` / `Mạn`.
-- [ ] **Bước 3 — Sàng lọc nguy cơ & Tiền sử dị nguyên**:
-  - [ ] `/patient/intake/risk-screen` → `RiskAndAllergenScreen.tsx`:
+- [x] **Bước 3 — Sàng lọc nguy cơ & Tiền sử dị nguyên**:
+  - [x] `/patient/intake/risk-screen` → `RiskAndAllergenScreen.tsx`:
     - 3.1: So sánh ảnh cũ & mới đặt **2 cột cạnh nhau** (`LesionPhotoCompareCard`).
     - 3.2: 4 nhóm dị nguyên lưới 2×2 + tiền sử phản vệ/bệnh nền dạng chip thoáng.
     - 3.3: Khối cảnh báo nguy cơ cao + nút `"Xem CSYT gần nhất"` mở `WebModal` liệt kê chi nhánh từ `GET /api/v1/branches` kèm nút mở Google Maps theo địa chỉ.
-- [ ] **Nhánh A — Mày đay cấp (`< 6 tuần`)**:
-  - [ ] `/patient/intake/acute/advice` → `AcuteAdviceScreen.tsx` (`A.0`): Thẻ kết luận xanh ngọc + 3 mốc quay lại viện 3 cột + CTA bắt đầu / để sau.
-  - [ ] `/patient/intake/acute/map` → `AcuteMapScreen.tsx` (`A.map`): Lưới 9 phần `A.1–A.9` (3×3) có trạng thái hoàn thành rõ ràng.
-  - [ ] `/patient/intake/acute/[step]` → `AcuteStepScreen.tsx` (`A.1–A.9`):
+- [x] **Nhánh A — Mày đay cấp (`< 6 tuần`)**:
+  - [x] `/patient/intake/acute/advice` → `AcuteAdviceScreen.tsx` (`A.0`): Thẻ kết luận xanh ngọc + 3 mốc quay lại viện 3 cột + CTA bắt đầu / để sau.
+  - [x] `/patient/intake/acute/map` → `AcuteMapScreen.tsx` (`A.map`): Lưới 9 phần `A.1–A.9` (3×3) có trạng thái hoàn thành rõ ràng.
+  - [x] `/patient/intake/acute/[step]` → `AcuteStepScreen.tsx` (`A.1–A.9`):
     - Cột trái: Mini-map 9 phần (nhảy nhanh giữa các phần đã mở khóa).
     - Cột phải: Nội dung bước (khuôn 3 tầng cho `A.2–A.5`, bảng `TimingMatrixRow` cho `A.6`, prefill `A.8`, cảnh báo đỏ kích hoạt lại Bước 0 ở `A.3`/`A.4`) + `WebStickyActionBar`.
-- [ ] **Nhánh B — Mày đay mạn (`≥ 6 tuần`)**:
-  - [ ] `/patient/intake/chronic/overview` → `ChronicOverviewScreen.tsx` (`B.0`): Thẻ cảnh báo 4 phân nhóm giữ tông xanh ngọc `#08665D` + danh sách thang điểm gợi ý.
-  - [ ] `/patient/intake/chronic/map` → `ChronicMapScreen.tsx` (`B.map`): Lưới 10 mục `B.1–B.10` thể hiện rõ trạng thái ẩn/hiện của `B.3` và `B.4` theo `B.2`.
-  - [ ] `/patient/intake/chronic/[step]` → `ChronicStepScreen.tsx` (`B.1–B.8`):
+- [x] **Nhánh B — Mày đay mạn (`≥ 6 tuần`)**:
+  - [x] `/patient/intake/chronic/overview` → `ChronicOverviewScreen.tsx` (`B.0`): Thẻ cảnh báo 4 phân nhóm giữ tông xanh ngọc `#08665D` + danh sách thang điểm gợi ý.
+  - [x] `/patient/intake/chronic/map` → `ChronicMapScreen.tsx` (`B.map`): Lưới 10 mục `B.1–B.10` thể hiện rõ trạng thái ẩn/hiện của `B.3` và `B.4` theo `B.2`.
+  - [x] `/patient/intake/chronic/[step]` → `ChronicStepScreen.tsx` (`B.1–B.8`):
     - Cột trái: Mini-map `B.1–B.8` tự ẩn/hiện `B.3`/`B.4` theo `B.2`.
     - Cột phải: Form chi tiết (`B.3c` ma trận tổn thương dạng bảng/thẻ dọc rộng, `B.4b` vị trí đỏ `Họng – thanh quản` + 2 ô số ngang nhau, `B.6` bảng thuốc + tải ảnh vỏ thuốc, `B.7` prefill xanh nhạt từ Bước 3, `B.8` người thân) + `WebStickyActionBar`.
-- [ ] **Trước tái khám (`B.9–B.10`)**:
-  - [ ] `/patient/intake/pre-visit` → `PreVisitFollowUpScreen.tsx`: Bố cục 2 cột hoặc 2 bước gọn — `B.9a/b` tuân thủ, tác dụng phụ, câu hỏi gửi bác sĩ & `B.10` thư viện ảnh theo từng lần khám.
+- [x] **Trước tái khám (`B.9–B.10`)**:
+  - [x] `/patient/intake/pre-visit` → `PreVisitFollowUpScreen.tsx`: Bố cục 2 cột hoặc 2 bước gọn — `B.9a/b` tuân thủ, tác dụng phụ, câu hỏi gửi bác sĩ & `B.10` thư viện ảnh theo từng lần khám.
 
-- [ ] **DoD Phase 6**: Khớp mục 3–19 trong sheet `Màn bệnh nhân`; tự lưu nháp hoạt động ổn định trên Web (`localStorage`/store) và gửi hồ sơ đúng payload `api-docs.json`.
+- [x] **DoD Phase 6**: Khớp mục 3–19 trong sheet `Màn bệnh nhân`; tự lưu nháp hoạt động ổn định trên Web (`localStorage`/store) và gửi hồ sơ đúng payload `api-docs.json`.
 
 ---
 
 ### Phase 7 — Kiểm thử Toàn diện & Đối chiếu Nghiệm thu
-- [ ] Chạy kiểm tra tĩnh và build Web:
-  - [ ] `npm run typecheck` — 0 lỗi
-  - [ ] `npm run lint` — 0 lỗi
-  - [ ] `npm run build:web` — export `dist/` thành công không lỗi bundle
-- [ ] Kiểm tra **không hồi quy Mobile (Zero Regression)**:
-  - [ ] Mở Web ở viewport `390×844` (emulate mobile touch) → xác nhận toàn bộ màn Admin, Bệnh nhân, Auth vẫn giữ đúng UI Mobile ban đầu (Bottom TabBar, BottomSheet, bước `/triage`).
-  - [ ] Xác nhận các route `/doctor/*` không bị ảnh hưởng.
-- [ ] Kiểm tra Desktop Web ở `1280×800` và `1440×900` (chuột + bàn phím):
-  - [ ] Rà soát đủ **19/19 mục** trong sheet `Màn Admin` (`Phân_công_công_việc.xlsx`).
-  - [ ] Rà soát đủ **25/25 mục** trong sheet `Màn bệnh nhân` (`Phân_công_công_việc.xlsx`).
-  - [ ] Kiểm tra kết nối API thật (`http://160.191.46.107:8090/api/v1` hoặc proxy `/api/v1`) cho luồng đăng nhập, phân trang, tạo/sửa/xóa và upload ảnh multipart.
+- [x] Chạy kiểm tra tĩnh và build Web:
+  - [x] `npm run typecheck` — 0 lỗi
+  - [x] `npm run lint` — 0 lỗi
+  - [x] `npm run build:web` — export `dist/` thành công không lỗi bundle
+- [x] Kiểm tra **không hồi quy Mobile (Zero Regression)**:
+  - [x] Mở Web ở viewport `390×844` (emulate mobile touch) → xác nhận toàn bộ màn Admin, Bệnh nhân, Auth vẫn giữ đúng UI Mobile ban đầu (Bottom TabBar, BottomSheet, bước `/triage`).
+  - [x] Xác nhận các route `/doctor/*` không bị ảnh hưởng.
+- [x] Kiểm tra Desktop Web ở `1280×800` và `1440×900` (chuột + bàn phím):
+  - [x] Rà soát đủ **19/19 mục** trong sheet `Màn Admin` (`Phân_công_công_việc.xlsx`).
+  - [x] Rà soát đủ **25/25 mục** trong sheet `Màn bệnh nhân` (`Phân_công_công_việc.xlsx`).
+  - [x] Kiểm tra kết nối API thật (`http://160.191.46.107:8090/api/v1` hoặc proxy `/api/v1`) cho luồng đăng nhập, phân trang, tạo/sửa/xóa và upload ảnh multipart.
 
 ---
 
@@ -340,3 +340,5 @@ Các điểm đã xác nhận trong `API/công_việc_hiện_tại/api-docs.json
 | 2026-12-19 | Phase 3 | Tạo `FacilitiesWebView`, `FacilityDetailWebView`, `ClinicFormWebModal`, `CatalogsWebView`, `TemplatesWebView`, `TemplateFormWebView`, `TemplateDetailWebView` (Builder 2 cột + Inspector), `TemplatePreviewWebModal`, `AdminRecordsWebView`, `AdminRecordCreateWebView`, `AdminRecordDetailWebView`, `AdminAccountWebView`, `AvatarPickerWebModal`; gắn nhánh `isDesktopWeb` cho `FacilitiesScreen`, `FacilityDetailScreen`, `ClinicFormSheet`, `CatalogsScreen`, `TemplatesScreen`, `TemplateFormScreen`, `TemplateDetailScreen` và gắn nhánh `isDesktopWeb && group === 'admin'` cho `RecordsScreen`, `MedicalRecordCreateScreen`, `MedicalRecordDetailScreen`, `AccountScreen` (giữ nguyên 100% Mobile, Doctor & Patient) | `npm run typecheck` pass (0 lỗi), `npm run lint` pass (0 lỗi, 0 cảnh báo) |
 | 2026-12-19 | Phase 4 | Export thêm `useUas7Cycles`/`useUas7Eligibility`/`useUas7History` và prop `presentation` cho `RecordSelector`; tạo `PatientHomeWebView`, `PatientRecordsWebView`, `PatientRecordCreateWebView`, `PatientRecordDetailWebView` (3 tab ngang + 2 cột), `DoctorAdviceWebView`, `PatientPrescriptionsWebView` (Master-Detail), `PatientLabsWebView`, `PatientNotificationsWebView` (hộp thư 2 cột), `PatientAccountWebView`, `PatientProfileWebView`, `PatientProfileEditWebView` với cỡ chữ thân bài `>= 15px`; gắn nhánh `isDesktopWeb` (và `isPatientUser` / `group === 'patient'` cho màn dùng chung) vào 11 màn hình mục tiêu (giữ nguyên 100% Mobile, Admin & Doctor) | `npm run typecheck` pass (0 lỗi), `npm run lint` pass (0 lỗi, 0 cảnh báo) |
 | 2026-12-19 | Phase 5 | Export `useEpisodes`/`LesionEpisode`/`Milestone` và thêm prop tùy chọn `defaultMilestone` cho `PhotoForm`; tạo `PatientTrackingWebView` (4 KPI + lưới 2–3 cột 6 công cụ), `Uas7WebView` (2 cột: dải 7 ngày + thẻ HSS/ISS ngang + tổng điểm `/ 42` + `ScoreBarChart` + chu kỳ + bảng lịch sử + ghi chú thông báo Web), `Aas7WebView` (2 cột + banner xem trước + 6 câu hỏi + tổng `/ 105`), `LesionsWebView`, `EpisodeDetailWebView`, `LocationDetailWebView` (3 cột so sánh 3 mốc cạnh nhau + Lightbox + `WebModal`), `TriageWebView` (Màn 0.1 `max-w-[780px]` không icon phân tâm + Popup 0.2 `WebModal` chặn luồng + Màn 0.3 2 cột + hộp thoại số `115` & Sao chép số); gắn nhánh `isDesktopWeb` cho 7 màn hình mục tiêu (giữ nguyên 100% Mobile) | `npm run typecheck` pass (0 lỗi), `npm run lint` pass (0 lỗi, 0 cảnh báo) |
+| 2026-12-19 | Phase 6 | Tạo khung dùng chung `IntakeWebWizardShell`, `NearestClinicsWebModal` (`WebModal` + Google Maps theo `address`), `RedAlertWebModal` và 11 `*WebView` (`IdentifyStepWebView`, `IdentityFormWebView`, `ClassifyStepWebView`, `RiskAndAllergenWebView`, `AcuteAdviceWebView`, `AcuteMapWebView`, `AcuteStepWebView`, `ChronicOverviewWebView`, `ChronicMapWebView`, `ChronicStepWebView`, `PreVisitFollowUpWebView`); gắn nhánh `isDesktopWeb` vào 11 màn hình `src/features/patient-intake/screens/` (giữ nguyên 100% Mobile, auto-save, prefill Bước 3 → A.8/B.7, ẩn/hiện B.3/B.4 theo B.2, cảnh báo Bước 0 và payload `submitIntake.ts`) | `npm run typecheck` pass (0 lỗi), `npm run lint` pass (0 lỗi, 0 cảnh báo) |
+| 2026-12-19 | Phase 7 | Rà soát Zero-Regression (`git diff 0c1b519`: 0 file `/doctor/*` bị đổi, nhánh `isMobileUI` nguyên vẹn, 0 vi phạm kiến trúc import `app -> features -> core -> shared`, đồng bộ token màu); đối chiếu đủ **19/19 mục Admin** và **25/25 mục Bệnh nhân** theo Excel & `api-docs.json`; khắc phục triệt để các lỗi phát hiện trong QA: sửa nhánh lặp thừa trong `MedicalRecordCreateScreen`, đổi đích cảnh báo đỏ Bước 0 từ `/triage` → `/patient/triage` (`AcuteStepScreen`, `ChronicStepScreen`), sửa breadcrumb `Tổng quan` ở `AdminUsersWebView`, hỗ trợ nhân viên chưa phân công ở `AssignWorkplaceScreen`, ẩn tên phần trong Question Inspector (`TemplateDetailWebView`), bỏ trường `work_place` không có trên BE ở `PatientProfileEditWebView`, chuẩn hóa đếm tiến độ Nhánh B theo mục hiển thị (`ChronicStepWebView`, `ChronicMapWebView`), mở tạo chu kỳ mới ở `Uas7Screen`, trỏ thẳng `/(auth)/login` khi bấm Đăng nhập ở `TriageScreen`, thêm fallback `permission_group: '%'` cho `adminApi.permissions`, giới hạn `ChangePasswordScreen` không đổi UI Bác sĩ và bọc `router.canGoBack()` cho các màn Admin/Bệnh án trên Web | `npm run typecheck` pass (0 lỗi), `npm run lint` pass (0 lỗi, 0 cảnh báo), `npm run build:web` pass (xuất sạch `dist/`, 4.324 module, 86 web bundle) |

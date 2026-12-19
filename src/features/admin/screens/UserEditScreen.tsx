@@ -40,7 +40,8 @@ function EditForm({ user, isSelf }: { user: UserDetail; isSelf: boolean }) {
         onSuccess: () => {
           allowExit();
           toast.success('Đã cập nhật người dùng.');
-          router.back();
+          if (router.canGoBack()) router.back();
+          else router.replace(`/admin/users/${user.user_id}`);
         },
       },
     ),

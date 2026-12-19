@@ -664,10 +664,7 @@ export function TemplateDetailWebView({
                       <Text variant="h3">
                         {resolvedTarget.question
                           ? `Câu hỏi ${resolvedTarget.sectionIndex + 1}.${(resolvedTarget.questionIndex ?? 0) + 1}`
-                          : `Thêm câu hỏi mới · Phần ${resolvedTarget.sectionIndex + 1}`}
-                      </Text>
-                      <Text variant="caption" tone="muted" numberOfLines={1}>
-                        Phần: {resolvedTarget.section.title}
+                          : 'Thêm câu hỏi mới'}
                       </Text>
                     </View>
                     {resolvedTarget.question ? (

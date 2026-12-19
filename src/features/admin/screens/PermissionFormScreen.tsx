@@ -39,7 +39,8 @@ function PermissionForm({ permission }: { permission: Permission }) {
         onSuccess: () => {
           allowExit();
           toast.success('Đã cập nhật quyền.');
-          router.back();
+          if (router.canGoBack()) router.back();
+          else router.replace('/admin/rbac');
         },
         onError: (err) => applyFieldErrors(err, form.setError, {}),
       },

@@ -91,6 +91,7 @@ export function AdminUsersScreen() {
           setKeyword('');
           setFilters({});
         }}
+        onNavigateHome={() => router.navigate('/admin')}
         onOpenUser={(userId) => router.push(`/admin/users/${userId}`)}
         onEditUser={(userId) => router.push(`/admin/users/${userId}/edit`)}
         onCreateUser={() => router.push('/admin/users/new')}

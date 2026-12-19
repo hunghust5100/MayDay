@@ -254,20 +254,7 @@ export function PatientProfileEditWebView({
                     )}
                   />
                 </View>
-                <View className="min-w-0 flex-1">
-                  <FormField
-                    control={control}
-                    name="work_place"
-                    render={(field) => (
-                      <TextField
-                        label="Nơi làm việc (nếu có)"
-                        placeholder="VD: Công ty / Trường học..."
-                        {...field}
-                        value={field.value ?? ''}
-                      />
-                    )}
-                  />
-                </View>
+                <View className="min-w-0 flex-1" />
               </View>
             </View>
           </Card>

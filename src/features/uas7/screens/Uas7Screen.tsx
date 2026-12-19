@@ -230,7 +230,11 @@ export function Uas7Screen() {
           }}
           eligible={Boolean(eligibility.data?.eligible)}
           medicalRecordId={eligibility.data?.medical_record_id ?? null}
-          canStartCycle={Boolean(patientId && (cycles.data?.length ?? 0) === 0)}
+          canStartCycle={Boolean(
+            patientId &&
+              !eligibility.data?.eligible &&
+              !(cycles.data ?? []).some((c) => c.cycle_status === 'active'),
+          )}
           creatingCycle={createCycleMutation.isPending}
           onStartCycle={() => createCycleMutation.mutate(todayKey)}
           diaryDays={diaryDays}

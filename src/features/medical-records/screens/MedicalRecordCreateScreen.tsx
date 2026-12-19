@@ -190,59 +190,7 @@ export function MedicalRecordCreateScreen() {
   const showFooter = allowed && (!activeTemplateCode || Boolean(!template.isLoading && !template.error && template.data));
 
   if (isDesktopWeb && isAdmin) {
-    if (isDesktopWeb && patient) {
     return (
-      <PatientRecordCreateWebView
-        allowed={allowed}
-        createdId={createdId}
-        recordType={recordType}
-        onChangeRecordType={setRecordType}
-        templatesLoading={templatesQuery.isLoading}
-        templateOptions={templateOptions}
-        selectedTemplate={selectedTemplate}
-        onChangeTemplate={(v) => {
-          setSelectedTemplate(v);
-          setValues({});
-          setErrors({});
-          setImages({});
-        }}
-        activeTemplateCode={activeTemplateCode}
-        templateLoading={template.isLoading}
-        templateError={template.error}
-        templateData={template.data}
-        onRetryTemplate={() => void template.refetch()}
-        actor={actor}
-        values={values}
-        onChangeValues={setValues}
-        errors={errors}
-        images={images}
-        onChangeImages={(questionId, next) =>
-          setImages((prev) => ({ ...prev, [questionId]: next }))
-        }
-        initialDiagnosis={initialDiagnosis}
-        onChangeInitialDiagnosis={setInitialDiagnosis}
-        referralDiagnosis={referralDiagnosis}
-        onChangeReferralDiagnosis={setReferralDiagnosis}
-        onsetWeeks={onsetWeeks}
-        onChangeOnsetWeeks={setOnsetWeeks}
-        familyHistory={familyHistory}
-        onChangeFamilyHistory={setFamilyHistory}
-        treatedBefore={treatedBefore}
-        onChangeTreatedBefore={setTreatedBefore}
-        showFooter={showFooter}
-        submitting={finishing || create.isPending}
-        hasDraft={hasDraft}
-        onSubmit={() => void (activeTemplateCode ? submitWithTemplate() : submitClinicalDirect())}
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/patient/records'))}
-        onNavigateHome={() => router.navigate('/patient')}
-        onNavigateRecords={() => router.navigate('/patient/records')}
-        onOpenGuidedIntake={() => router.push('/patient/intake/classify' as never)}
-        confirmDialog={confirmDialog}
-      />
-    );
-  }
-
-  return (
       <AdminRecordCreateWebView
         allowed={allowed}
         hasExplicitPatientId={Boolean(patientId)}

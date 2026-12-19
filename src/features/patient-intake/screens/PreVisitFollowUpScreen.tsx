@@ -7,11 +7,13 @@ import { useSession } from '@/core/auth';
 import { mediaApi, useMedia } from '@/features/media';
 import { RecordSelector } from '@/features/medical-records';
 import { ImagePickerField, TextField, type PickedImage } from '@/shared/form';
+import { useLayoutMode } from '@/shared/hooks';
 import { Badge, Button, Card, Icon, Screen, Text, toast } from '@/shared/ui';
 import { cn, formatDate } from '@/shared/utils';
 
 import { SelectableOptionCard } from '../components/SelectableOptionCard';
 import { StepProgressHeader } from '../components/StepProgressHeader';
+import { PreVisitFollowUpWebView } from '../components/web/PreVisitFollowUpWebView';
 
 const ADHERENCE_OPTIONS = [
   'Dùng đều đặn đúng như đơn',
@@ -42,6 +44,7 @@ const RESPONSE_LEVELS = [
 /** Màn B.9 – B.10 (Slide 15): Khai báo trước mỗi lần tái khám & thư viện ảnh tiến triển. */
 export function PreVisitFollowUpScreen() {
   const router = useRouter();
+  const { isDesktopWeb } = useLayoutMode();
   const { recordId: rawRecordId } = useLocalSearchParams<{ recordId?: string }>();
   const auth = useSession();
   const userId = auth.status === 'signedIn' ? (auth.user.person_id ?? auth.user.user_id) : undefined;
@@ -111,6 +114,59 @@ export function PreVisitFollowUpScreen() {
       : step === 2
         ? { label: 'B.9 · TÁC DỤNG PHỤ & ĐÁP ỨNG', progress: 0.66 }
         : { label: 'B.10 · THƯ VIỆN ẢNH THEO DÕI', progress: 1 };
+
+  if (isDesktopWeb) {
+    return (
+      <PreVisitFollowUpWebView
+        recordId={recordId}
+        onChangeRecordId={setRecordId}
+        step={step}
+        onSelectStep={setStep}
+        adherenceOptions={ADHERENCE_OPTIONS}
+        irregularReasonsOptions={IRREGULAR_REASONS}
+        sideEffectChips={SIDE_EFFECT_CHIPS}
+        responseLevels={RESPONSE_LEVELS}
+        adherence={adherence}
+        onSelectAdherence={setAdherence}
+        irregularReasons={irregularReasons}
+        onToggleIrregularReason={(reason) =>
+          setIrregularReasons((prev) =>
+            prev.includes(reason) ? prev.filter((x) => x !== reason) : [...prev, reason],
+          )
+        }
+        hasSideEffect={hasSideEffect}
+        onSelectHasSideEffect={setHasSideEffect}
+        sideEffects={sideEffects}
+        onToggleSideEffect={(chip) =>
+          setSideEffects((prev) =>
+            prev.includes(chip) ? prev.filter((x) => x !== chip) : [...prev, chip],
+          )
+        }
+        sideEffectOther={sideEffectOther}
+        onChangeSideEffectOther={setSideEffectOther}
+        responseLevel={responseLevel}
+        onSelectResponseLevel={setResponseLevel}
+        doctorQuestion={doctorQuestion}
+        onChangeDoctorQuestion={setDoctorQuestion}
+        previousPhotos={previousPhotos}
+        visitLesionType={visitLesionType}
+        onSelectVisitLesionType={setVisitLesionType}
+        todayPhotos={todayPhotos}
+        onChangeTodayPhotos={setTodayPhotos}
+        submitting={submitting}
+        onBack={handleBack}
+        onNextOrFinish={() => {
+          if (step < 3) {
+            setStep((s) => (s + 1) as 1 | 2 | 3);
+            return;
+          }
+          void handleFinish();
+        }}
+        onNavigateHome={() => router.replace('/patient')}
+        onNavigateFollowUp={() => router.replace('/patient/follow-up')}
+      />
+    );
+  }
 
   return (
     <Screen

@@ -3,10 +3,12 @@ import { UserCheck, UserPlus } from 'lucide-react-native';
 import { View } from 'react-native';
 
 import { TextField } from '@/shared/form';
+import { useLayoutMode } from '@/shared/hooks';
 import { Button, Card, Icon, Screen, Text, toast } from '@/shared/ui';
 
 import { SelectableOptionCard } from '../components/SelectableOptionCard';
 import { StepProgressHeader } from '../components/StepProgressHeader';
+import { IdentifyStepWebView } from '../components/web/IdentifyStepWebView';
 import { usePatientIntake } from '../store/PatientIntakeContext';
 
 /**
@@ -16,8 +18,14 @@ import { usePatientIntake } from '../store/PatientIntakeContext';
  */
 export function IdentifyStepScreen() {
   const router = useRouter();
+  const { isDesktopWeb } = useLayoutMode();
   const { draft, patchIdentity } = usePatientIntake();
   const mode = draft.identity.visitMode;
+
+  const handleBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/triage');
+  };
 
   const handleContinue = () => {
     if (!mode) {
@@ -30,6 +38,25 @@ export function IdentifyStepScreen() {
     }
     router.push('/(auth)/login');
   };
+
+  const handleLoginShortcut = () => {
+    patchIdentity({ visitMode: 'returning' });
+    router.push('/(auth)/login');
+  };
+
+  if (isDesktopWeb) {
+    return (
+      <IdentifyStepWebView
+        mode={mode}
+        hisPatientCode={draft.identity.hisPatientCode}
+        onSelectMode={(visitMode) => patchIdentity({ visitMode })}
+        onChangeHisCode={(hisPatientCode) => patchIdentity({ hisPatientCode })}
+        onContinue={handleContinue}
+        onLoginShortcut={handleLoginShortcut}
+        onBack={handleBack}
+      />
+    );
+  }
 
   return (
     <Screen

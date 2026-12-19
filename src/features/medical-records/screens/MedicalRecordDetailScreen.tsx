@@ -336,7 +336,8 @@ function DetailBody({
         await mutations.remove.mutateAsync();
         toast.success('Đã xóa bệnh án.');
         allowExit();
-        router.back();
+        if (router.canGoBack()) router.back();
+        else router.replace(isAdmin ? '/admin/records' : patient ? '/patient/records' : '/doctor/records');
         return;
       }
       const parsed = recordUpdateSchema.parse({ status: confirm, instructions });

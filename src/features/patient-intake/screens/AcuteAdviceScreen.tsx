@@ -2,10 +2,12 @@ import { useRouter, type Href } from 'expo-router';
 import { AlertCircle } from 'lucide-react-native';
 import { View } from 'react-native';
 
+import { useLayoutMode } from '@/shared/hooks';
 import { Button, Card, Icon, Screen, Text } from '@/shared/ui';
 
 import { AlertBannerCard } from '../components/AlertBannerCard';
 import { StepProgressHeader } from '../components/StepProgressHeader';
+import { AcuteAdviceWebView } from '../components/web/AcuteAdviceWebView';
 import { usePatientIntake } from '../store/PatientIntakeContext';
 
 const RETURN_TO_HOSPITAL_SIGNS = [
@@ -17,7 +19,27 @@ const RETURN_TO_HOSPITAL_SIGNS = [
 /** Màn A.0 (Slide 7 trái): Tư vấn mức độ mày đay cấp trước khi khai báo 9 phần. */
 export function AcuteAdviceScreen() {
   const router = useRouter();
-  const { setLastRoute } = usePatientIntake();
+  const { isDesktopWeb } = useLayoutMode();
+  const { lastSavedAt, setLastRoute } = usePatientIntake();
+
+  const handleStartDetails = () => {
+    const target = '/patient/intake/acute/map';
+    setLastRoute(target);
+    router.push(target as Href);
+  };
+
+  if (isDesktopWeb) {
+    return (
+      <AcuteAdviceWebView
+        signs={RETURN_TO_HOSPITAL_SIGNS}
+        lastSavedAt={lastSavedAt}
+        onStartDetails={handleStartDetails}
+        onDefer={() => router.replace('/patient')}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/patient'))}
+        onNavigateHome={() => router.replace('/patient')}
+      />
+    );
+  }
 
   return (
     <Screen

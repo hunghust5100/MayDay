@@ -199,7 +199,8 @@ export function UserDetailScreen() {
       onSuccess: () => {
         setDialog(null);
         toast.success('Đã xóa người dùng.');
-        router.back();
+        if (router.canGoBack()) router.back();
+        else router.replace('/admin/users');
       },
     });
 

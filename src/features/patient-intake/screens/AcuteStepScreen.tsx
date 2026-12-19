@@ -7,6 +7,7 @@ import { Pressable, View } from 'react-native';
 import { getErrorMessage } from '@/core/api';
 import { useSession } from '@/core/auth';
 import { DateField, TextField } from '@/shared/form';
+import { useLayoutMode } from '@/shared/hooks';
 import {
   Button,
   Card,
@@ -23,6 +24,7 @@ import { SelectableOptionCard } from '../components/SelectableOptionCard';
 import { StepProgressHeader } from '../components/StepProgressHeader';
 import { ThreeLevelComparePicker } from '../components/ThreeLevelComparePicker';
 import { TimingMatrixRow } from '../components/TimingMatrixRow';
+import { AcuteStepWebView } from '../components/web/AcuteStepWebView';
 import { usePatientIntake } from '../store/PatientIntakeContext';
 import type { OrganThreeTier, YesNoUnknown } from '../types';
 import { ACUTE_SECTIONS } from './AcuteMapScreen';
@@ -166,13 +168,24 @@ function OrganThreeTierSection({
   );
 }
 
+const COMORBIDITY_LABELS: Record<string, string> = {
+  asthma: 'Hen phế quản',
+  copd: 'COPD',
+  allergic_rhinitis: 'Viêm mũi dị ứng',
+  cardiovascular: 'Bệnh tim mạch',
+  recurrent_syncope: 'Ngất tái diễn',
+  mastocytosis: 'Rối loạn tế bào mast',
+  atopic_dermatitis: 'Viêm da cơ địa',
+};
+
 /** Màn khai báo chi tiết từng phần A.1 – A.9 (Nhánh A). */
 export function AcuteStepScreen() {
   const router = useRouter();
+  const { isDesktopWeb } = useLayoutMode();
   const { step } = useLocalSearchParams<{ step: string }>();
   const auth = useSession();
   const patientId = auth.status === 'signedIn' ? (auth.user.person_id ?? auth.user.user_id) : 0;
-  const { draft, patchAcute, setLastRoute, setCreatedRecordId, resetDraft } = usePatientIntake();
+  const { draft, lastSavedAt, patchAcute, setLastRoute, setCreatedRecordId, resetDraft } = usePatientIntake();
   const [submitting, setSubmitting] = useState(false);
   const [redAlertPopup, setRedAlertPopup] = useState(false);
 
@@ -251,6 +264,51 @@ export function AcuteStepScreen() {
       </View>
     </View>
   );
+
+  const handleJumpToStep = (stepId: string) => {
+    const target = `/patient/intake/acute/${stepId}`;
+    setLastRoute(target);
+    router.replace(target as Href);
+  };
+
+  if (isDesktopWeb) {
+    return (
+      <AcuteStepWebView
+        sections={ACUTE_SECTIONS}
+        current={current}
+        stepIndex={index}
+        isLast={isLast}
+        draft={draft}
+        onsetChips={ONSET_CHIPS}
+        skinSymptoms={SKIN_SYMPTOMS}
+        skinHistories={SKIN_HISTORIES}
+        respiratorySymptoms={RESPIRATORY_SYMPTOMS}
+        respiratoryHistories={RESPIRATORY_HISTORIES}
+        cardioSymptoms={CARDIO_SYMPTOMS}
+        cardioHistories={CARDIO_HISTORIES}
+        giSymptoms={GI_SYMPTOMS}
+        giHistories={GI_HISTORIES}
+        comorbidityLabels={COMORBIDITY_LABELS}
+        submitting={submitting}
+        redAlertPopup={redAlertPopup}
+        lastSavedAt={lastSavedAt}
+        onPatchAcute={patchAcute}
+        onJumpToStep={handleJumpToStep}
+        onOpenMap={() => router.replace('/patient/intake/acute/map' as Href)}
+        onBack={() =>
+          router.canGoBack() ? router.back() : router.replace('/patient/intake/acute/map' as Href)
+        }
+        onNext={() => void markCompletedAndNext()}
+        onTriggerRedAlert={() => setRedAlertPopup(true)}
+        onDismissRedAlert={() => setRedAlertPopup(false)}
+        onOpenTriage={() => {
+          setRedAlertPopup(false);
+          router.push('/patient/triage');
+        }}
+        onNavigateHome={() => router.replace('/patient')}
+      />
+    );
+  }
 
   return (
     <Screen
