@@ -3,6 +3,7 @@ import { normalizeGender } from '@/shared/constants';
 import type { PatientProfile } from '@/features/profile';
 
 import type {
+  AdminStaffSummary,
   AssignPermissionsResult,
   AssignWorkplaceRequest,
   CreatedUser,
@@ -68,6 +69,16 @@ function normalizePermission(raw: Record<string, unknown>): Permission {
     permission_name: permissionName,
     description: raw.description ? String(raw.description) : null,
     permission_group: raw.permission_group ? String(raw.permission_group) : null,
+  };
+}
+
+function normalizeStaffSummary(raw: Record<string, unknown>): AdminStaffSummary {
+  return {
+    person_id: Number(raw.person_id ?? 0),
+    full_name: String(raw.full_name ?? ''),
+    phone: String(raw.phone_number ?? raw.phone ?? ''),
+    branch_id: raw.branch_id === undefined || raw.branch_id === null ? null : Number(raw.branch_id),
+    branch_name: raw.branch_name ? String(raw.branch_name) : null,
   };
 }
 
@@ -269,6 +280,23 @@ export const adminApi = {
     }
   },
 
+  staffList: async (signal?: AbortSignal): Promise<AdminStaffSummary[]> => {
+    const query = { page: 1, page_size: 200 };
+    try {
+      const page = await api.getPage<Record<string, unknown>>('/admin/staff', { query, signal });
+      return page.items.map(normalizeStaffSummary);
+    } catch (err) {
+      if (isServerNullKeywordBug(err)) {
+        const page = await api.getPage<Record<string, unknown>>('/admin/staff', {
+          query: { ...query, keyword: '%' },
+          signal,
+        });
+        return page.items.map(normalizeStaffSummary);
+      }
+      throw err;
+    }
+  },
+
   roles: async (signal?: AbortSignal): Promise<Role[]> => {
     try {
       const page = await api.getPage<Record<string, unknown>>('/roles', {
@@ -309,11 +337,31 @@ export const adminApi = {
   deleteRole: (id: number) => api.delete<Record<string, never>>(`/roles/${id}`),
 
   permissions: async (signal?: AbortSignal): Promise<Permission[]> => {
-    const page = await api.getPage<Record<string, unknown>>('/permissions', {
-      query: { page: 1, page_size: 100 },
-      signal,
-    });
-    return page.items.map(normalizePermission);
+    const query = { page: 1, page_size: 100 };
+    try {
+      const page = await api.getPage<Record<string, unknown>>('/permissions', { query, signal });
+      return page.items.map(normalizePermission);
+    } catch (err) {
+      if (isServerNullKeywordBug(err)) {
+        try {
+          const page = await api.getPage<Record<string, unknown>>('/permissions', {
+            query: { ...query, keyword: '%' },
+            signal,
+          });
+          return page.items.map(normalizePermission);
+        } catch (err2) {
+          if (isServerNullKeywordBug(err2)) {
+            const page = await api.getPage<Record<string, unknown>>('/permissions', {
+              query: { ...query, keyword: '%', permission_group: '%' },
+              signal,
+            });
+            return page.items.map(normalizePermission);
+          }
+          throw err2;
+        }
+      }
+      throw err;
+    }
   },
 
   editPermission: async (id: number, body: PermissionRequest): Promise<Permission> => {

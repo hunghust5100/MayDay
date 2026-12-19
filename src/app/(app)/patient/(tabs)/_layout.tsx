@@ -1,16 +1,19 @@
 import { Tabs } from 'expo-router/tabs';
 import { Activity, Bell, ClipboardList, House, UserRound } from 'lucide-react-native';
 
+import { useLayoutMode } from '@/shared/hooks';
 import { AppTabsLayout, TabBar, TabScene } from '@/shared/ui';
 
-/** Thanh tab dưới đáy — Bệnh nhân. */
+/** Thanh tab dưới đáy — Bệnh nhân (ẩn trên Desktop Web vì đã có Sidebar trái). */
 export default function PatientTabsLayout() {
+  const { isDesktopWeb } = useLayoutMode();
+
   return (
     <Tabs
       layout={AppTabsLayout}
-      tabBar={(props) => <TabBar {...props} />}
+      tabBar={isDesktopWeb ? () => null : (props) => <TabBar {...props} />}
       screenLayout={({ children }) => <TabScene>{children}</TabScene>}
-      screenOptions={{ headerShown: false, animation: 'shift' }}
+      screenOptions={{ headerShown: false, animation: isDesktopWeb ? 'none' : 'shift' }}
     >
       <Tabs.Screen
         name="index"

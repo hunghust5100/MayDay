@@ -5,6 +5,7 @@ import { ScrollView, View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
 import { SearchBar } from '@/shared/form';
+import { useLayoutMode } from '@/shared/hooks';
 import {
   AppHeader,
   Badge,
@@ -21,6 +22,7 @@ import {
 } from '@/shared/ui';
 import { formatDateTime } from '@/shared/utils';
 
+import { TemplatesWebView } from '../components/web/TemplatesWebView';
 import { useTemplates } from '../hooks/useTemplates';
 import type { TemplateSummary } from '../types';
 
@@ -60,6 +62,7 @@ function TemplateCard({ template, onPress }: { template: TemplateSummary; onPres
 }
 
 export function TemplatesScreen() {
+  const { isDesktopWeb } = useLayoutMode();
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [keyword, setKeyword] = useState('');
@@ -89,6 +92,46 @@ export function TemplatesScreen() {
     setFilter(draftFilter);
     setFilterOpen(false);
   };
+
+  if (isDesktopWeb) {
+    return (
+      <TemplatesWebView
+        items={filteredItems}
+        totalCount={keyword.trim() ? filteredItems.length : query.total}
+        isLoading={query.listProps.isLoading}
+        isError={query.listProps.isError}
+        errorDescription={query.listProps.errorDescription}
+        hasMore={query.listProps.hasNextPage}
+        loadingMore={query.listProps.isFetchingNextPage}
+        onLoadMore={query.listProps.fetchNextPage}
+        onRetry={query.listProps.onRetry}
+        refreshErrorMessage={
+          query.error && query.items.length > 0 && !query.isFetchNextPageError
+            ? getErrorMessage(query.error)
+            : undefined
+        }
+        isRefetching={query.isRefetching}
+        search={search}
+        onSearchChange={setSearch}
+        onSearch={setKeyword}
+        filter={filter}
+        onFilterChange={setFilter}
+        onReset={() => {
+          setSearch('');
+          setKeyword('');
+          setFilter('all');
+        }}
+        onNavigateHome={() => router.navigate('/admin')}
+        onCreate={() => router.push('/admin/templates/new')}
+        onOpenBuilder={(codeTemplate) =>
+          router.push({ pathname: '/admin/templates/[id]', params: { id: codeTemplate } })
+        }
+        onEditInfo={(codeTemplate) =>
+          router.push({ pathname: '/admin/templates/[id]/edit', params: { id: codeTemplate } })
+        }
+      />
+    );
+  }
 
   return (
     <Screen

@@ -5,11 +5,13 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { getErrorMessage } from '@/core/api';
 import { useBranches } from '@/features/facilities';
 import { SearchBar } from '@/shared/form';
+import { useLayoutMode } from '@/shared/hooks';
 import { Badge, BottomSheet, Button, EmptyState, ErrorState, Icon, Spinner, Text, toast } from '@/shared/ui';
 import { cn } from '@/shared/utils';
 
 import { useAssignUser } from '../hooks/useUsers';
 import type { Staff } from '../types';
+import { AssignWorkplaceWebModal } from './web/AssignWorkplaceWebModal';
 
 export type AssignWorkplaceSheetProps = {
   visible: boolean;
@@ -19,6 +21,7 @@ export type AssignWorkplaceSheetProps = {
 
 /** BottomSheet phân công / điều chuyển chi nhánh công tác ngay tại màn chi tiết người dùng. */
 export function AssignWorkplaceSheet({ visible, staff, onClose }: AssignWorkplaceSheetProps) {
+  const { isDesktopWeb } = useLayoutMode();
   const branches = useBranches(visible);
   const assign = useAssignUser(staff.user_id);
 
@@ -65,6 +68,31 @@ export function AssignWorkplaceSheet({ visible, staff, onClose }: AssignWorkplac
       },
     );
   };
+
+  if (isDesktopWeb) {
+    return (
+      <AssignWorkplaceWebModal
+        visible={visible}
+        staff={staff}
+        branches={filteredBranches}
+        totalBranchesCount={allBranches.length}
+        isLoading={branches.isLoading}
+        errorMessage={branches.error ? getErrorMessage(branches.error) : undefined}
+        onRetry={() => void branches.refetch()}
+        selectedBranchId={selectedBranchId}
+        onSelectBranch={(branchId) => {
+          setPickedBranchId(branchId);
+          setError('');
+        }}
+        search={search}
+        onSearchChange={setSearch}
+        validationError={error}
+        isPending={assign.isPending}
+        onClose={handleClose}
+        onSubmit={submit}
+      />
+    );
+  }
 
   return (
     <BottomSheet

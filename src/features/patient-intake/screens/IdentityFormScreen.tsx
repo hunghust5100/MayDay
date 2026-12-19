@@ -6,9 +6,14 @@ import { View } from 'react-native';
 import { getErrorMessage } from '@/core/api';
 import { OCCUPATION_OPTIONS, useProfile, useUpdateProfile, type PatientProfile } from '@/features/profile';
 import { NumberField, RadioGroup, SelectField, TextField } from '@/shared/form';
+import { useLayoutMode } from '@/shared/hooks';
 import { Button, Card, Icon, Screen, Spinner, Text, toast } from '@/shared/ui';
 
 import { StepProgressHeader } from '../components/StepProgressHeader';
+import {
+  IdentityFormLoadingWebView,
+  IdentityFormWebView,
+} from '../components/web/IdentityFormWebView';
 import { usePatientIntake } from '../store/PatientIntakeContext';
 
 const GENDER_CHOICES = [
@@ -18,7 +23,8 @@ const GENDER_CHOICES = [
 
 function IdentityFormBody({ profile }: { profile: PatientProfile | null }) {
   const router = useRouter();
-  const { draft, patchIdentity, setLastRoute } = usePatientIntake();
+  const { isDesktopWeb } = useLayoutMode();
+  const { draft, lastSavedAt, patchIdentity, setLastRoute } = usePatientIntake();
   const updateProfile = useUpdateProfile();
 
   const [fullName, setFullName] = useState(
@@ -73,6 +79,34 @@ function IdentityFormBody({ profile }: { profile: PatientProfile | null }) {
     toast.success('Đã lưu thông tin định danh.');
     router.replace('/patient/intake/classify');
   };
+
+  if (isDesktopWeb) {
+    return (
+      <IdentityFormWebView
+        hisPatientCode={draft.identity.hisPatientCode}
+        onChangeHisCode={(hisPatientCode) => patchIdentity({ hisPatientCode })}
+        fullName={fullName}
+        onChangeFullName={setFullName}
+        yearOfBirth={yearOfBirth}
+        onChangeYearOfBirth={setYearOfBirth}
+        gender={gender}
+        onChangeGender={setGender}
+        phoneNumber={phoneNumber}
+        onChangePhoneNumber={setPhoneNumber}
+        heightCm={heightCm}
+        onChangeHeightCm={setHeightCm}
+        weightKg={weightKg}
+        onChangeWeightKg={setWeightKg}
+        occupation={occupation}
+        onChangeOccupation={setOccupation}
+        isSaving={updateProfile.isPending}
+        lastSavedAt={lastSavedAt}
+        onSaveAndContinue={() => void handleSaveAndContinue()}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/patient'))}
+        onNavigateHome={() => router.replace('/patient')}
+      />
+    );
+  }
 
   return (
     <Screen
@@ -205,9 +239,14 @@ function IdentityFormBody({ profile }: { profile: PatientProfile | null }) {
 
 /** Màn 1.2 (bên phải Slide 4): Xác nhận thông tin định danh sau Sign-up hoặc trước khi khai báo. */
 export function IdentityFormScreen() {
+  const router = useRouter();
+  const { isDesktopWeb } = useLayoutMode();
   const { data: profile, isLoading } = useProfile();
 
   if (isLoading && !profile) {
+    if (isDesktopWeb) {
+      return <IdentityFormLoadingWebView onNavigateHome={() => router.replace('/patient')} />;
+    }
     return (
       <Screen header={<StepProgressHeader stepLabel="THÔNG TIN HÀNH CHÍNH" progress={0.25} />}>
         <Spinner className="mt-10" />

@@ -19,6 +19,7 @@ export type RecordSelectorProps = {
   label?: string;
   preferActive?: boolean;
   disabled?: boolean;
+  presentation?: 'sheet' | 'dialog';
 };
 
 /**
@@ -32,6 +33,7 @@ export function RecordSelector({
   label = 'Hồ sơ bệnh án',
   preferActive = false,
   disabled,
+  presentation = 'sheet',
 }: RecordSelectorProps) {
   const auth = useSession();
   const user = auth.status === 'signedIn' ? auth.user : null;
@@ -112,6 +114,7 @@ export function RecordSelector({
         value={value}
         onChange={onChange}
         disabled={disabled}
+        presentation={presentation}
       />
       {query.hasNextPage && (
         <Button

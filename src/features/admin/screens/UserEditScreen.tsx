@@ -6,16 +6,18 @@ import { getErrorMessage } from '@/core/api';
 import { useSession } from '@/core/auth';
 import { GENDER_OPTIONS, normalizeGender } from '@/shared/constants';
 import { FormField, RadioGroup, SwitchField, TextField, useZodForm } from '@/shared/form';
-import { useUnsavedChangesGuard } from '@/shared/hooks';
+import { useLayoutMode, useUnsavedChangesGuard } from '@/shared/hooks';
 import { AppHeader, Button, ErrorState, Screen, Spinner, toast } from '@/shared/ui';
 
 import { RoleSelect } from '../components/RoleSelect';
+import { UserEditWebFallback, UserEditWebView } from '../components/web/UserEditWebView';
 import { useEditUser, useUser } from '../hooks/useUsers';
 import { editUserSchema } from '../schemas';
 import type { UserDetail } from '../types';
 
 function EditForm({ user, isSelf }: { user: UserDetail; isSelf: boolean }) {
   const router = useRouter();
+  const { isDesktopWeb } = useLayoutMode();
   const edit = useEditUser(user.user_id);
   const form = useZodForm(editUserSchema, {
     defaultValues: {
@@ -38,11 +40,30 @@ function EditForm({ user, isSelf }: { user: UserDetail; isSelf: boolean }) {
         onSuccess: () => {
           allowExit();
           toast.success('Đã cập nhật người dùng.');
-          router.back();
+          if (router.canGoBack()) router.back();
+          else router.replace(`/admin/users/${user.user_id}`);
         },
       },
     ),
   );
+
+  if (isDesktopWeb) {
+    return (
+      <UserEditWebView
+        user={user}
+        isSelf={isSelf}
+        control={control}
+        isDirty={form.formState.isDirty}
+        isPending={edit.isPending}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/users'))}
+        onNavigateHome={() => router.navigate('/admin')}
+        onNavigateUsers={() => router.navigate('/admin/users')}
+        onNavigateUserDetail={() => router.replace(`/admin/users/${user.user_id}`)}
+        onSubmit={() => void submit()}
+        confirmDialog={confirmDialog}
+      />
+    );
+  }
 
   return (
     <Screen
@@ -96,10 +117,23 @@ function EditForm({ user, isSelf }: { user: UserDetail; isSelf: boolean }) {
 /** admin04 — Sửa họ tên, giới tính, vai trò, trạng thái. */
 export function UserEditScreen() {
   const router = useRouter();
+  const { isDesktopWeb } = useLayoutMode();
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const auth = useSession();
   const { data: user, isLoading, error, refetch } = useUser(id);
   if (user) return <EditForm user={user} isSelf={auth.status === 'signedIn' && auth.user.user_id === id} />;
+  if (isDesktopWeb) {
+    return (
+      <UserEditWebFallback
+        isLoading={isLoading}
+        errorMessage={getErrorMessage(error)}
+        onRetry={() => void refetch()}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/users'))}
+        onNavigateHome={() => router.navigate('/admin')}
+        onNavigateUsers={() => router.navigate('/admin/users')}
+      />
+    );
+  }
   return (
     <Screen header={<AppHeader title="Sửa người dùng" onBack={() => router.canGoBack() ? router.back() : router.replace('/admin/users')} />}>
       {isLoading ? <Spinner fill /> : <ErrorState fill description={getErrorMessage(error)} onRetry={() => refetch()} />}

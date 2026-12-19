@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { RecordSelector, useRecordDetail } from '@/features/medical-records';
-import { useUnsavedChangesGuard } from '@/shared/hooks';
+import { useLayoutMode, useUnsavedChangesGuard } from '@/shared/hooks';
 import {
   AppHeader,
   Button,
@@ -19,10 +19,12 @@ import {
 import { formatDateTime } from '@/shared/utils';
 import { lesionsApi } from '../api/lesions-api';
 import { ObservationForm, observationPayload } from '../components/ObservationForm';
+import { LesionsWebView } from '../components/web/LesionsWebView';
 import { useEpisodes, useLesionMutation } from '../hooks/useLesions';
 import type { EpisodeInput } from '../types';
 
 export function LesionsScreen() {
+  const { isDesktopWeb } = useLayoutMode();
   const router = useRouter();
   const { recordId: initialId } = useLocalSearchParams<{ recordId?: string }>();
   const [recordId, setRecordId] = useState<number | null>(
@@ -48,6 +50,63 @@ export function LesionsScreen() {
   };
   const episodeRows = episodes.data ?? [];
   const visibleEpisodes = episodeRows.slice(0, visibleCount);
+
+  if (isDesktopWeb) {
+    return (
+      <>
+        <LesionsWebView
+          recordId={recordId}
+          onChangeRecordId={setRecordId}
+          recordError={record.isError ? record.error.message : null}
+          onRetryRecord={() => {
+            void record.refetch();
+          }}
+          hasRecordData={Boolean(record.data)}
+          writable={writable}
+          episodes={episodeRows}
+          visibleEpisodes={visibleEpisodes}
+          episodesLoading={episodes.isLoading}
+          episodesError={episodes.isError ? episodes.error.message : null}
+          onRetryEpisodes={() => {
+            void episodes.refetch();
+          }}
+          onLoadMore={() => setVisibleCount((c) => c + 12)}
+          modalOpen={open}
+          onOpenModal={() => {
+            setModalDirty(false);
+            setOpen(true);
+          }}
+          onCloseModal={closeModal}
+          creating={create.isPending}
+          onDirtyChange={setModalDirty}
+          onCreateEpisode={(body) =>
+            create.mutate(body, {
+              onSuccess: (episode) => {
+                allowExit();
+                setModalDirty(false);
+                setOpen(false);
+                toast.success('Đã ghi nhận đợt tổn thương.');
+                router.push({
+                  pathname: '/patient/lesions/[episodeId]',
+                  params: { episodeId: episode.episode_id },
+                });
+              },
+            })
+          }
+          onOpenEpisode={(episodeId) =>
+            router.push({
+              pathname: '/patient/lesions/[episodeId]',
+              params: { episodeId },
+            })
+          }
+          onNavigateHome={() => router.navigate('/patient')}
+          onNavigateTracking={() => router.navigate('/patient/tracking')}
+        />
+        {confirmDialog}
+      </>
+    );
+  }
+
   return (
     <Screen
       header={

@@ -35,3 +35,4 @@ export { Text, type TextProps, type TextTone, type TextVariant } from './text/Te
 export { Timeline, type TimelineItem } from './timeline/Timeline';
 export { ToastHost } from './toast/ToastHost';
 export { toast, type ToastType } from './toast/toast-store';
+export * from './web';

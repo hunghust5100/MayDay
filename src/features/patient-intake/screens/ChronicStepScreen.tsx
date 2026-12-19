@@ -7,6 +7,7 @@ import { Pressable, View } from 'react-native';
 import { getErrorMessage } from '@/core/api';
 import { useSession } from '@/core/auth';
 import { ImagePickerField, NumberField, Stepper, TextField } from '@/shared/form';
+import { useLayoutMode } from '@/shared/hooks';
 import {
   Badge,
   Button,
@@ -24,6 +25,7 @@ import { submitChronicIntake } from '../api/submitIntake';
 import { DynamicCardList } from '../components/DynamicCardList';
 import { SelectableOptionCard } from '../components/SelectableOptionCard';
 import { StepProgressHeader } from '../components/StepProgressHeader';
+import { ChronicStepWebView } from '../components/web/ChronicStepWebView';
 import { usePatientIntake } from '../store/PatientIntakeContext';
 import type { LesionKind, WhealMorphologyCard, YesNoUnknown } from '../types';
 import { CHRONIC_SECTIONS, visibleChronicSectionIds } from './ChronicMapScreen';
@@ -112,10 +114,11 @@ function YesNoPills({
 /** Màn khai báo từng mục B.1 – B.8 (Nhánh B: Mày đay mạn tính). */
 export function ChronicStepScreen() {
   const router = useRouter();
+  const { isDesktopWeb } = useLayoutMode();
   const { step } = useLocalSearchParams<{ step: string }>();
   const auth = useSession();
   const patientId = auth.status === 'signedIn' ? (auth.user.person_id ?? auth.user.user_id) : 0;
-  const { draft, patchChronic, setLastRoute, setCreatedRecordId, resetDraft } = usePatientIntake();
+  const { draft, lastSavedAt, patchChronic, setLastRoute, setCreatedRecordId, resetDraft } = usePatientIntake();
   const { chronic } = draft;
 
   const [b3Sub, setB3Sub] = useState<1 | 2 | 3 | 4>(1);
@@ -207,6 +210,60 @@ export function ChronicStepScreen() {
         : { ...p, b3CardsWithMed: updater(p.b3CardsWithMed) },
     );
   };
+
+  const activeSections = activeIds
+    .map((id) => CHRONIC_SECTIONS.find((s) => s.id === id))
+    .filter((s): s is (typeof CHRONIC_SECTIONS)[number] => Boolean(s));
+
+  const handleJumpToStep = (id: string) => {
+    setB3Sub(1);
+    setB4Sub(1);
+    const target = `/patient/intake/chronic/${id}`;
+    setLastRoute(target);
+    router.replace(target as Href);
+  };
+
+  if (isDesktopWeb) {
+    return (
+      <ChronicStepWebView
+        activeSections={activeSections}
+        currentId={currentId}
+        sectionTitle={sectionMeta.title}
+        stepIndex={stepIndex}
+        isFinalStep={isFinalStep}
+        manifestation={manifestation}
+        b3Sub={b3Sub}
+        b3MatrixTab={b3MatrixTab}
+        b4Sub={b4Sub}
+        draft={draft}
+        b3Triggers={B3_TRIGGERS}
+        b3Aggravating={B3_AGGRAVATING}
+        b4ContextsGeneral={B4_CONTEXTS_GENERAL}
+        b4ContextsMeds={B4_CONTEXTS_MEDS}
+        b4Locations={B4_LOCATIONS}
+        b4DurNoMed={B4_DUR_NO_MED}
+        b4DurWithMed={B4_DUR_WITH_MED}
+        submitting={submitting}
+        redAlertPopup={redAlertPopup}
+        lastSavedAt={lastSavedAt}
+        onPatchChronic={patchChronic}
+        onSelectB3Sub={setB3Sub}
+        onChangeB3MatrixTab={setB3MatrixTab}
+        onSelectB4Sub={setB4Sub}
+        onJumpToStep={handleJumpToStep}
+        onOpenMap={() => router.replace('/patient/intake/chronic/map' as Href)}
+        onBack={handleBack}
+        onNext={handleNext}
+        onTriggerRedAlert={() => setRedAlertPopup(true)}
+        onDismissRedAlert={() => setRedAlertPopup(false)}
+        onOpenTriage={() => {
+          setRedAlertPopup(false);
+          router.push('/patient/triage');
+        }}
+        onNavigateHome={() => router.replace('/patient')}
+      />
+    );
+  }
 
   return (
     <Screen

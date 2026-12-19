@@ -1,10 +1,12 @@
 import { useRouter, type Href } from 'expo-router';
 import { View } from 'react-native';
 
+import { useLayoutMode } from '@/shared/hooks';
 import { Badge, Button, Card, Screen, Text } from '@/shared/ui';
 
 import { AlertBannerCard } from '../components/AlertBannerCard';
 import { StepProgressHeader } from '../components/StepProgressHeader';
+import { ChronicOverviewWebView } from '../components/web/ChronicOverviewWebView';
 import { inferChronicSubgroup } from '../rules/riskRules';
 import { usePatientIntake } from '../store/PatientIntakeContext';
 import type { ChronicSubgroup } from '../types';
@@ -57,9 +59,30 @@ const SUBGROUP_INFO: Record<
 /** Màn B.0 (Slide 9 trái): Cảnh báo theo 4 phân nhóm mạn tính + thang điểm tương ứng. */
 export function ChronicOverviewScreen() {
   const router = useRouter();
-  const { draft, patchChronic, setLastRoute } = usePatientIntake();
+  const { isDesktopWeb } = useLayoutMode();
+  const { draft, lastSavedAt, patchChronic, setLastRoute } = usePatientIntake();
   const subgroup = draft.chronic.subgroup ?? inferChronicSubgroup(draft);
   const info = SUBGROUP_INFO[subgroup];
+
+  const handleStart = () => {
+    patchChronic((p) => ({ ...p, subgroup }));
+    const target = '/patient/intake/chronic/map';
+    setLastRoute(target);
+    router.push(target as Href);
+  };
+
+  if (isDesktopWeb) {
+    return (
+      <ChronicOverviewWebView
+        subgroup={subgroup}
+        info={info}
+        lastSavedAt={lastSavedAt}
+        onStart={handleStart}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/patient'))}
+        onNavigateHome={() => router.replace('/patient')}
+      />
+    );
+  }
 
   return (
     <Screen

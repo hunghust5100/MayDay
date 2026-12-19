@@ -1,4 +1,6 @@
-// Public API: trang chủ theo vai trò
+// Public API: trang chủ & khung điều hướng Desktop Web theo vai trò
+export { AdminWebShell } from './components/web/AdminWebShell';
+export { PatientWebShell } from './components/web/PatientWebShell';
 export { AdminHomeScreen } from './screens/AdminHomeScreen';
 export { DoctorHomeScreen } from './screens/DoctorHomeScreen';
 export { PatientHomeScreen } from './screens/PatientHomeScreen';

@@ -14,6 +14,7 @@ import { View } from 'react-native';
 import { useExamsList } from '@/features/exams';
 import { scheduleFollowUpReminder } from '@/core/notifications';
 import { usePrescriptions, useStopInstructions } from '@/features/prescriptions';
+import { useLayoutMode } from '@/shared/hooks';
 import {
   AppHeader,
   Badge,
@@ -31,6 +32,7 @@ import {
 import { formatDate, parseApiDate, startOfDay, toApiDate } from '@/shared/utils';
 
 import { RecordSelector } from '../components/RecordSelector';
+import { DoctorAdviceWebView } from '../components/web/DoctorAdviceWebView';
 import { useRecordDetail } from '../hooks/useRecords';
 
 function parseRecordId(raw: string | undefined): number | null {
@@ -47,6 +49,7 @@ function daysUntil(dateStr: string | null | undefined): number | null {
 
 /** Chức năng #16: Xem dặn dò bác sĩ (dan_do / instructions), hướng dẫn ngưng thuốc & lịch tái khám. */
 export function DoctorAdviceScreen() {
+  const { isDesktopWeb } = useLayoutMode();
   const router = useRouter();
   const { recordId: rawRecordId } = useLocalSearchParams<{ recordId?: string }>();
   const [recordId, setRecordId] = useState<number | null>(() => parseRecordId(rawRecordId));
@@ -78,6 +81,62 @@ export function DoctorAdviceScreen() {
   const stopItems = stopQuery.data?.instructions ?? [];
   const stopTextFallback = latestRx?.medications_to_stop_before_follow_up?.trim() || null;
   const todayKey = toApiDate(new Date());
+
+  const handleScheduleReminder = async () => {
+    const ok = await scheduleFollowUpReminder(
+      followUpDate,
+      nextFollowUpExam?.clinic?.clinic_name,
+    );
+    setReminderSaved(true);
+    toast.success(
+      followUpDate
+        ? ok
+          ? `Đã đặt thông báo nhắc trước ngày tái khám ${formatDate(followUpDate)}.`
+          : `Đã lưu ghi nhớ lịch tái khám ${formatDate(followUpDate)}.`
+        : 'Đã bật nhắc kiểm tra lịch tái khám.',
+    );
+  };
+
+  if (isDesktopWeb) {
+    return (
+      <DoctorAdviceWebView
+        recordId={recordId}
+        onChangeRecordId={setRecordId}
+        isLoading={examsQuery.isLoading || recordQuery.isLoading}
+        isError={examsQuery.isError || recordQuery.isError}
+        onRetry={() => {
+          void recordQuery.refetch();
+          void examsQuery.refetch();
+        }}
+        exams={exams}
+        nextFollowUpExam={nextFollowUpExam}
+        followUpDate={followUpDate}
+        remainingDays={remainingDays}
+        doctorInstructions={doctorInstructions}
+        visitSummary={visitSummary}
+        nextVisitPlan={nextVisitPlan}
+        stopItems={stopItems}
+        stopTextFallback={stopTextFallback}
+        todayKey={todayKey}
+        reminderSaved={reminderSaved}
+        onScheduleReminder={() => void handleScheduleReminder()}
+        onNavigateHome={() => router.navigate('/patient')}
+        onNavigateRecordDetail={(id) => router.push(`/patient/records/${id}`)}
+        onNavigatePreVisit={(id) =>
+          router.push({
+            pathname: '/patient/intake/pre-visit' as '/patient/intake/pre-visit',
+            params: { recordId: String(id) },
+          } as Href)
+        }
+        onNavigatePrescriptions={(id) =>
+          router.push({
+            pathname: '/patient/prescriptions',
+            params: { recordId: String(id) },
+          })
+        }
+      />
+    );
+  }
 
   return (
     <Screen

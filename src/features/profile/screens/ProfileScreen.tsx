@@ -1,14 +1,16 @@
 import { useRouter } from 'expo-router';
 import { Pencil } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
 import { genderLabel } from '@/shared/constants';
+import { useLayoutMode } from '@/shared/hooks';
 import { AppHeader, Avatar, Card, Divider, ErrorState, IconButton, InfoRow, Screen, Skeleton, Text } from '@/shared/ui';
 import { formatDate, formatDateTime, formatPhone } from '@/shared/utils';
 
-import { useProfile } from '../hooks/useProfile';
+import { PatientProfileWebView } from '../components/web/PatientProfileWebView';
+import { useProfile, useUpdateAvatar } from '../hooks/useProfile';
 import { occupationLabel } from '../types';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -24,8 +26,32 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 /** profile01 — Bệnh nhân xem hồ sơ cá nhân. */
 export function ProfileScreen() {
+  const { isDesktopWeb } = useLayoutMode();
   const router = useRouter();
   const { data: profile, isLoading, error, refetch } = useProfile();
+  const updateAvatar = useUpdateAvatar();
+  const [avatarModalOpen, setAvatarModalOpen] = useState(false);
+
+  if (isDesktopWeb) {
+    return (
+      <PatientProfileWebView
+        profile={profile}
+        isLoading={isLoading}
+        error={error}
+        avatarPending={updateAvatar.isPending}
+        avatarModalOpen={avatarModalOpen}
+        onOpenAvatarModal={() => setAvatarModalOpen(true)}
+        onCloseAvatarModal={() => setAvatarModalOpen(false)}
+        onSelectAvatar={(file) => updateAvatar.mutate(file)}
+        onRetry={() => void refetch()}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/patient/account'))}
+        onNavigateHome={() => router.navigate('/patient')}
+        onNavigateAccount={() => router.navigate('/patient/account')}
+        onEditProfile={() => router.push('/patient/profile/edit')}
+        onChangePassword={() => router.push('/change-password')}
+      />
+    );
+  }
 
   return (
     <Screen

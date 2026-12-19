@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { Activity, Bell, CheckCircle2 } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -11,7 +11,7 @@ import {
 import { SevenDayDiaryStrip, type DiaryDayItem } from '@/features/patient-intake';
 import { getSeverityColor } from '@/shared/constants';
 import { FormField, ScoreScale, SwitchField, TextField, useZodForm, type ScoreLevel } from '@/shared/form';
-import { useUnsavedChangesGuard } from '@/shared/hooks';
+import { useLayoutMode, useUnsavedChangesGuard } from '@/shared/hooks';
 import type { Tone } from '@/shared/types';
 import {
   AppHeader,
@@ -33,6 +33,7 @@ import {
 } from '@/shared/ui';
 import { addDays, cn, formatDate, parseApiDate, toApiDate, weekdayShort } from '@/shared/utils';
 
+import { Uas7WebView } from '../components/web/Uas7WebView';
 import {
   useCreateUas7Cycle,
   useCreateUas7Score,
@@ -81,6 +82,7 @@ function dailyTone(score: number): Tone {
 
 /** Bệnh nhân — chấm điểm UAS7 hằng ngày, dải 7 ngày, điền bù ngày hôm trước & nhắc mỗi tối. */
 export function Uas7Screen() {
+  const { isDesktopWeb } = useLayoutMode();
   const router = useRouter();
   const auth = useSession();
   const patientId = auth.status === 'signedIn' ? (auth.user.person_id ?? auth.user.user_id) : undefined;
@@ -177,28 +179,6 @@ export function Uas7Screen() {
     }
   };
 
-  if (eligibility.isLoading) {
-    return (
-      <Screen header={<AppHeader title="Nhật ký UAS7" onBack={onBack} />} scroll={false}>
-        <Spinner />
-      </Screen>
-    );
-  }
-
-  if (eligibility.isError) {
-    return (
-      <Screen header={<AppHeader title="Nhật ký UAS7" onBack={onBack} />} scroll={false}>
-        <ErrorState
-          fill
-          onRetry={() => {
-            void eligibility.refetch();
-            void history.refetch();
-          }}
-        />
-      </Screen>
-    );
-  }
-
   const onSubmit = form.handleSubmit((values: Uas7FormValues) => {
     if (selectedScore && editingSelected) {
       updateMutation.mutate(
@@ -237,6 +217,93 @@ export function Uas7Screen() {
 
   const weekBadge = weeklySeverity(weeklyTotal);
   const isBackfillYesterday = selectedDateKey === yesterdayKey;
+
+  if (isDesktopWeb) {
+    return (
+      <>
+        <Uas7WebView
+          loading={eligibility.isLoading}
+          error={eligibility.isError}
+          onRetry={() => {
+            void eligibility.refetch();
+            void history.refetch();
+          }}
+          eligible={Boolean(eligibility.data?.eligible)}
+          medicalRecordId={eligibility.data?.medical_record_id ?? null}
+          canStartCycle={Boolean(
+            patientId &&
+              !eligibility.data?.eligible &&
+              !(cycles.data ?? []).some((c) => c.cycle_status === 'active'),
+          )}
+          creatingCycle={createCycleMutation.isPending}
+          onStartCycle={() => createCycleMutation.mutate(todayKey)}
+          diaryDays={diaryDays}
+          selectedDateKey={selectedDateKey}
+          yesterdayKey={yesterdayKey}
+          onSelectDate={(key) => {
+            setSelectedDateKey(key);
+            setEditingSelected(false);
+            form.reset({ note: '' });
+          }}
+          selectedScore={selectedScore}
+          editingSelected={editingSelected}
+          onStartEditSelected={() => {
+            if (!selectedScore) return;
+            form.reset({
+              iss7: selectedScore.iss7,
+              hss7: selectedScore.hss7,
+              note: selectedScore.note ?? '',
+            });
+            setEditingSelected(true);
+          }}
+          onCancelEditSelected={() => setEditingSelected(false)}
+          form={form}
+          hssLevels={HSS7_LEVELS}
+          issLevels={ISS7_LEVELS}
+          submitting={submitMutation.isPending || updateMutation.isPending}
+          onSubmit={() => void onSubmit()}
+          weeklyTotal={weeklyTotal}
+          recordedDays={recordedDays}
+          weekBadge={weekBadge}
+          chartBars={chartBars}
+          cycles={cycles.data ?? []}
+          cyclesLoading={cycles.isLoading}
+          history={sortedHistory}
+          historyLoading={history.isLoading}
+          historyError={history.isError}
+          onRetryHistory={() => void history.refetch()}
+          visibleCount={visibleCount}
+          onLoadMoreHistory={() => setVisibleCount((c) => c + 14)}
+          onNavigateHome={() => router.navigate('/patient')}
+          onNavigateTracking={() => router.navigate('/patient/tracking')}
+          onNavigateAas7={() => router.push('/patient/aas7' as Href)}
+        />
+        {confirmDialog}
+      </>
+    );
+  }
+
+  if (eligibility.isLoading) {
+    return (
+      <Screen header={<AppHeader title="Nhật ký UAS7" onBack={onBack} />} scroll={false}>
+        <Spinner />
+      </Screen>
+    );
+  }
+
+  if (eligibility.isError) {
+    return (
+      <Screen header={<AppHeader title="Nhật ký UAS7" onBack={onBack} />} scroll={false}>
+        <ErrorState
+          fill
+          onRetry={() => {
+            void eligibility.refetch();
+            void history.refetch();
+          }}
+        />
+      </Screen>
+    );
+  }
 
   return (
     <Screen header={<AppHeader title="Nhật ký UAS7 (7 ngày)" onBack={onBack} />}>

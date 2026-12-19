@@ -3,11 +3,13 @@ import { View } from 'react-native';
 
 import { applyFieldErrors } from '@/core/api';
 import { FormField, PhoneField, useZodForm } from '@/shared/form';
+import { useLayoutMode } from '@/shared/hooks';
 import { Button } from '@/shared/ui';
 import { isValidPhone } from '@/shared/utils';
 
 import { AuthScaffold } from '../components/AuthScaffold';
 import { TextLink } from '../components/TextLink';
+import { ForgotPasswordWebView } from '../components/web/ForgotPasswordWebView';
 import { useForgotPassword } from '../hooks/useAuthMutations';
 import { useBackToLogin } from '../hooks/useBackToLogin';
 import { forgotPasswordSchema } from '../schemas';
@@ -15,6 +17,7 @@ import { forgotPasswordSchema } from '../schemas';
 /** auth04 — nhập SĐT để nhận OTP, rồi sang màn đặt lại mật khẩu. */
 export function ForgotPasswordScreen() {
   const router = useRouter();
+  const { isDesktopWeb } = useLayoutMode();
   const backToLogin = useBackToLogin();
   const { phone } = useLocalSearchParams<{ phone?: string }>();
   const forgot = useForgotPassword();
@@ -22,7 +25,8 @@ export function ForgotPasswordScreen() {
     defaultValues: { phone: phone && isValidPhone(phone) ? phone : '' },
   });
 
-  const submit = form.handleSubmit((values) =>
+  const submit = form.handleSubmit((values) => {
+    if (forgot.isPending) return;
     forgot.mutate(values.phone, {
       onSuccess: () => router.push({ pathname: '/reset-password', params: { phone: values.phone } }),
       onError: (error) =>
@@ -30,8 +34,19 @@ export function ForgotPasswordScreen() {
           '2004': ['phone', 'Số điện thoại không hợp lệ'],
           '3007': ['phone', 'Số điện thoại chưa được đăng ký'],
         }),
-    }),
-  );
+    });
+  });
+
+  if (isDesktopWeb) {
+    return (
+      <ForgotPasswordWebView
+        control={form.control}
+        isPending={forgot.isPending}
+        onSubmit={() => submit()}
+        onBackToLogin={() => backToLogin()}
+      />
+    );
+  }
 
   return (
     <AuthScaffold

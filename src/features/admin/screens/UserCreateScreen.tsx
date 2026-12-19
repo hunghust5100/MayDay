@@ -7,10 +7,11 @@ import { applyFieldErrors } from '@/core/api';
 import { getRoleGroup } from '@/core/auth';
 import { GENDER_OPTIONS } from '@/shared/constants';
 import { FormField, PasswordField, PhoneField, RadioGroup, SwitchField, TextField, useZodForm } from '@/shared/form';
-import { useUnsavedChangesGuard } from '@/shared/hooks';
+import { useLayoutMode, useUnsavedChangesGuard } from '@/shared/hooks';
 import { AppHeader, Button, Card, Screen, toast } from '@/shared/ui';
 
 import { RoleSelect } from '../components/RoleSelect';
+import { UserCreateWebView } from '../components/web/UserCreateWebView';
 import { WorkplaceFields } from '../components/WorkplaceFields';
 import { useRoles } from '../hooks/useRbac';
 import { useCreateUser } from '../hooks/useUsers';
@@ -19,6 +20,7 @@ import { createUserSchema } from '../schemas';
 /** admin01 — Thêm người dùng; hiện chọn chi nhánh công tác cho mọi vai trò không phải bệnh nhân. */
 export function UserCreateScreen() {
   const router = useRouter();
+  const { isDesktopWeb } = useLayoutMode();
   const create = useCreateUser();
   const { data: roles = [] } = useRoles();
   const form = useZodForm(createUserSchema, {
@@ -67,6 +69,37 @@ export function UserCreateScreen() {
       },
     );
   });
+
+  if (isDesktopWeb) {
+    return (
+      <UserCreateWebView
+        control={control}
+        roles={roles}
+        needsBranch={needsBranch}
+        branchId={branchId}
+        branchError={formState.errors.branch_id?.message}
+        isDirty={formState.isDirty}
+        isSubmitted={formState.isSubmitted}
+        isPending={create.isPending}
+        onRoleClearBranch={() => {
+          form.setValue('branch_id', null);
+          form.clearErrors('branch_id');
+        }}
+        onBranchChange={(nextBranchId) => {
+          form.setValue('branch_id', nextBranchId, {
+            shouldValidate: formState.isSubmitted,
+            shouldDirty: true,
+          });
+          if (nextBranchId) form.clearErrors('branch_id');
+        }}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/users'))}
+        onNavigateHome={() => router.navigate('/admin')}
+        onNavigateUsers={() => router.navigate('/admin/users')}
+        onSubmit={() => void submit()}
+        confirmDialog={confirmDialog}
+      />
+    );
+  }
 
   return (
     <Screen

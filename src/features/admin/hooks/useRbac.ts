@@ -1,13 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { adminApi } from '../api/admin-api';
-import type { PermissionRequest, Role } from '../types';
+import type { PermissionRequest, Role, UpdateRoleRequest } from '../types';
 
 const ROLES = ['admin', 'roles'] as const;
 const PERMISSIONS = ['admin', 'permissions'] as const;
 
-export function useRoles() {
-  return useQuery({ queryKey: ROLES, queryFn: ({ signal }) => adminApi.roles(signal), staleTime: 60_000 });
+export function useRoles(enabled = true) {
+  return useQuery({
+    queryKey: ROLES,
+    queryFn: ({ signal }) => adminApi.roles(signal),
+    enabled,
+    staleTime: 60_000,
+  });
 }
 
 /** Tên hiển thị của vai trò: ưu tiên `display_name` / `description`, không có thì `name`. */
@@ -15,8 +20,8 @@ export const roleTitle = (role: Pick<Role, 'name' | 'description'> & { display_n
   role.display_name || role.description || role.name;
 
 /** Hàm tra tên vai trò theo `role_id` (dùng danh sách vai trò đã tải). */
-export function useRoleLabel() {
-  const { data: roles } = useRoles();
+export function useRoleLabel(enabled = true) {
+  const { data: roles } = useRoles(enabled);
   return (roleId: number) => {
     const role = roles?.find((r) => r.id === roleId);
     return role ? roleTitle(role) : `Vai trò #${roleId}`;
@@ -27,6 +32,15 @@ export function useCreateRole() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: adminApi.createRole,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ROLES }),
+    meta: { silent: true },
+  });
+}
+
+export function useUpdateRole(id: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: UpdateRoleRequest) => adminApi.updateRole(id, body),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ROLES }),
     meta: { silent: true },
   });

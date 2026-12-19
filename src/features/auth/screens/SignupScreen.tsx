@@ -16,17 +16,19 @@ import {
   TextField,
   useZodForm,
 } from '@/shared/form';
-import { useUnsavedChangesGuard } from '@/shared/hooks';
+import { useLayoutMode, useUnsavedChangesGuard } from '@/shared/hooks';
 import { Badge, Button, Text, toast } from '@/shared/ui';
 
 import { AuthScaffold } from '../components/AuthScaffold';
 import { TextLink } from '../components/TextLink';
+import { SignupWebView } from '../components/web/SignupWebView';
 import { useLogin, useSignup } from '../hooks/useAuthMutations';
 import { useBackToLogin } from '../hooks/useBackToLogin';
 import { signupSchema } from '../schemas';
 
 export function SignupScreen() {
   const router = useRouter();
+  const { isDesktopWeb } = useLayoutMode();
   const backToLogin = useBackToLogin();
   const signup = useSignup();
   const login = useLogin();
@@ -46,9 +48,10 @@ export function SignupScreen() {
       year_of_birth: draft.identity.yearOfBirth ?? null,
     },
   });
-  const { confirmDialog, allowExit } = useUnsavedChangesGuard(form.formState.isDirty);
+  const { confirmDialog, allowExit, guardAction } = useUnsavedChangesGuard(form.formState.isDirty);
 
-  const submit = form.handleSubmit(({ gender, year_of_birth, username, ...values }) =>
+  const submit = form.handleSubmit(({ gender, year_of_birth, username, ...values }) => {
+    if (signup.isPending || login.isPending) return;
     signup.mutate(
       {
         ...values,
@@ -90,8 +93,22 @@ export function SignupScreen() {
             '3006': ['phone_number', 'Số điện thoại đã được đăng ký'],
           }),
       },
-    ),
-  );
+    );
+  });
+
+  if (isDesktopWeb) {
+    return (
+      <SignupWebView
+        control={form.control}
+        hisPatientCode={draft.identity.hisPatientCode}
+        isSubmitting={signup.isPending || login.isPending}
+        onSubmit={() => submit()}
+        onBack={() => guardAction(() => (router.canGoBack() ? router.back() : backToLogin()))}
+        onBackToLogin={() => guardAction(() => backToLogin())}
+        confirmDialog={confirmDialog}
+      />
+    );
+  }
 
   return (
     <AuthScaffold

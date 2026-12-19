@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
+import { useLayoutMode } from '@/shared/hooks';
 import { AppHeader, Badge, Card, ErrorState, Icon, IconButton, Screen, Spinner, Text } from '@/shared/ui';
 import { formatDate } from '@/shared/utils';
 
@@ -12,6 +13,7 @@ import { TemplateContentEditor, type EditTarget } from '../components/TemplateCo
 import { TemplateDeleteDialog } from '../components/TemplateDeleteDialog';
 import { TemplatePreview } from '../components/TemplatePreview';
 import { TemplateTree } from '../components/TemplateTree';
+import { TemplateDetailWebFallback, TemplateDetailWebView } from '../components/web/TemplateDetailWebView';
 import { useBuilderTemplate } from '../hooks/useTemplates';
 
 function readId(value: string | string[] | undefined) {
@@ -19,6 +21,7 @@ function readId(value: string | string[] | undefined) {
 }
 
 export function TemplateDetailScreen() {
+  const { isDesktopWeb } = useLayoutMode();
   const router = useRouter();
   const code = readId(useLocalSearchParams<{ id?: string | string[] }>().id);
   const query = useBuilderTemplate(code);
@@ -29,9 +32,46 @@ export function TemplateDetailScreen() {
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/admin/templates'));
   const header = <AppHeader title="Chi tiết mẫu phiếu" onBack={back} />;
-  if (!code) return <Screen header={header}><ErrorState fill title="Mã mẫu không hợp lệ" /></Screen>;
-  if (query.isPending) return <Screen header={header}><Spinner fill /></Screen>;
+  if (!code) {
+    if (isDesktopWeb) {
+      return (
+        <TemplateDetailWebFallback
+          title="Mã mẫu không hợp lệ"
+          onBack={back}
+          onNavigateHome={() => router.navigate('/admin')}
+          onNavigateTemplates={() => router.navigate('/admin/templates')}
+        />
+      );
+    }
+    return <Screen header={header}><ErrorState fill title="Mã mẫu không hợp lệ" /></Screen>;
+  }
+  if (query.isPending) {
+    if (isDesktopWeb) {
+      return (
+        <TemplateDetailWebFallback
+          title="Thiết kế mẫu phiếu"
+          isLoading
+          onBack={back}
+          onNavigateHome={() => router.navigate('/admin')}
+          onNavigateTemplates={() => router.navigate('/admin/templates')}
+        />
+      );
+    }
+    return <Screen header={header}><Spinner fill /></Screen>;
+  }
   if (!query.data) {
+    if (isDesktopWeb) {
+      return (
+        <TemplateDetailWebFallback
+          title="Thiết kế mẫu phiếu"
+          errorMessage={query.error ? getErrorMessage(query.error) : undefined}
+          onRetry={() => query.refetch()}
+          onBack={back}
+          onNavigateHome={() => router.navigate('/admin')}
+          onNavigateTemplates={() => router.navigate('/admin/templates')}
+        />
+      );
+    }
     return (
       <Screen header={header}>
         <ErrorState fill description={query.error ? getErrorMessage(query.error) : undefined} onRetry={() => query.refetch()} />
@@ -41,6 +81,22 @@ export function TemplateDetailScreen() {
 
   const template = query.data;
   const editStatus = () => router.push({ pathname: '/admin/templates/[id]/edit', params: { id: template.code_template } });
+
+  if (isDesktopWeb) {
+    return (
+      <TemplateDetailWebView
+        template={template}
+        queryError={query.error}
+        onRetry={() => void query.refetch()}
+        onBack={back}
+        onNavigateHome={() => router.navigate('/admin')}
+        onNavigateTemplates={() => router.navigate('/admin/templates')}
+        onEditInfo={editStatus}
+        onDeleted={() => router.replace('/admin/templates')}
+      />
+    );
+  }
+
   if (editing) return <TemplateContentEditor template={template} target={editing} onClose={() => setEditing(null)} />;
   if (preview) return <TemplatePreview template={template} onClose={() => setPreview(false)} />;
 

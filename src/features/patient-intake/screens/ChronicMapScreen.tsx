@@ -2,10 +2,12 @@ import { useRouter, type Href } from 'expo-router';
 import { Check, ChevronRight, Lock } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 
+import { useLayoutMode } from '@/shared/hooks';
 import { Badge, Button, Icon, Screen, Text } from '@/shared/ui';
 import { cn } from '@/shared/utils';
 
 import { StepProgressHeader } from '../components/StepProgressHeader';
+import { ChronicMapWebView } from '../components/web/ChronicMapWebView';
 import { usePatientIntake } from '../store/PatientIntakeContext';
 
 export const CHRONIC_SECTIONS = [
@@ -32,7 +34,8 @@ export function visibleChronicSectionIds(manifestation: 'wheal' | 'angioedema' |
 /** Màn B.map (Slide 10 trái): Bản đồ 10 mục khai báo mạn tính; ẩn/hiện B.3 & B.4 theo B.2. */
 export function ChronicMapScreen() {
   const router = useRouter();
-  const { draft, setLastRoute } = usePatientIntake();
+  const { isDesktopWeb } = useLayoutMode();
+  const { draft, lastSavedAt, setLastRoute } = usePatientIntake();
   const manifestation = draft.chronic.b2Manifestation ?? draft.classify.lesionKind;
   const doneSet = new Set(draft.chronic.completedSteps);
 
@@ -51,6 +54,23 @@ export function ChronicMapScreen() {
     setLastRoute(target);
     router.push(target as Href);
   };
+
+  if (isDesktopWeb) {
+    return (
+      <ChronicMapWebView
+        sections={CHRONIC_SECTIONS}
+        manifestation={manifestation}
+        completedSteps={draft.chronic.completedSteps}
+        visibleCount={visibleIds.length}
+        nextId={nextId}
+        progress={progress}
+        lastSavedAt={lastSavedAt}
+        onOpenStep={openStep}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/patient'))}
+        onNavigateHome={() => router.replace('/patient')}
+      />
+    );
+  }
 
   return (
     <Screen

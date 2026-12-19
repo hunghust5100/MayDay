@@ -5,6 +5,7 @@ import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
 import { TextField } from '@/shared/form';
+import { useLayoutMode } from '@/shared/hooks';
 import {
   AppHeader,
   Button,
@@ -24,6 +25,7 @@ import {
 } from '@/shared/ui';
 import { cn } from '@/shared/utils';
 
+import { CatalogsWebView, type CatalogTab } from '../components/web/CatalogsWebView';
 import { useCatalogs } from '../hooks/useCatalogs';
 import {
   MEDICINE_TREATMENT_GROUPS,
@@ -33,9 +35,8 @@ import {
   type WhealCharacteristicItem,
 } from '../types';
 
-type CatalogTab = 'medicines' | 'test-types' | 'wheals';
-
 export function CatalogsScreen() {
+  const { isDesktopWeb } = useLayoutMode();
   const router = useRouter();
   const [tab, setTab] = useState<CatalogTab>('medicines');
   const [modalOpen, setModalOpen] = useState(false);
@@ -142,6 +143,92 @@ export function CatalogsScreen() {
   };
 
   const saving = saveMedicine.isPending || saveTestType.isPending || saveWheal.isPending;
+  const deleting = deleteMedicine.isPending || deleteTestType.isPending || deleteWheal.isPending;
+
+  const openEditMedicine = (item: MedicineItem) => {
+    setEditingMed(item);
+    setEditingTest(null);
+    setEditingWheal(null);
+    setCode(item.medicine_id);
+    setName(item.medicine_name);
+    setExtra1(item.active_ingredient ?? '');
+    setExtra2(item.treatment_group ?? '');
+    setModalOpen(true);
+  };
+
+  const openEditTestType = (item: TestTypeItem) => {
+    setEditingMed(null);
+    setEditingTest(item);
+    setEditingWheal(null);
+    setName(item.test_type_name);
+    setExtra1(item.procedure_method ?? '');
+    setExtra2(item.standard_duration != null ? String(item.standard_duration) : '');
+    setModalOpen(true);
+  };
+
+  const openEditWheal = (item: WhealCharacteristicItem) => {
+    setEditingMed(null);
+    setEditingTest(null);
+    setEditingWheal(item);
+    setName(item.characteristic_name);
+    setExtra1(item.description ?? '');
+    setModalOpen(true);
+  };
+
+  const handleConfirmDelete = () => {
+    if (!deleteTarget) return;
+    const callbacks = {
+      onSuccess: () => {
+        toast.success('Đã xóa khỏi danh mục.');
+        setDeleteTarget(null);
+      },
+      onError: (e: unknown) => toast.error(getErrorMessage(e)),
+    };
+    if (deleteTarget.kind === 'medicine') {
+      deleteMedicine.mutate(deleteTarget.id, callbacks);
+    } else if (deleteTarget.kind === 'test-type') {
+      deleteTestType.mutate(deleteTarget.id, callbacks);
+    } else {
+      deleteWheal.mutate(deleteTarget.id, callbacks);
+    }
+  };
+
+  if (isDesktopWeb) {
+    return (
+      <CatalogsWebView
+        tab={tab}
+        onTabChange={setTab}
+        medicines={medicines}
+        testTypes={testTypes}
+        wheals={wheals}
+        modalOpen={modalOpen}
+        onCloseModal={() => setModalOpen(false)}
+        onOpenCreate={openCreate}
+        onEditMedicine={openEditMedicine}
+        onEditTestType={openEditTestType}
+        onEditWheal={openEditWheal}
+        editingMed={editingMed}
+        editingTest={editingTest}
+        editingWheal={editingWheal}
+        code={code}
+        onChangeCode={setCode}
+        name={name}
+        onChangeName={setName}
+        extra1={extra1}
+        onChangeExtra1={setExtra1}
+        extra2={extra2}
+        onChangeExtra2={setExtra2}
+        saving={saving}
+        onSave={handleSave}
+        deleteTarget={deleteTarget}
+        onRequestDelete={(target) => setDeleteTarget(target)}
+        onCancelDelete={() => setDeleteTarget(null)}
+        onConfirmDelete={handleConfirmDelete}
+        deleting={deleting}
+        onNavigateHome={() => router.navigate('/admin')}
+      />
+    );
+  }
 
   return (
     <Screen

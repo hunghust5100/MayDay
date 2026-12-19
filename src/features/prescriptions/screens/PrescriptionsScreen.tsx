@@ -4,10 +4,10 @@ import { useRef, useState } from 'react';
 import { useFieldArray, useWatch } from 'react-hook-form';
 import { View } from 'react-native';
 
-import { canEditClinicalRecord, useSession } from '@/core/auth';
+import { canEditClinicalRecord, isPatientUser, useSession } from '@/core/auth';
 import { RecordSelector } from '@/features/medical-records';
 import { FormField, SelectField, TextField, useZodForm } from '@/shared/form';
-import { useUnsavedChangesGuard } from '@/shared/hooks';
+import { useLayoutMode, useUnsavedChangesGuard } from '@/shared/hooks';
 import {
   AppHeader,
   Badge,
@@ -34,6 +34,7 @@ import {
   useUpsertStopInstructions,
 } from '../hooks/usePrescriptions';
 import { prescriptionSchema, type PrescriptionFormValues } from '../schemas';
+import { PatientPrescriptionsWebView } from '../components/web/PatientPrescriptionsWebView';
 import type { StopInstruction } from '../types';
 
 const EMPTY_ITEM = { medicine_id: '', medicine_name: '', dosage: '', frequency: '', duration: '', instruction: '' };
@@ -45,6 +46,7 @@ function parseRecordId(raw: string | undefined): number | null {
 
 /** Đơn thuốc — xem đơn thuốc theo bệnh án (bệnh nhân & bác sĩ) hoặc kê đơn mới (bác sĩ). */
 export function PrescriptionsScreen() {
+  const { isDesktopWeb } = useLayoutMode();
   const router = useRouter();
   const { recordId: paramRecordId } = useLocalSearchParams<{ recordId?: string }>();
   const auth = useSession();
@@ -88,6 +90,31 @@ export function PrescriptionsScreen() {
   };
 
   const onBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
+  if (isDesktopWeb && isPatientUser(user)) {
+    return (
+      <PatientPrescriptionsWebView
+        recordId={recordId}
+        initialRecordId={parseRecordId(paramRecordId)}
+        onSelectRecord={selectRecord}
+        prescriptions={listQuery.data ?? []}
+        isLoading={listQuery.isLoading}
+        isError={listQuery.isError}
+        onRetry={() => void listQuery.refetch()}
+        onNavigateHome={() => router.navigate('/patient')}
+        onNavigateFollowUp={(id) =>
+          router.push(
+            id
+              ? ({
+                  pathname: '/patient/follow-up' as '/patient/follow-up',
+                  params: { recordId: String(id) },
+                } as never)
+              : ('/patient/follow-up' as never),
+          )
+        }
+      />
+    );
+  }
 
   const submit = (values: PrescriptionFormValues) => {
     if (!recordId || submitting.current) return;

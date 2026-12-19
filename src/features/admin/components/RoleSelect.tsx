@@ -16,9 +16,10 @@ type RoleSelectProps = {
   /** Bỏ bớt vai trò khỏi danh sách (VD vai trò Bệnh nhân khi tạo nhân viên). */
   exclude?: number[];
   excludePatient?: boolean;
+  presentation?: 'sheet' | 'dialog';
 };
 
-export function RoleSelect({ value, onChange, error, label = 'Vai trò', required = true, disabled, hint, exclude = [], excludePatient = false }: RoleSelectProps) {
+export function RoleSelect({ value, onChange, error, label = 'Vai trò', required = true, disabled, hint, exclude = [], excludePatient = false, presentation = 'sheet' }: RoleSelectProps) {
   const { data: roles = [], isLoading, isError, refetch } = useRoles();
   if (isError && roles.length === 0) {
     return <Button title="Tải lại vai trò" variant="soft" onPress={() => void refetch()} />;
@@ -29,6 +30,7 @@ export function RoleSelect({ value, onChange, error, label = 'Vai trò', require
       required={required}
       hint={hint}
       disabled={disabled || isLoading}
+      presentation={presentation}
       leftIcon={ShieldCheck}
       placeholder={isLoading ? 'Đang tải…' : 'Chọn vai trò'}
       options={roles

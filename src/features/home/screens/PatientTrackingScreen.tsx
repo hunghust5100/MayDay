@@ -10,7 +10,10 @@ import {
 } from 'lucide-react-native';
 import { View } from 'react-native';
 
+import { useLayoutMode } from '@/shared/hooks';
 import { Card, Icon, IconTile, Screen, ScreenTitle, Text, type IconTileTone } from '@/shared/ui';
+
+import { PatientTrackingWebView } from '../components/web/PatientTrackingWebView';
 
 function TrackingCard({
   icon,
@@ -39,7 +42,41 @@ function TrackingCard({
 
 /** Tab "Theo dõi" của bệnh nhân — lối vào sàng lọc, UAS7, AAS7, tổn thương da & tái khám. */
 export function PatientTrackingScreen() {
+  const { isDesktopWeb } = useLayoutMode();
   const router = useRouter();
+
+  if (isDesktopWeb) {
+    return (
+      <PatientTrackingWebView
+        onNavigateHome={() => router.navigate('/patient')}
+        onNavigateUas7={() => router.push('/patient/uas7')}
+        onNavigateAas7={() => router.push('/patient/aas7' as Href)}
+        onNavigateLesions={() => router.push('/patient/lesions')}
+        onNavigatePreVisit={(recordId) =>
+          router.push(
+            recordId
+              ? ({
+                  pathname: '/patient/intake/pre-visit' as '/patient/intake/pre-visit',
+                  params: { recordId: String(recordId) },
+                } as Href)
+              : ('/patient/intake/pre-visit' as Href),
+          )
+        }
+        onNavigateTriage={() => router.push('/patient/triage')}
+        onNavigateFollowUp={(recordId) =>
+          router.push(
+            recordId
+              ? ({
+                  pathname: '/patient/follow-up' as '/patient/follow-up',
+                  params: { recordId: String(recordId) },
+                } as Href)
+              : ('/patient/follow-up' as Href),
+          )
+        }
+      />
+    );
+  }
+
   return (
     <Screen header={<ScreenTitle title="Theo dõi" />}>
       <View className="gap-3 pb-6">

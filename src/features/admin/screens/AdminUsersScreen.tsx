@@ -5,6 +5,7 @@ import { ScrollView, View } from 'react-native';
 
 import { useSession } from '@/core/auth';
 import { SearchBar } from '@/shared/form';
+import { useLayoutMode } from '@/shared/hooks';
 import {
   BottomSheet,
   Button,
@@ -15,12 +16,14 @@ import {
   ScreenTitle,
   SegmentedControl,
   Text,
+  toast,
 } from '@/shared/ui';
 
 import { UserCard } from '../components/UserCard';
+import { AdminUsersWebView } from '../components/web/AdminUsersWebView';
 import { roleTitle, useRoleLabel, useRoles } from '../hooks/useRbac';
-import { useUsers } from '../hooks/useUsers';
-import type { UserFilters } from '../types';
+import { useStaffList, useToggleUserActive, useUsers } from '../hooks/useUsers';
+import type { Staff, UserFilters, UserListItem } from '../types';
 
 type StatusFilter = 'all' | 'active' | 'locked';
 
@@ -39,6 +42,7 @@ function isActiveToStatus(isActive: boolean | undefined): StatusFilter {
 /** admin02 — Tab "Người dùng": tìm kiếm, lọc, phân trang. */
 export function AdminUsersScreen() {
   const router = useRouter();
+  const { isDesktopWeb } = useLayoutMode();
   const auth = useSession();
   const currentUser = auth.status === 'signedIn' ? auth.user : null;
 
@@ -48,14 +52,73 @@ export function AdminUsersScreen() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [draftStatus, setDraftStatus] = useState<StatusFilter>('all');
   const [draftRoleId, setDraftRoleId] = useState('');
+  const [lockTarget, setLockTarget] = useState<UserListItem | null>(null);
+  const [assignStaff, setAssignStaff] = useState<Staff | null>(null);
 
   const { data: roles = [] } = useRoles();
   const roleLabel = useRoleLabel();
-  const { listProps } = useUsers({
+  const { listProps, total } = useUsers({
     keyword: keyword || undefined,
     role_id: filters.role_id,
     is_active: filters.is_active,
   });
+  const staffListQuery = useStaffList(isDesktopWeb);
+  const toggleLock = useToggleUserActive();
+
+  if (isDesktopWeb) {
+    return (
+      <AdminUsersWebView
+        users={listProps.data}
+        totalCount={total}
+        isLoading={listProps.isLoading}
+        isError={listProps.isError}
+        errorDescription={listProps.errorDescription}
+        hasMore={listProps.hasNextPage}
+        loadingMore={listProps.isFetchingNextPage}
+        onLoadMore={listProps.fetchNextPage}
+        onRetry={listProps.onRetry}
+        currentUser={currentUser}
+        roles={roles}
+        roleLabel={roleLabel}
+        staffList={staffListQuery.data ?? []}
+        search={search}
+        onSearchChange={setSearch}
+        onSearch={setKeyword}
+        filters={filters}
+        onChangeFilters={setFilters}
+        onResetAll={() => {
+          setSearch('');
+          setKeyword('');
+          setFilters({});
+        }}
+        onNavigateHome={() => router.navigate('/admin')}
+        onOpenUser={(userId) => router.push(`/admin/users/${userId}`)}
+        onEditUser={(userId) => router.push(`/admin/users/${userId}/edit`)}
+        onCreateUser={() => router.push('/admin/users/new')}
+        onCreateStaff={() => router.push('/admin/users/new-staff')}
+        lockTarget={lockTarget}
+        lockPending={toggleLock.isPending}
+        onRequestToggleLock={setLockTarget}
+        onCancelLock={() => setLockTarget(null)}
+        onConfirmLock={() => {
+          if (!lockTarget) return;
+          const nextActive = lockTarget.is_active !== 1;
+          toggleLock.mutate(
+            { userId: lockTarget.user_id, isActive: nextActive },
+            {
+              onSuccess: () => {
+                toast.success(nextActive ? 'Đã mở khóa tài khoản.' : 'Đã khóa tài khoản.');
+                setLockTarget(null);
+              },
+            },
+          );
+        }}
+        assignStaff={assignStaff}
+        onOpenAssign={setAssignStaff}
+        onCloseAssign={() => setAssignStaff(null)}
+      />
+    );
+  }
 
   const activeFilterCount = Number(filters.role_id !== undefined) + Number(filters.is_active !== undefined);
 

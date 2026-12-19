@@ -1,5 +1,6 @@
 // Public API: feature quản trị người dùng & phân quyền (Admin)
-export { useUserStats } from './hooks/useUsers';
+export { roleTitle, useRoleLabel, useRoles } from './hooks/useRbac';
+export { useUserStats, useUsers } from './hooks/useUsers';
 export { AdminUsersScreen } from './screens/AdminUsersScreen';
 export { AssignWorkplaceScreen } from './screens/AssignWorkplaceScreen';
 export { PermissionCreateScreen, PermissionEditScreen } from './screens/PermissionFormScreen';

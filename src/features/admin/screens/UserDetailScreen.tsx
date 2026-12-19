@@ -27,6 +27,7 @@ import { getErrorMessage } from '@/core/api';
 import { getRoleGroup, useSession } from '@/core/auth';
 import type { PatientProfile } from '@/features/profile';
 import { genderLabel } from '@/shared/constants';
+import { useLayoutMode } from '@/shared/hooks';
 import { shadowStyle } from '@/shared/theme';
 import {
   Avatar,
@@ -46,6 +47,7 @@ import {
 import { cn, formatDate, formatDateTime, formatPhone } from '@/shared/utils';
 
 import { AssignWorkplaceSheet } from '../components/AssignWorkplaceSheet';
+import { UserDetailWebView } from '../components/web/UserDetailWebView';
 import { useWorkplaceText } from '../components/WorkplaceText';
 import { useRoleLabel } from '../hooks/useRbac';
 import { useDeleteUser, useEditUser, useUser } from '../hooks/useUsers';
@@ -148,6 +150,7 @@ function StaffInfo({
 /** admin03 — Chi tiết người dùng + khóa/mở khóa (admin04), xóa (admin05). */
 export function UserDetailScreen() {
   const router = useRouter();
+  const { isDesktopWeb } = useLayoutMode();
   const insets = useSafeAreaInsets();
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const auth = useSession();
@@ -196,9 +199,41 @@ export function UserDetailScreen() {
       onSuccess: () => {
         setDialog(null);
         toast.success('Đã xóa người dùng.');
-        router.back();
+        if (router.canGoBack()) router.back();
+        else router.replace('/admin/users');
       },
     });
+
+  if (isDesktopWeb) {
+    return (
+      <UserDetailWebView
+        user={user}
+        isLoading={isLoading}
+        error={error}
+        onRetry={() => void refetch()}
+        isSelf={isSelf}
+        locked={locked}
+        avatarUrl={avatarUrl}
+        userGroup={userGroup}
+        staffProfile={staffProfile}
+        roleName={user ? roleLabel(user.role_id) : ''}
+        dialog={dialog}
+        onOpenDialog={setDialog}
+        onCloseDialog={() => setDialog(null)}
+        onConfirmLock={toggleLock}
+        lockPending={edit.isPending}
+        onConfirmDelete={deleteUser}
+        deletePending={remove.isPending}
+        assignOpen={assignOpen}
+        onOpenAssign={() => setAssignOpen(true)}
+        onCloseAssign={() => setAssignOpen(false)}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/users'))}
+        onNavigateHome={() => router.navigate('/admin')}
+        onNavigateUsers={() => router.navigate('/admin/users')}
+        onEdit={() => router.push(`/admin/users/${id}/edit`)}
+      />
+    );
+  }
 
   return (
     <Screen padded={false} safeTop={false}>

@@ -4,15 +4,21 @@ import { View } from 'react-native';
 
 import { applyFieldErrors, getErrorMessage } from '@/core/api';
 import { FormField, TextField, useZodForm } from '@/shared/form';
-import { useUnsavedChangesGuard } from '@/shared/hooks';
+import { useLayoutMode, useUnsavedChangesGuard } from '@/shared/hooks';
 import { AppHeader, Button, Card, EmptyState, ErrorState, Screen, Spinner, Text, toast } from '@/shared/ui';
 
+import {
+  PermissionCreateWebView,
+  PermissionEditWebFallback,
+  PermissionFormWebView,
+} from '../components/web/PermissionFormWebView';
 import { useEditPermission, usePermissions } from '../hooks/useRbac';
 import { permissionSchema } from '../schemas';
 import type { Permission } from '../types';
 
 function PermissionForm({ permission }: { permission: Permission }) {
   const router = useRouter();
+  const { isDesktopWeb } = useLayoutMode();
   const edit = useEditPermission(permission.id);
   const form = useZodForm(permissionSchema, {
     defaultValues: {
@@ -33,12 +39,29 @@ function PermissionForm({ permission }: { permission: Permission }) {
         onSuccess: () => {
           allowExit();
           toast.success('Đã cập nhật quyền.');
-          router.back();
+          if (router.canGoBack()) router.back();
+          else router.replace('/admin/rbac');
         },
         onError: (err) => applyFieldErrors(err, form.setError, {}),
       },
     ),
   );
+
+  if (isDesktopWeb) {
+    return (
+      <PermissionFormWebView
+        permission={permission}
+        control={control}
+        isDirty={form.formState.isDirty}
+        isPending={edit.isPending}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/rbac'))}
+        onNavigateHome={() => router.navigate('/admin')}
+        onNavigateRbac={() => router.navigate('/admin/rbac')}
+        onSubmit={() => void submit()}
+        confirmDialog={confirmDialog}
+      />
+    );
+  }
 
   return (
     <Screen
@@ -92,6 +115,16 @@ function PermissionForm({ permission }: { permission: Permission }) {
 
 export function PermissionCreateScreen() {
   const router = useRouter();
+  const { isDesktopWeb } = useLayoutMode();
+  if (isDesktopWeb) {
+    return (
+      <PermissionCreateWebView
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/rbac'))}
+        onNavigateHome={() => router.navigate('/admin')}
+        onNavigateRbac={() => router.navigate('/admin/rbac')}
+      />
+    );
+  }
   return (
     <Screen header={<AppHeader title="Quyền hệ thống" onBack={() => router.back()} />}>
       <EmptyState
@@ -106,9 +139,25 @@ export function PermissionCreateScreen() {
 }
 
 export function PermissionEditScreen() {
+  const router = useRouter();
+  const { isDesktopWeb } = useLayoutMode();
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const { data: permissions, isLoading, error, refetch } = usePermissions();
   const permission = permissions?.find((p) => p.id === id);
+
+  if (isDesktopWeb && (isLoading || error || !permission)) {
+    return (
+      <PermissionEditWebFallback
+        isLoading={isLoading}
+        errorTitle={!isLoading && !error && !permission ? 'Không tìm thấy quyền' : undefined}
+        errorDescription={error ? getErrorMessage(error) : undefined}
+        onRetry={error ? () => void refetch() : undefined}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/rbac'))}
+        onNavigateHome={() => router.navigate('/admin')}
+        onNavigateRbac={() => router.navigate('/admin/rbac')}
+      />
+    );
+  }
 
   if (isLoading) return <Spinner className="mt-10" />;
   if (error) return <ErrorState description={getErrorMessage(error)} onRetry={() => refetch()} />;
