@@ -7,11 +7,12 @@ import { z } from 'zod';
 import { getErrorMessage } from '@/core/api';
 import { DateField, FormField, NumberField, RadioGroup, rules, SelectField, TextField, useZodForm } from '@/shared/form';
 import { GENDER_OPTIONS, normalizeGender } from '@/shared/constants';
-import { useUnsavedChangesGuard } from '@/shared/hooks';
+import { useUnsavedChangesGuard, useLayoutMode } from '@/shared/hooks';
 import { AppHeader, Avatar, Button, Card, ErrorState, Screen, Spinner, Text, toast } from '@/shared/ui';
 import { isValidPhone } from '@/shared/utils';
 
 import { AvatarPickerSheet } from '../components/AvatarPickerSheet';
+import { PatientProfileEditWebFallback, PatientProfileEditWebView } from '../components/web/PatientProfileEditWebView';
 import { useProfile, useUpdateAvatar, useUpdateProfile } from '../hooks/useProfile';
 import { normalizeOccupation, OCCUPATION_OPTIONS, type PatientProfile } from '../types';
 
@@ -60,6 +61,7 @@ function SectionTitle({ children }: { children: string }) {
 }
 
 function EditForm({ profile }: { profile: PatientProfile }) {
+  const { isDesktopWeb } = useLayoutMode();
   const router = useRouter();
   const update = useUpdateProfile();
   const updateAvatar = useUpdateAvatar();
@@ -83,6 +85,27 @@ function EditForm({ profile }: { profile: PatientProfile }) {
       },
     });
   });
+
+  if (isDesktopWeb) {
+    return (
+      <PatientProfileEditWebView
+        profile={profile}
+        control={control}
+        isDirty={form.formState.isDirty}
+        isSubmitting={update.isPending}
+        avatarPending={updateAvatar.isPending}
+        avatarModalOpen={avatarSheet}
+        onOpenAvatarModal={() => setAvatarSheet(true)}
+        onCloseAvatarModal={() => setAvatarSheet(false)}
+        onSelectAvatar={(file) => updateAvatar.mutate(file)}
+        onSubmit={() => void submit()}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/patient/profile'))}
+        onNavigateHome={() => router.navigate('/patient')}
+        onNavigateProfile={() => router.navigate('/patient/profile')}
+        confirmDialog={confirmDialog}
+      />
+    );
+  }
 
   const textField = (name: keyof FormValues, label: string, placeholder?: string, nextKey?: keyof FormValues) => (
     <FormField
@@ -231,9 +254,22 @@ function EditForm({ profile }: { profile: PatientProfile }) {
 
 /** profile02 — Bệnh nhân sửa hồ sơ. */
 export function ProfileEditScreen() {
+  const { isDesktopWeb } = useLayoutMode();
   const router = useRouter();
   const { data: profile, error, refetch, isLoading } = useProfile();
   if (profile) return <EditForm profile={profile} />;
+  if (isDesktopWeb) {
+    return (
+      <PatientProfileEditWebFallback
+        isLoading={isLoading}
+        errorMessage={error ? getErrorMessage(error) : undefined}
+        onRetry={() => void refetch()}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/patient/profile'))}
+        onNavigateHome={() => router.navigate('/patient')}
+        onNavigateProfile={() => router.navigate('/patient/profile')}
+      />
+    );
+  }
   return (
     <Screen header={<AppHeader title="Sửa hồ sơ" onBack={() => router.canGoBack() ? router.back() : router.replace('/patient/account')} />}>
       {isLoading ? <Spinner className="mt-10" /> : <ErrorState fill description={getErrorMessage(error)} onRetry={() => refetch()} />}

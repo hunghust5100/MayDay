@@ -50,6 +50,7 @@ import { formatDate, formatDateTime } from '@/shared/utils';
 
 import { saveRecordImages, visibleRecordImages } from '../api/record-media';
 import { AdminRecordDetailWebFallback, AdminRecordDetailWebView } from '../components/web/AdminRecordDetailWebView';
+import { PatientRecordDetailWebFallback, PatientRecordDetailWebView } from '../components/web/PatientRecordDetailWebView';
 import { useRecord, useRecordMutations } from '../hooks/useRecords';
 import { recordUpdateSchema } from '../schemas';
 import type { MedicalRecord, RecordAnswer, RecordSummary } from '../types';
@@ -519,6 +520,73 @@ function DetailBody({
     );
   }
 
+  if (isDesktopWeb && patient) {
+    return (
+      <PatientRecordDetailWebView
+        record={record}
+        summary={summary}
+        template={template}
+        contextLabels={CONTEXT_LABELS}
+        actor={actor}
+        editable={editable}
+        online={online}
+        userId={user?.person_id ?? user?.user_id}
+        values={values}
+        onChangeValues={setValues}
+        errors={errors}
+        linkedImagesLoading={linkedImages.loading}
+        images={images}
+        onChangeImage={(questionId, next) =>
+          setImages((prev) => ({ ...prev, [questionId]: next }))
+        }
+        saveAnswersPending={mutations.saveAnswers.isPending}
+        onSaveAnswers={() => {
+          void (async () => {
+            try {
+              if (await saveAnswers()) toast.success('Đã lưu câu trả lời.');
+            } catch (e) {
+              toast.error(getErrorMessage(e));
+            }
+          })();
+        }}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/patient/records'))}
+        onNavigateHome={() => router.navigate('/patient')}
+        onNavigateRecords={() => router.navigate('/patient/records')}
+        onNavigateFollowUp={() =>
+          router.push({
+            pathname: '/patient/follow-up' as '/patient/follow-up',
+            params: { recordId: String(record.medical_record_id) },
+          } as Href)
+        }
+        onNavigatePreVisit={() =>
+          router.push({
+            pathname: '/patient/intake/pre-visit' as '/patient/intake/pre-visit',
+            params: { recordId: String(record.medical_record_id) },
+          } as Href)
+        }
+        onNavigatePrescriptions={() =>
+          router.push({
+            pathname: '/patient/prescriptions',
+            params: { recordId: String(record.medical_record_id) },
+          })
+        }
+        onNavigateLabs={() =>
+          router.push({
+            pathname: '/patient/labs',
+            params: { recordId: String(record.medical_record_id) },
+          })
+        }
+        onNavigateLesions={() =>
+          router.push({
+            pathname: '/patient/lesions',
+            params: { recordId: String(record.medical_record_id) },
+          })
+        }
+        confirmDialog={confirmDialog}
+      />
+    );
+  }
+
   return (
     <Screen
       header={
@@ -956,6 +1024,7 @@ function RecordDetail({ id }: { id: number }) {
   const { isDesktopWeb } = useLayoutMode();
   const { user } = useSession();
   const isAdmin = user ? getRoleGroup(user.role_id, user.role_name) === 'admin' : false;
+  const isPatient = isPatientUser(user);
   const router = useRouter();
   const { detail, summary, answers } = useRecord(id);
   const templateId = detail.data?.template_id;
@@ -989,6 +1058,31 @@ function RecordDetail({ id }: { id: number }) {
           onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/records'))}
           onNavigateHome={() => router.navigate('/admin')}
           onNavigateRecords={() => router.navigate('/admin/records')}
+        />
+      );
+    }
+    if (isDesktopWeb && isPatient) {
+      return (
+        <PatientRecordDetailWebFallback
+          title={`Bệnh án #${id}`}
+          isLoading={loading}
+          errorMessage={
+            detail.error
+              ? getErrorMessage(detail.error)
+              : template.error
+                ? getErrorMessage(template.error)
+                : 'Không tải được chi tiết bệnh án.'
+          }
+          onRetry={() => {
+            void detail.refetch();
+            if (needsTemplate) {
+              void answers.refetch();
+              void template.refetch();
+            }
+          }}
+          onBack={() => (router.canGoBack() ? router.back() : router.replace('/patient/records'))}
+          onNavigateHome={() => router.navigate('/patient')}
+          onNavigateRecords={() => router.navigate('/patient/records')}
         />
       );
     }
@@ -1040,6 +1134,7 @@ export function MedicalRecordDetailScreen() {
   const { isDesktopWeb } = useLayoutMode();
   const { user } = useSession();
   const isAdmin = user ? getRoleGroup(user.role_id, user.role_name) === 'admin' : false;
+  const isPatient = isPatientUser(user);
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   if (!/^[1-9]\d*$/.test(id ?? '')) {
@@ -1051,6 +1146,17 @@ export function MedicalRecordDetailScreen() {
           onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/records'))}
           onNavigateHome={() => router.navigate('/admin')}
           onNavigateRecords={() => router.navigate('/admin/records')}
+        />
+      );
+    }
+    if (isDesktopWeb && isPatient) {
+      return (
+        <PatientRecordDetailWebFallback
+          title="Chi tiết bệnh án"
+          errorMessage="Mã bệnh án không hợp lệ."
+          onBack={() => (router.canGoBack() ? router.back() : router.replace('/patient/records'))}
+          onNavigateHome={() => router.navigate('/patient')}
+          onNavigateRecords={() => router.navigate('/patient/records')}
         />
       );
     }

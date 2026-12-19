@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { useRecordDetail } from '@/features/medical-records';
-import { useUnsavedChangesGuard } from '@/shared/hooks';
+import { useLayoutMode, useUnsavedChangesGuard } from '@/shared/hooks';
 import {
   AppHeader,
   Button,
@@ -23,10 +23,12 @@ import { formatDateTime } from '@/shared/utils';
 import { lesionsApi } from '../api/lesions-api';
 import { ObservationForm, observationPayload } from '../components/ObservationForm';
 import { MILESTONES, PhotoForm } from '../components/PhotoForm';
+import { LocationDetailWebView } from '../components/web/LocationDetailWebView';
 import { useEpisode, useLesionMutation, useLesionPhotos, useLocations } from '../hooks/useLesions';
-import type { LesionPhoto, LocationInput, PhotoInput } from '../types';
+import type { LesionPhoto, LocationInput, Milestone, PhotoInput } from '../types';
 
 export function LocationDetailScreen() {
+  const { isDesktopWeb } = useLayoutMode();
   const { episodeId, locationId } = useLocalSearchParams<{ episodeId: string; locationId: string }>();
   const router = useRouter();
   const back = () => {
@@ -42,6 +44,7 @@ export function LocationDetailScreen() {
   const [modalDirty, setModalDirty] = useState(false);
   const [visibleCount, setVisibleCount] = useState(12);
   const [photoDraft, setPhotoDraft] = useState<LesionPhoto | undefined>();
+  const [defaultMilestone, setDefaultMilestone] = useState<Milestone>('start');
   const [confirm, setConfirm] = useState<{ kind: 'location' | 'photo'; id: string } | null>(null);
   const [viewer, setViewer] = useState<number | null>(null);
   const editLocation = useLesionMutation((body: Omit<LocationInput, 'episode_id'>) =>
@@ -67,6 +70,115 @@ export function LocationDetailScreen() {
   };
   const rows = photos.data ?? [];
   const visibleRows = rows.slice(0, visibleCount);
+
+  const deleteConfirmDialog = (
+    <ConfirmDialog
+      visible={confirm !== null}
+      title={confirm?.kind === 'location' ? 'Xóa vị trí tổn thương?' : 'Gỡ ảnh tiến triển?'}
+      description="Bản ghi theo dõi sẽ bị xóa. Ảnh gốc vẫn còn trong kho để sử dụng lại."
+      destructive
+      loading={remove.isPending}
+      onCancel={() => setConfirm(null)}
+      onConfirm={() => {
+        if (confirm)
+          remove.mutate(confirm, {
+            onSuccess: () => {
+              const removedLocation = confirm.kind === 'location';
+              setConfirm(null);
+              setViewer(null);
+              toast.success('Đã xóa bản ghi theo dõi.');
+              if (removedLocation) back();
+            },
+          });
+      }}
+    />
+  );
+
+  if (isDesktopWeb) {
+    return (
+      <>
+        <LocationDetailWebView
+          episodeId={episodeId ?? ''}
+          locationId={locationId ?? ''}
+          loading={episode.isLoading || locations.isLoading}
+          error={episode.isError || locations.isError}
+          onRetryBase={() => {
+            void episode.refetch();
+            void locations.refetch();
+          }}
+          episode={episode.data}
+          location={location}
+          recordError={record.isError ? record.error.message : null}
+          onRetryRecord={() => {
+            void record.refetch();
+          }}
+          hasRecordData={Boolean(record.data)}
+          writable={writable}
+          photos={rows}
+          visiblePhotos={visibleRows}
+          photosLoading={photos.isLoading}
+          photosError={photos.isError ? photos.error.message : null}
+          onRetryPhotos={() => {
+            void photos.refetch();
+          }}
+          onLoadMorePhotos={() => setVisibleCount((c) => c + 12)}
+          modal={modal}
+          photoDraft={photoDraft}
+          defaultMilestone={defaultMilestone}
+          onOpenEditLocation={() => {
+            setModalDirty(false);
+            setModal('location');
+          }}
+          onOpenAddPhoto={(milestone = 'start') => {
+            setModalDirty(false);
+            setPhotoDraft(undefined);
+            setDefaultMilestone(milestone);
+            setModal('photo');
+          }}
+          onOpenEditPhoto={(photo) => {
+            setModalDirty(false);
+            setPhotoDraft(photo);
+            setDefaultMilestone(photo.milestone);
+            setModal('photo');
+          }}
+          onCloseModal={close}
+          submittingLocation={editLocation.isPending}
+          submittingPhoto={savePhoto.isPending}
+          onDirtyChange={setModalDirty}
+          onEditLocation={(body) =>
+            editLocation.mutate(body, {
+              onSuccess: () => {
+                allowExit();
+                setModalDirty(false);
+                setModal(null);
+                toast.success('Đã cập nhật vị trí.');
+              },
+            })
+          }
+          onSavePhoto={(value) =>
+            savePhoto.mutate(value, {
+              onSuccess: () => {
+                allowExit();
+                setModalDirty(false);
+                setModal(null);
+                toast.success('Đã lưu ảnh tiến triển.');
+              },
+            })
+          }
+          onRequestDeleteLocation={() => setConfirm({ kind: 'location', id: locationId })}
+          onRequestDeletePhoto={(photoId) => setConfirm({ kind: 'photo', id: photoId })}
+          onNavigateHome={() => router.navigate('/patient')}
+          onNavigateLesions={() => router.navigate('/patient/lesions')}
+          onNavigateEpisode={() =>
+            router.navigate({ pathname: '/patient/lesions/[episodeId]', params: { episodeId } })
+          }
+        />
+        {confirmDialog}
+        {deleteConfirmDialog}
+      </>
+    );
+  }
+
   return (
     <Screen
       header={<AppHeader title="Vị trí tổn thương" onBack={back} />}
@@ -309,26 +421,7 @@ export function LocationDetailScreen() {
         </ScrollView>
       </ContentModal>
       {confirmDialog}
-      <ConfirmDialog
-        visible={confirm !== null}
-        title={confirm?.kind === 'location' ? 'Xóa vị trí tổn thương?' : 'Gỡ ảnh tiến triển?'}
-        description="Bản ghi theo dõi sẽ bị xóa. Ảnh gốc vẫn còn trong kho để sử dụng lại."
-        destructive
-        loading={remove.isPending}
-        onCancel={() => setConfirm(null)}
-        onConfirm={() => {
-          if (confirm)
-            remove.mutate(confirm, {
-              onSuccess: () => {
-                const removedLocation = confirm.kind === 'location';
-                setConfirm(null);
-                setViewer(null);
-                toast.success('Đã xóa bản ghi theo dõi.');
-                if (removedLocation) back();
-              },
-            });
-        }}
-      />
+      {deleteConfirmDialog}
     </Screen>
   );
 }

@@ -4,10 +4,10 @@ import { useRef, useState } from 'react';
 import { useFieldArray } from 'react-hook-form';
 import { View } from 'react-native';
 
-import { canEditClinicalRecord, useSession } from '@/core/auth';
+import { canEditClinicalRecord, isPatientUser, useSession } from '@/core/auth';
 import { RecordSelector } from '@/features/medical-records';
 import { FormField, TextField, useZodForm } from '@/shared/form';
-import { useUnsavedChangesGuard } from '@/shared/hooks';
+import { useLayoutMode, useUnsavedChangesGuard } from '@/shared/hooks';
 import {
   AppHeader,
   Badge,
@@ -26,6 +26,7 @@ import {
 import { formatDateTime } from '@/shared/utils';
 
 import { useCreateLabRequest, useLabResults, useUpsertLabPanel } from '../hooks/useLabs';
+import { PatientLabsWebView } from '../components/web/PatientLabsWebView';
 import { labRequestSchema, type LabRequestFormValues } from '../schemas';
 
 const EMPTY_ITEM = { test_name: '', description: '' };
@@ -37,6 +38,7 @@ function parseRecordId(raw: string | undefined): number | null {
 
 /** Cận lâm sàng — chỉ định xét nghiệm (bác sĩ) và xem kết quả theo bệnh án (bác sĩ & bệnh nhân). */
 export function LabsScreen() {
+  const { isDesktopWeb } = useLayoutMode();
   const router = useRouter();
   const { recordId: paramRecordId } = useLocalSearchParams<{ recordId?: string }>();
   const auth = useSession();
@@ -83,6 +85,31 @@ export function LabsScreen() {
   };
 
   const onBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
+  if (isDesktopWeb && isPatientUser(user)) {
+    return (
+      <PatientLabsWebView
+        recordId={recordId}
+        initialRecordId={parseRecordId(paramRecordId)}
+        onSelectRecord={selectRecord}
+        labs={resultsQuery.data ?? []}
+        isLoading={resultsQuery.isLoading}
+        isError={resultsQuery.isError}
+        onRetry={() => void resultsQuery.refetch()}
+        onNavigateHome={() => router.navigate('/patient')}
+        onNavigateFollowUp={(id) =>
+          router.push(
+            id
+              ? ({
+                  pathname: '/patient/follow-up' as '/patient/follow-up',
+                  params: { recordId: String(id) },
+                } as never)
+              : ('/patient/follow-up' as never),
+          )
+        }
+      />
+    );
+  }
 
   const submit = (values: LabRequestFormValues) => {
     if (!recordId || submitting.current) return;

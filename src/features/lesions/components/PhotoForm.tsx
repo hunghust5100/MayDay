@@ -6,7 +6,7 @@ import type { ImageSelection } from '@/shared/types/clinical-form';
 import { Button, Text, toast } from '@/shared/ui';
 import { toApiDateTime } from '@/shared/utils';
 import { photoSchema } from '../schemas';
-import type { LesionPhoto, PhotoInput } from '../types';
+import type { LesionPhoto, Milestone, PhotoInput } from '../types';
 import { DateTimeField } from './DateTimeField';
 
 export const MILESTONES = [
@@ -19,6 +19,7 @@ export function PhotoForm({
   locationId,
   recordId,
   initial,
+  defaultMilestone,
   loading,
   onDirtyChange,
   onSubmit,
@@ -28,6 +29,7 @@ export function PhotoForm({
   locationId: string;
   recordId: number;
   initial?: LesionPhoto;
+  defaultMilestone?: Milestone;
   loading: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   onSubmit: (value: PhotoInput) => void;
@@ -39,7 +41,7 @@ export function PhotoForm({
   const form = useZodForm(photoSchema, {
     defaultValues: {
       attachment_id: initial?.attachment_id ?? '',
-      milestone: initial?.milestone ?? 'start',
+      milestone: initial?.milestone ?? defaultMilestone ?? 'start',
       taken_at: initial?.taken_at ?? toApiDateTime(new Date()),
       itch_score: initial?.itch_score ?? null,
       pain_score: initial?.pain_score ?? null,

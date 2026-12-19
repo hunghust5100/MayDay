@@ -23,6 +23,7 @@ import { serializeAnswers } from '@/shared/utils/clinical-form';
 import { saveRecordImages, visibleRecordImages } from '../api/record-media';
 import { recordsApi } from '../api/records-api';
 import { AdminRecordCreateWebView } from '../components/web/AdminRecordCreateWebView';
+import { PatientRecordCreateWebView } from '../components/web/PatientRecordCreateWebView';
 import { useCreateRecord } from '../hooks/useRecords';
 import { createRecordSchema } from '../schemas';
 import type { RecordType } from '../types';
@@ -189,7 +190,59 @@ export function MedicalRecordCreateScreen() {
   const showFooter = allowed && (!activeTemplateCode || Boolean(!template.isLoading && !template.error && template.data));
 
   if (isDesktopWeb && isAdmin) {
+    if (isDesktopWeb && patient) {
     return (
+      <PatientRecordCreateWebView
+        allowed={allowed}
+        createdId={createdId}
+        recordType={recordType}
+        onChangeRecordType={setRecordType}
+        templatesLoading={templatesQuery.isLoading}
+        templateOptions={templateOptions}
+        selectedTemplate={selectedTemplate}
+        onChangeTemplate={(v) => {
+          setSelectedTemplate(v);
+          setValues({});
+          setErrors({});
+          setImages({});
+        }}
+        activeTemplateCode={activeTemplateCode}
+        templateLoading={template.isLoading}
+        templateError={template.error}
+        templateData={template.data}
+        onRetryTemplate={() => void template.refetch()}
+        actor={actor}
+        values={values}
+        onChangeValues={setValues}
+        errors={errors}
+        images={images}
+        onChangeImages={(questionId, next) =>
+          setImages((prev) => ({ ...prev, [questionId]: next }))
+        }
+        initialDiagnosis={initialDiagnosis}
+        onChangeInitialDiagnosis={setInitialDiagnosis}
+        referralDiagnosis={referralDiagnosis}
+        onChangeReferralDiagnosis={setReferralDiagnosis}
+        onsetWeeks={onsetWeeks}
+        onChangeOnsetWeeks={setOnsetWeeks}
+        familyHistory={familyHistory}
+        onChangeFamilyHistory={setFamilyHistory}
+        treatedBefore={treatedBefore}
+        onChangeTreatedBefore={setTreatedBefore}
+        showFooter={showFooter}
+        submitting={finishing || create.isPending}
+        hasDraft={hasDraft}
+        onSubmit={() => void (activeTemplateCode ? submitWithTemplate() : submitClinicalDirect())}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/patient/records'))}
+        onNavigateHome={() => router.navigate('/patient')}
+        onNavigateRecords={() => router.navigate('/patient/records')}
+        onOpenGuidedIntake={() => router.push('/patient/intake/classify' as never)}
+        confirmDialog={confirmDialog}
+      />
+    );
+  }
+
+  return (
       <AdminRecordCreateWebView
         allowed={allowed}
         hasExplicitPatientId={Boolean(patientId)}
@@ -243,6 +296,58 @@ export function MedicalRecordCreateScreen() {
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/records'))}
         onNavigateHome={() => router.navigate('/admin')}
         onNavigateRecords={() => router.navigate('/admin/records')}
+        confirmDialog={confirmDialog}
+      />
+    );
+  }
+
+  if (isDesktopWeb && patient) {
+    return (
+      <PatientRecordCreateWebView
+        allowed={allowed}
+        createdId={createdId}
+        recordType={recordType}
+        onChangeRecordType={setRecordType}
+        templatesLoading={templatesQuery.isLoading}
+        templateOptions={templateOptions}
+        selectedTemplate={selectedTemplate}
+        onChangeTemplate={(v) => {
+          setSelectedTemplate(v);
+          setValues({});
+          setErrors({});
+          setImages({});
+        }}
+        activeTemplateCode={activeTemplateCode}
+        templateLoading={template.isLoading}
+        templateError={template.error}
+        templateData={template.data}
+        onRetryTemplate={() => void template.refetch()}
+        actor={actor}
+        values={values}
+        onChangeValues={setValues}
+        errors={errors}
+        images={images}
+        onChangeImages={(questionId, next) =>
+          setImages((prev) => ({ ...prev, [questionId]: next }))
+        }
+        initialDiagnosis={initialDiagnosis}
+        onChangeInitialDiagnosis={setInitialDiagnosis}
+        referralDiagnosis={referralDiagnosis}
+        onChangeReferralDiagnosis={setReferralDiagnosis}
+        onsetWeeks={onsetWeeks}
+        onChangeOnsetWeeks={setOnsetWeeks}
+        familyHistory={familyHistory}
+        onChangeFamilyHistory={setFamilyHistory}
+        treatedBefore={treatedBefore}
+        onChangeTreatedBefore={setTreatedBefore}
+        showFooter={showFooter}
+        submitting={finishing || create.isPending}
+        hasDraft={hasDraft}
+        onSubmit={() => void (activeTemplateCode ? submitWithTemplate() : submitClinicalDirect())}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/patient/records'))}
+        onNavigateHome={() => router.navigate('/patient')}
+        onNavigateRecords={() => router.navigate('/patient/records')}
+        onOpenGuidedIntake={() => router.push('/patient/intake/classify' as never)}
         confirmDialog={confirmDialog}
       />
     );

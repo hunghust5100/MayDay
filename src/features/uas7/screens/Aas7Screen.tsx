@@ -6,10 +6,13 @@ import { Pressable, View } from 'react-native';
 import { useSession } from '@/core/auth';
 import { secureStorage, STORAGE_KEYS } from '@/core/storage';
 import { SevenDayDiaryStrip, type DiaryDayItem } from '@/features/patient-intake';
-import { AppHeader, Badge, Button, Card, Screen, StatCard, Text, toast } from '@/shared/ui';
+import { useLayoutMode } from '@/shared/hooks';
+import { AppHeader, Badge, Button, Card, Screen, StatCard, Text, toast, type ScoreBar } from '@/shared/ui';
 import { addDays, cn, formatDate, parseApiDate, toApiDate, weekdayShort } from '@/shared/utils';
 
-type Aas7DayEntry = {
+import { Aas7WebView } from '../components/web/Aas7WebView';
+
+export type Aas7DayEntry = {
   date: string;
   hasEpisode: boolean | null;
   timeSlots: string[];
@@ -65,6 +68,7 @@ function blankEntry(date: string): Aas7DayEntry {
 
 /** Phụ lục B (Slide 16 phải): Nhật ký phù mạch 7 ngày AAS7 (chế độ Preview chờ BE & duyệt bản dịch). */
 export function Aas7Screen() {
+  const { isDesktopWeb } = useLayoutMode();
   const router = useRouter();
   const auth = useSession();
   const userId = auth.status === 'signedIn' ? auth.user.user_id : 0;
@@ -89,9 +93,10 @@ export function Aas7Screen() {
     };
   }, [userId, todayKey]);
 
-  const { diaryDays, weeklyTotal, recordedDays } = useMemo(() => {
+  const { diaryDays, chartBars, weeklyTotal, recordedDays } = useMemo(() => {
     const today = parseApiDate(todayKey) ?? new Date();
     const strip: DiaryDayItem[] = [];
+    const bars: ScoreBar[] = [];
     let total = 0;
     let days = 0;
     for (let offset = -6; offset <= 0; offset++) {
@@ -102,6 +107,11 @@ export function Aas7Screen() {
         total += found.dailyScore;
         days++;
       }
+      bars.push({
+        label: weekdayShort(date),
+        value: found ? found.dailyScore : null,
+        highlight: offset === 0,
+      });
       strip.push({
         dateKey: key,
         weekday: weekdayShort(date),
@@ -110,7 +120,7 @@ export function Aas7Screen() {
         selectable: key === todayKey || key === yesterdayKey,
       });
     }
-    return { diaryDays: strip, weeklyTotal: total, recordedDays: days };
+    return { diaryDays: strip, chartBars: bars, weeklyTotal: total, recordedDays: days };
   }, [entries, todayKey, yesterdayKey]);
 
   const selectDate = (dateKey: string) => {
@@ -145,6 +155,28 @@ export function Aas7Screen() {
       .catch(() => {});
     toast.success(`Đã lưu nhật ký AAS7 ngày ${formatDate(selectedDateKey)} (${dailyScore}/15đ).`);
   };
+
+  if (isDesktopWeb) {
+    return (
+      <Aas7WebView
+        diaryDays={diaryDays}
+        selectedDateKey={selectedDateKey}
+        yesterdayKey={yesterdayKey}
+        draft={draft}
+        entries={entries}
+        weeklyTotal={weeklyTotal}
+        recordedDays={recordedDays}
+        liveDailyScore={computeDailyScore(draft)}
+        chartBars={chartBars}
+        onSelectDate={selectDate}
+        onChangeDraft={(updater) => setDraft(updater)}
+        onSave={() => void handleSave()}
+        onNavigateHome={() => router.navigate('/patient')}
+        onNavigateTracking={() => router.navigate('/patient/tracking')}
+        onNavigateUas7={() => router.push('/patient/uas7')}
+      />
+    );
+  }
 
   return (
     <Screen

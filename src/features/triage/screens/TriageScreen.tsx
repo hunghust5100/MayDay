@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { getErrorMessage } from '@/core/api';
 import { useSession } from '@/core/auth';
 import { resolvePostTriageRoute, SelectableOptionCard } from '@/features/patient-intake';
+import { useLayoutMode } from '@/shared/hooks';
 import {
   Badge,
   Button,
@@ -28,6 +29,7 @@ import {
 } from '@/shared/ui';
 import { formatDateTime } from '@/shared/utils';
 
+import { TriageWebView } from '../components/web/TriageWebView';
 import {
   useRecordEmergencyCall,
   useSubmitTriage,
@@ -60,6 +62,7 @@ function createClientSessionId() {
 }
 
 export function TriageScreen() {
+  const { isDesktopWeb } = useLayoutMode();
   const router = useRouter();
   const auth = useSession();
   const isSignedIn = auth.status === 'signedIn';
@@ -152,6 +155,69 @@ export function TriageScreen() {
       },
     });
   };
+
+  /** Ghi log emergency-call khi người dùng chủ động nhấn "Gọi 115" trên Desktop Web. */
+  const recordWebEmergencyCall = () => {
+    if (riskResult?.application_session_id && riskResult.screening_id > 0) {
+      callMutation.mutate({
+        sessionId: riskResult.application_session_id,
+        phoneNumber: emergencyPhone,
+      });
+    }
+  };
+
+  if (isDesktopWeb) {
+    return (
+      <TriageWebView
+        isSignedIn={isSignedIn}
+        questions={questions}
+        answers={answers}
+        selectedCount={selectedCount}
+        configLoading={configQuery.isLoading}
+        submitting={submitMutation.isPending}
+        emergencyPhone={emergencyPhone}
+        warningMessage={
+          cfg?.emergency_warning_message ??
+          'Đến ngay cơ sở y tế gần nhất hoặc dùng Adrenalin nếu có sẵn. Không tiếp tục khai báo trong app.'
+        }
+        popupOpen={popupOpen}
+        emergencyViewOpen={emergencyViewOpen}
+        supportAckOpen={supportAckOpen}
+        history={historyQuery.data ?? []}
+        onToggleAnswer={(fieldKey) =>
+          setAnswers((prev) => ({
+            ...prev,
+            [fieldKey]: !prev[fieldKey],
+          }))
+        }
+        onSubmit={() => submitWithAnswers(false)}
+        onSubmitSafe={() => {
+          setAnswers({});
+          submitWithAnswers(true);
+        }}
+        onOpenEmergencyView={() => {
+          setPopupOpen(false);
+          setEmergencyViewOpen(true);
+        }}
+        onAckSupport={() => {
+          setPopupOpen(false);
+          setEmergencyViewOpen(false);
+          setSupportAckOpen(true);
+        }}
+        onWebEmergencyCall={recordWebEmergencyCall}
+        onSendLocationHint={() =>
+          toast.info(
+            `Vui lòng bật GPS trên điện thoại và đọc rõ địa chỉ hiện tại cho tổng đài ${emergencyPhone}.`,
+          )
+        }
+        onNavigateSignIn={async () => {
+          const target = await resolvePostTriageRoute();
+          router.push(target === '/(auth)/identify' ? '/(auth)/identify' : '/(auth)/login');
+        }}
+        onNavigateHome={() => router.navigate('/patient')}
+      />
+    );
+  }
 
   /** Màn 0.3: Chỉ khi người dùng chủ động nhấn "Gọi 115" mới bật dialer và ghi log. */
   const triggerPhoneDialer = () => {

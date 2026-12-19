@@ -17,6 +17,7 @@ import { useSession } from '@/core/auth';
 import { useExamsList } from '@/features/exams';
 import { useRecords } from '@/features/medical-records';
 import { usePatientIntake } from '@/features/patient-intake';
+import { useLayoutMode } from '@/shared/hooks';
 import {
   Badge,
   Button,
@@ -34,6 +35,7 @@ import { formatDate, formatDateTime, parseApiDate, startOfDay } from '@/shared/u
 
 import { ActionBanner } from '../components/ActionBanner';
 import { QuickActions } from '../components/QuickActions';
+import { PatientHomeWebView } from '../components/web/PatientHomeWebView';
 
 function daysRemaining(dateStr: string | null | undefined): number | null {
   const target = parseApiDate(dateStr);
@@ -43,6 +45,7 @@ function daysRemaining(dateStr: string | null | undefined): number | null {
 
 /** Trang chủ bệnh nhân — lối vào các chức năng Mobile. */
 export function PatientHomeScreen() {
+  const { isDesktopWeb } = useLayoutMode();
   const router = useRouter();
   const auth = useSession();
   const user = auth.status === 'signedIn' ? auth.user : null;
@@ -60,6 +63,52 @@ export function PatientHomeScreen() {
   const hasAdviceOrFollowUp = Boolean(
     upcomingExam?.follow_up_date || upcomingExam?.instructions || latest?.instructions,
   );
+
+  if (isDesktopWeb) {
+    return (
+      <PatientHomeWebView
+        user={user}
+        records={records.items}
+        recordsPending={records.isPending}
+        recordsError={records.isError}
+        onRetryRecords={() => void records.refetch()}
+        latest={latest}
+        upcomingExam={upcomingExam}
+        followUpDays={followUpDays}
+        hasAdviceOrFollowUp={hasAdviceOrFollowUp}
+        hasResumeDraft={hasResumeDraft}
+        draftLastRoute={draft.lastRoute}
+        onResetDraft={() => void resetDraft()}
+        onResumeDraft={(route) => router.push(route as Href)}
+        onStartIntake={() => router.push('/patient/intake/classify' as Href)}
+        onNavigateTriage={() => router.push('/patient/triage')}
+        onNavigateFollowUp={(recordId) =>
+          router.push(
+            recordId
+              ? ({
+                  pathname: '/patient/follow-up' as '/patient/follow-up',
+                  params: { recordId: String(recordId) },
+                } as Href)
+              : ('/patient/follow-up' as Href),
+          )
+        }
+        onNavigatePreVisit={(recordId) =>
+          router.push({
+            pathname: '/patient/intake/pre-visit' as '/patient/intake/pre-visit',
+            params: { recordId: String(recordId) },
+          } as Href)
+        }
+        onNavigateRecords={() => router.push('/patient/records')}
+        onOpenRecord={(recordId) => router.push(`/patient/records/${recordId}`)}
+        onNavigateUas7={() => router.push('/patient/uas7')}
+        onNavigateAas7={() => router.push('/patient/aas7' as Href)}
+        onNavigateLesions={() => router.push('/patient/lesions')}
+        onNavigatePrescriptions={() => router.push('/patient/prescriptions')}
+        onNavigateLabs={() => router.push('/patient/labs')}
+        onNavigateNotifications={() => router.push('/patient/notifications')}
+      />
+    );
+  }
 
   return (
     <Screen

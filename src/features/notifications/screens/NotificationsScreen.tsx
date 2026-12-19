@@ -4,18 +4,21 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
-import { getRoleGroup, useSession } from '@/core/auth';
+import { getRoleGroup, isPatientUser, useSession } from '@/core/auth';
 import { useOnline } from '@/core/providers';
+import { useLayoutMode } from '@/shared/hooks';
 import { Button, ContentModal, IconButton, PaginatedList, Screen, ScreenTitle, Text, toast } from '@/shared/ui';
 import { formatDateTime } from '@/shared/utils';
 
 import { getNotificationRoute } from '../components/notification-navigation';
 import { NotificationCard } from '../components/NotificationCard';
 import { usePushNotifications } from '../components/PushNotifications';
+import { PatientNotificationsWebView } from '../components/web/PatientNotificationsWebView';
 import { useDeleteNotification, useMarkAllNotificationsRead, useMarkNotificationRead, useNotifications } from '../hooks/useNotifications';
 import type { Notification } from '../types';
 
 export function NotificationsScreen() {
+  const { isDesktopWeb } = useLayoutMode();
   const router = useRouter();
   const auth = useSession();
   const query = useNotifications();
@@ -41,6 +44,48 @@ export function NotificationsScreen() {
     setOpened(null);
     setConfirmDelete(false);
   };
+
+  if (isDesktopWeb && auth.status === 'signedIn' && isPatientUser(auth.user)) {
+    return (
+      <PatientNotificationsWebView
+        items={query.items}
+        total={query.total}
+        unreadCount={query.unreadCount}
+        isLoading={query.isLoading}
+        isError={query.isError}
+        error={query.error}
+        isRefetching={query.isRefetching}
+        hasNextPage={Boolean(query.listProps.hasNextPage)}
+        isFetchingNextPage={Boolean(query.listProps.isFetchingNextPage)}
+        online={online}
+        busy={busy}
+        markAllPending={markAllRead.isPending}
+        deletePending={remove.isPending}
+        onRetry={() => void query.refetch()}
+        onLoadMore={() => void query.listProps.fetchNextPage()}
+        onMarkAllRead={() =>
+          markAllRead.mutate(undefined, {
+            onSuccess: () => toast.success('Đã đánh dấu tất cả là đã đọc.', undefined, 'fade'),
+          })
+        }
+        onOpenNotification={(notification) => {
+          if (online && !markAllRead.isPending && notification.is_read !== 1) {
+            markRead.mutate(notification.id);
+          }
+        }}
+        onDeleteNotification={(id, onDone) => {
+          remove.mutate(id, {
+            onSuccess: () => {
+              onDone?.();
+              toast.success('Đã xóa thông báo.', undefined, 'fade');
+            },
+          });
+        }}
+        onNavigateHome={() => router.navigate('/patient')}
+        onNavigateTarget={(route) => router.push(route)}
+      />
+    );
+  }
 
   return (
     <Screen scroll={false} header={

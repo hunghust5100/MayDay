@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { useRecordDetail } from '@/features/medical-records';
-import { useUnsavedChangesGuard } from '@/shared/hooks';
+import { useLayoutMode, useUnsavedChangesGuard } from '@/shared/hooks';
 import {
   AppHeader,
   Button,
@@ -21,10 +21,12 @@ import {
 import { formatDateTime } from '@/shared/utils';
 import { lesionsApi } from '../api/lesions-api';
 import { ObservationForm, observationPayload } from '../components/ObservationForm';
+import { EpisodeDetailWebView } from '../components/web/EpisodeDetailWebView';
 import { useEpisode, useLesionMutation, useLocations } from '../hooks/useLesions';
 import type { EpisodeInput, LocationInput } from '../types';
 
 export function EpisodeDetailScreen() {
+  const { isDesktopWeb } = useLayoutMode();
   const { episodeId } = useLocalSearchParams<{ episodeId: string }>();
   const router = useRouter();
   const episode = useEpisode(episodeId ?? '');
@@ -50,6 +52,101 @@ export function EpisodeDetailScreen() {
       setModal(null);
     });
   };
+
+  const deleteConfirmDialog = (
+    <ConfirmDialog
+      visible={confirm}
+      title="Xóa cả đợt tổn thương?"
+      description="Xóa đợt và dữ liệu theo dõi. Ảnh gốc vẫn ở trong kho."
+      destructive
+      loading={remove.isPending}
+      onCancel={() => setConfirm(false)}
+      onConfirm={() =>
+        remove.mutate(undefined, {
+          onSuccess: () => {
+            toast.success('Đã xóa đợt tổn thương.');
+            if (router.canGoBack()) router.back();
+            else router.replace('/patient/lesions');
+          },
+        })
+      }
+    />
+  );
+
+  if (isDesktopWeb) {
+    return (
+      <>
+        <EpisodeDetailWebView
+          episodeId={episodeId ?? ''}
+          episodeLoading={episode.isLoading}
+          episodeError={episode.isError ? episode.error.message : null}
+          onRetryEpisode={() => {
+            void episode.refetch();
+          }}
+          episode={episode.data}
+          recordError={record.isError ? record.error.message : null}
+          onRetryRecord={() => {
+            void record.refetch();
+          }}
+          hasRecordData={Boolean(record.data)}
+          writable={writable}
+          locations={locations.data ?? []}
+          locationsLoading={locations.isLoading}
+          locationsError={locations.isError}
+          onRetryLocations={() => {
+            void locations.refetch();
+          }}
+          modal={modal}
+          onOpenEditEpisode={() => {
+            setModalDirty(false);
+            setModal('episode');
+          }}
+          onOpenAddLocation={() => {
+            setModalDirty(false);
+            setModal('location');
+          }}
+          onCloseModal={close}
+          submittingModal={edit.isPending || createLocation.isPending}
+          onDirtyChange={setModalDirty}
+          onEditEpisode={(body) =>
+            edit.mutate(body, {
+              onSuccess: () => {
+                allowExit();
+                setModalDirty(false);
+                setModal(null);
+                toast.success('Đã cập nhật đợt tổn thương.');
+              },
+            })
+          }
+          onCreateLocation={(body) =>
+            createLocation.mutate(body, {
+              onSuccess: (location) => {
+                allowExit();
+                setModalDirty(false);
+                setModal(null);
+                router.push({
+                  pathname: '/patient/lesions/[episodeId]/locations/[locationId]',
+                  params: { episodeId, locationId: location.lesion_location_id },
+                });
+              },
+            })
+          }
+          onRequestDeleteEpisode={() => setConfirm(true)}
+          onOpenLocation={(locationId) =>
+            router.push({
+              pathname: '/patient/lesions/[episodeId]/locations/[locationId]',
+              params: { episodeId, locationId },
+            })
+          }
+          onNavigateHome={() => router.navigate('/patient')}
+          onNavigateLesions={() => router.navigate('/patient/lesions')}
+        />
+        {confirmDialog}
+        {deleteConfirmDialog}
+      </>
+    );
+  }
+
   return (
     <Screen
       header={<AppHeader title="Đợt tổn thương" onBack={() => router.canGoBack() ? router.back() : router.replace('/patient/lesions')} />}
@@ -208,23 +305,7 @@ export function EpisodeDetailScreen() {
         </ScrollView>
       </ContentModal>
       {confirmDialog}
-      <ConfirmDialog
-        visible={confirm}
-        title="Xóa cả đợt tổn thương?"
-        description="Xóa đợt và dữ liệu theo dõi. Ảnh gốc vẫn ở trong kho."
-        destructive
-        loading={remove.isPending}
-        onCancel={() => setConfirm(false)}
-        onConfirm={() =>
-          remove.mutate(undefined, {
-            onSuccess: () => {
-              toast.success('Đã xóa đợt tổn thương.');
-              if (router.canGoBack()) router.back();
-              else router.replace('/patient/lesions');
-            },
-          })
-        }
-      />
+      {deleteConfirmDialog}
     </Screen>
   );
 }

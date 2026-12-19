@@ -30,6 +30,7 @@ import { formatPhone } from '@/shared/utils';
 import { AvatarPickerSheet } from '../components/AvatarPickerSheet';
 import { MenuItem } from '../components/MenuItem';
 import { AdminAccountWebView } from '../components/web/AdminAccountWebView';
+import { PatientAccountWebView } from '../components/web/PatientAccountWebView';
 import { useEmployeeProfile, useUpdateAvatar } from '../hooks/useProfile';
 
 function SectionHeading({ icon, title }: { icon: LucideIcon; title: string }) {
@@ -76,6 +77,30 @@ export function AccountScreen() {
         onCloseAvatarModal={() => setAvatarSheet(false)}
         onSelectAvatar={(file) => updateAvatar.mutate(file)}
         onNavigateHome={() => router.navigate('/admin')}
+        onChangePassword={() => router.push('/change-password')}
+        appVersion={Constants.expoConfig?.version ?? '1.0.0'}
+      />
+    );
+  }
+
+  if (isDesktopWeb && group === 'patient') {
+    return (
+      <PatientAccountWebView
+        user={user}
+        roleLabel={ROLE_GROUP_LABELS[group]}
+        avatarPending={updateAvatar.isPending}
+        logoutPending={logout.isPending}
+        confirmingLogout={confirming}
+        onOpenLogout={() => setConfirming(true)}
+        onCloseLogout={() => setConfirming(false)}
+        onConfirmLogout={() => logout.mutate()}
+        avatarModalOpen={avatarSheet}
+        onOpenAvatarModal={() => setAvatarSheet(true)}
+        onCloseAvatarModal={() => setAvatarSheet(false)}
+        onSelectAvatar={(file) => updateAvatar.mutate(file)}
+        onNavigateHome={() => router.navigate('/patient')}
+        onNavigateProfile={() => router.push('/patient/profile')}
+        onEditProfile={() => router.push('/patient/profile/edit')}
         onChangePassword={() => router.push('/change-password')}
         appVersion={Constants.expoConfig?.version ?? '1.0.0'}
       />

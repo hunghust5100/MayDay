@@ -106,8 +106,8 @@ Sử dụng duy nhất hook [useLayoutMode](../src/shared/hooks/useLayoutMode.ts
 | **Phase 1** | Đồng bộ các màn Auth & Đổi mật khẩu trên Desktop Web (4 màn) | 🟢 Hoàn tất | 100% |
 | **Phase 2** | Admin Web — Tổng quan, Người dùng & Phân quyền RBAC (11 route) | 🟢 Hoàn tất | 100% |
 | **Phase 3** | Admin Web — Cơ sở, Danh mục, Mẫu phiếu, Bệnh án & Tài khoản (10 route) | 🟢 Hoàn tất | 100% |
-| **Phase 4** | Bệnh nhân Web — Trang chủ, Bệnh án, Dặn dò, Đơn thuốc, XN, Thông báo, Hồ sơ (11 route) | ⬜ Chưa bắt đầu | 0% |
-| **Phase 5** | Bệnh nhân Web — Theo dõi, UAS7, AAS7, Tổn thương da & Báo động đỏ (7 route) | ⬜ Chưa bắt đầu | 0% |
+| **Phase 4** | Bệnh nhân Web — Trang chủ, Bệnh án, Dặn dò, Đơn thuốc, XN, Thông báo, Hồ sơ (11 route) | 🟢 Hoàn tất | 100% |
+| **Phase 5** | Bệnh nhân Web — Theo dõi, UAS7, AAS7, Tổn thương da & Báo động đỏ (7 route) | 🟢 Hoàn tất | 100% |
 | **Phase 6** | Bệnh nhân Web — Toàn bộ Wizard Khai báo & Tái khám (11 route) | ⬜ Chưa bắt đầu | 0% |
 | **Phase 7** | QA toàn diện, đối chiếu API & Checklist 44 mục từ Excel | ⬜ Chưa bắt đầu | 0% |
 
@@ -218,52 +218,52 @@ Sử dụng duy nhất hook [useLayoutMode](../src/shared/hooks/useLayoutMode.ts
 
 ### Phase 4 — Bệnh nhân Web: Trang chủ, Bệnh án, Dặn dò tái khám, Đơn thuốc, Xét nghiệm, Thông báo & Hồ sơ
 
-- [ ] `/patient` → `src/features/home/screens/PatientHomeScreen.tsx`:
+- [x] `/patient` → `src/features/home/screens/PatientHomeScreen.tsx`:
   - Lưới Dashboard 2 cột (`8/12 + 4/12`):
     - Cột chính: Banner tiếp tục bản khai báo dở (nếu có) + Thẻ **Lịch tái khám & Dặn dò mới nhất** + **Thao tác nhanh** (lưới 3 cột: Khai báo bệnh án, Chấm UAS7, Tổn thương da, Đơn thuốc, Xét nghiệm, Báo động đỏ) + Bảng **Bệnh án gần đây**.
     - Cột phải: Widget tiến độ **Nhật ký UAS7 7 ngày** + Hộp **Cảnh báo ngưng thuốc / nhắc hẹn** + Thông báo mới nhất.
-- [ ] `/patient/records` → `src/features/medical-records/screens/PatientRecordsScreen.tsx`:
+- [x] `/patient/records` → `src/features/medical-records/screens/PatientRecordsScreen.tsx`:
   - `WebFilterBar` (lọc Loại Cấp/Mạn, Trạng thái, nút `+ Khai báo bệnh án mới`).
   - `WebDataTable` danh sách bệnh án (Ngày tạo, Loại bệnh án, Mẫu phiếu, Trạng thái, Chi tiết).
-- [ ] `/patient/records/new` → `MedicalRecordCreateScreen.tsx`: Card wizard/form gọn cho bệnh nhân trên Web.
-- [ ] `/patient/records/[id]` → `MedicalRecordDetailScreen.tsx`:
+- [x] `/patient/records/new` → `MedicalRecordCreateScreen.tsx`: Card wizard/form gọn cho bệnh nhân trên Web.
+- [x] `/patient/records/[id]` → `MedicalRecordDetailScreen.tsx`:
   - Header thông tin bệnh án (mã, loại Cấp/Mạn, ngày khám, trạng thái) + Tab ngang (`Tổng quan & Câu trả lời` · `Dặn dò & Tái khám` · `Ảnh đính kèm`), bố cục 2 cột đọc dễ dàng cho người lớn tuổi (font thân bài `≥ 15px`).
-- [ ] `/patient/follow-up` → `src/features/medical-records/screens/DoctorAdviceScreen.tsx`:
+- [x] `/patient/follow-up` → `src/features/medical-records/screens/DoctorAdviceScreen.tsx`:
   - Bố cục 2 cột: Trái là thẻ **Lịch hẹn tái khám** + thẻ **Dặn dò của bác sĩ (`instructions`/`dan_do`)** + **Timeline các lần khám cũ**; Phải là thẻ cảnh báo **Ngưng thuốc trước tái khám (`stop-instructions`)** + CTA mở **Khai báo trước tái khám (B.9–B.10)**.
-- [ ] `/patient/prescriptions` → `src/features/prescriptions/screens/PrescriptionsScreen.tsx`:
+- [x] `/patient/prescriptions` → `src/features/prescriptions/screens/PrescriptionsScreen.tsx`:
   - Bố cục Master-Detail hoặc danh sách thẻ rộng + bảng chi tiết thuốc (Tên thuốc, Liều dùng, Thời gian, Lưu ý, Thuốc cần ngưng).
-- [ ] `/patient/labs` → `src/features/labs/screens/LabsScreen.tsx`:
+- [x] `/patient/labs` → `src/features/labs/screens/LabsScreen.tsx`:
   - Bộ lọc trạng thái (Chờ kết quả / Đã có kết quả) + `WebDataTable` kết quả xét nghiệm kèm chỉ số tham chiếu & đánh dấu bất thường.
-- [ ] `/patient/notifications` → `src/features/notifications/screens/NotificationsScreen.tsx`:
+- [x] `/patient/notifications` → `src/features/notifications/screens/NotificationsScreen.tsx`:
   - Bố cục hộp thư Web: Header có nút `Đánh dấu tất cả đã đọc` + bộ lọc `Tất cả / Chưa đọc`, danh sách thông báo rộng rãi có chấm chưa đọc, thời gian, hành động xóa và điều hướng thẳng sang màn đích.
-- [ ] `/patient/account`, `/patient/profile`, `/patient/profile/edit` → `AccountScreen.tsx`, `ProfileScreen.tsx`, `ProfileEditScreen.tsx`:
+- [x] `/patient/account`, `/patient/profile`, `/patient/profile/edit` → `AccountScreen.tsx`, `ProfileScreen.tsx`, `ProfileEditScreen.tsx`:
   - Hồ sơ cá nhân 2 cột (Thông tin hành chính, BHYT, Liên hệ khẩn cấp, đổi/xóa Avatar); màn Sửa hồ sơ chia form 2 cột + `WebStickyActionBar`.
 
-- [ ] **DoD Phase 4**: Khớp các mục 22–25 trong sheet `Màn bệnh nhân`; hiển thị rõ ràng, chữ dễ đọc `≥ 15px` trên màn rộng.
+- [x] **DoD Phase 4**: Khớp các mục 22–25 trong sheet `Màn bệnh nhân`; hiển thị rõ ràng, chữ dễ đọc `≥ 15px` trên màn rộng.
 
 ---
 
 ### Phase 5 — Bệnh nhân Web: Theo dõi triệu chứng, UAS7, AAS7, Tổn thương da & Sàng lọc khẩn cấp
 
-- [ ] `/patient/tracking` → `src/features/home/screens/PatientTrackingScreen.tsx`:
+- [x] `/patient/tracking` → `src/features/home/screens/PatientTrackingScreen.tsx`:
   - Lưới 2–3 cột các công cụ theo dõi: Nhật ký `UAS7`, Nhật ký `AAS7`, Theo dõi Tổn thương da, Kho ảnh, Sàng lọc khẩn cấp; kèm tóm tắt chu kỳ gần nhất.
-- [ ] `/patient/uas7` → `src/features/uas7/screens/Uas7Screen.tsx`:
+- [x] `/patient/uas7` → `src/features/uas7/screens/Uas7Screen.tsx`:
   - Bố cục 2 cột:
     - Trái: Dải 7 ngày `SevenDayDiaryStrip` (`T2–CN`, bấm hôm qua để điền bù) + Form chấm điểm **HSS (sẩn phù 0–3đ)** & **ISS (ngứa 0–3đ)** dạng thẻ chọn lớn theo hàng ngang + tổng điểm ngày tự tính.
     - Phải: Thẻ tổng điểm tuần (`/ 42`), biểu đồ `ScoreBarChart` rộng rãi, lịch sử các chu kỳ UAS7.
     - *(Lưu ý Web: ẩn/chú thích nhẹ phần local notification trên trình duyệt vì `expo-notifications` chỉ hỗ trợ đặt lịch cục bộ trên mobile).*
-- [ ] `/patient/aas7` → `src/features/uas7/screens/Aas7Screen.tsx`:
+- [x] `/patient/aas7` → `src/features/uas7/screens/Aas7Screen.tsx`:
   - Bố cục 2 cột tương tự `UAS7` cho 6 câu hỏi `AAS7` + dải 7 ngày + banner rõ ràng `"Bản xem trước — lưu cục bộ, chờ duyệt câu chữ & API Backend"` (vì `api-docs.json` chưa có `/aas7-scores`).
-- [ ] `/patient/lesions`, `/patient/lesions/[episodeId]`, `/patient/lesions/[episodeId]/locations/[locationId]` → `LesionsScreen.tsx`, `EpisodeDetailScreen.tsx`, `LocationDetailScreen.tsx`:
+- [x] `/patient/lesions`, `/patient/lesions/[episodeId]`, `/patient/lesions/[episodeId]/locations/[locationId]` → `LesionsScreen.tsx`, `EpisodeDetailScreen.tsx`, `LocationDetailScreen.tsx`:
   - `/patient/lesions`: Bộ chọn bệnh án + lưới thẻ Đợt tổn thương + nút `+ Tạo đợt mới` (dùng `WebModal`).
   - `/patient/lesions/[episodeId]`: Bố cục 2 cột (Thông tin đợt + Lưới các Vị trí cơ thể + nút `+ Thêm vị trí`).
   - `/patient/lesions/[episodeId]/locations/[locationId]`: Khối **So sánh 3 mốc** (`Khởi phát` · `Đỉnh điểm` · `Trở lại bình thường`) xếp **3 cột cạnh nhau** trên Desktop Web + Form ghi nhận ảnh tiến triển & điểm ngứa/đau/rát (0–10) + Lightbox xem ảnh toàn màn hình.
-- [ ] `/patient/triage` & `/(auth)/triage` → `src/features/triage/screens/TriageScreen.tsx`:
+- [x] `/patient/triage` & `/(auth)/triage` → `src/features/triage/screens/TriageScreen.tsx`:
   - Màn 0.1: Thẻ trung tâm (`max-w-[780px]`), 4 checkbox lớn 2 cột (hoặc xếp dọc rõ ràng), chữ to không icon phân tâm.
   - Popup 0.2: `WebModal` cảnh báo `NGUY CƠ PHẢN VỆ` chặn luồng.
   - Màn 0.3: Hướng dẫn sơ cứu 2 cột (bên trái hướng dẫn nằm/tiêm Adrenalin, bên phải khối gọi `115` — trên Web mở hộp thoại hiển thị số lớn + nút **Sao chép số `115`** + ghi log `PUT /emergency-call`).
 
-- [ ] **DoD Phase 5**: Khớp mục 1–2, 20–21, 23 trong sheet `Màn bệnh nhân`; trải nghiệm so sánh ảnh & chấm điểm 7 ngày tối ưu rõ rệt trên màn rộng.
+- [x] **DoD Phase 5**: Khớp mục 1–2, 20–21, 23 trong sheet `Màn bệnh nhân`; trải nghiệm so sánh ảnh & chấm điểm 7 ngày tối ưu rõ rệt trên màn rộng.
 
 ---
 
@@ -338,3 +338,5 @@ Các điểm đã xác nhận trong `API/công_việc_hiện_tại/api-docs.json
 | 2026-12-19 | Phase 1 | Mở rộng `LoginWebLayout` (`badgeLabel`, `size: 'default' \| 'wide'`, `backAction`, `useId()` cho gradient), tạo `SignupWebView`, `ForgotPasswordWebView`, `ResetPasswordWebView`, `ChangePasswordWebView` và gắn nhánh `if (isDesktopWeb)` cho 4 màn; bọc `/change-password` bằng `AdminWebShell`/`PatientWebShell` theo vai trò và đồng bộ `matchPrefixes` Sidebar | `npm run typecheck` pass (0 lỗi), `npm run lint` pass (0 lỗi, 0 cảnh báo) |
 | 2026-12-19 | Phase 2 | Bổ sung `adminApi.staffList`, fallback `keyword: '%'` cho `adminApi.permissions`, `useStaffList`, `useToggleUserActive`, `useUpdateRole`; tạo `AdminHomeWebView`, `AdminUsersWebView`, `UserDetailWebView`, `UserCreateWebView`, `UserEditWebView`, `AssignWorkplaceWebModal`, `AssignWorkplaceWebView`, `RbacWebView`, `RoleCreateWebView`, `RoleDetailWebView`, `PermissionFormWebView` và gắn nhánh `isDesktopWeb` cho toàn bộ 10 màn hình + `AssignWorkplaceSheet` (giữ nguyên 100% Mobile) | `npm run typecheck` pass (0 lỗi), `npm run lint` pass (0 lỗi, 0 cảnh báo) |
 | 2026-12-19 | Phase 3 | Tạo `FacilitiesWebView`, `FacilityDetailWebView`, `ClinicFormWebModal`, `CatalogsWebView`, `TemplatesWebView`, `TemplateFormWebView`, `TemplateDetailWebView` (Builder 2 cột + Inspector), `TemplatePreviewWebModal`, `AdminRecordsWebView`, `AdminRecordCreateWebView`, `AdminRecordDetailWebView`, `AdminAccountWebView`, `AvatarPickerWebModal`; gắn nhánh `isDesktopWeb` cho `FacilitiesScreen`, `FacilityDetailScreen`, `ClinicFormSheet`, `CatalogsScreen`, `TemplatesScreen`, `TemplateFormScreen`, `TemplateDetailScreen` và gắn nhánh `isDesktopWeb && group === 'admin'` cho `RecordsScreen`, `MedicalRecordCreateScreen`, `MedicalRecordDetailScreen`, `AccountScreen` (giữ nguyên 100% Mobile, Doctor & Patient) | `npm run typecheck` pass (0 lỗi), `npm run lint` pass (0 lỗi, 0 cảnh báo) |
+| 2026-12-19 | Phase 4 | Export thêm `useUas7Cycles`/`useUas7Eligibility`/`useUas7History` và prop `presentation` cho `RecordSelector`; tạo `PatientHomeWebView`, `PatientRecordsWebView`, `PatientRecordCreateWebView`, `PatientRecordDetailWebView` (3 tab ngang + 2 cột), `DoctorAdviceWebView`, `PatientPrescriptionsWebView` (Master-Detail), `PatientLabsWebView`, `PatientNotificationsWebView` (hộp thư 2 cột), `PatientAccountWebView`, `PatientProfileWebView`, `PatientProfileEditWebView` với cỡ chữ thân bài `>= 15px`; gắn nhánh `isDesktopWeb` (và `isPatientUser` / `group === 'patient'` cho màn dùng chung) vào 11 màn hình mục tiêu (giữ nguyên 100% Mobile, Admin & Doctor) | `npm run typecheck` pass (0 lỗi), `npm run lint` pass (0 lỗi, 0 cảnh báo) |
+| 2026-12-19 | Phase 5 | Export `useEpisodes`/`LesionEpisode`/`Milestone` và thêm prop tùy chọn `defaultMilestone` cho `PhotoForm`; tạo `PatientTrackingWebView` (4 KPI + lưới 2–3 cột 6 công cụ), `Uas7WebView` (2 cột: dải 7 ngày + thẻ HSS/ISS ngang + tổng điểm `/ 42` + `ScoreBarChart` + chu kỳ + bảng lịch sử + ghi chú thông báo Web), `Aas7WebView` (2 cột + banner xem trước + 6 câu hỏi + tổng `/ 105`), `LesionsWebView`, `EpisodeDetailWebView`, `LocationDetailWebView` (3 cột so sánh 3 mốc cạnh nhau + Lightbox + `WebModal`), `TriageWebView` (Màn 0.1 `max-w-[780px]` không icon phân tâm + Popup 0.2 `WebModal` chặn luồng + Màn 0.3 2 cột + hộp thoại số `115` & Sao chép số); gắn nhánh `isDesktopWeb` cho 7 màn hình mục tiêu (giữ nguyên 100% Mobile) | `npm run typecheck` pass (0 lỗi), `npm run lint` pass (0 lỗi, 0 cảnh báo) |
