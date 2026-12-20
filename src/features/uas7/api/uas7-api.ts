@@ -1,4 +1,4 @@
-import { api } from '@/core/api';
+import { api, isApiError } from '@/core/api';
 
 import type {
   CreateUas7Payload,
@@ -89,8 +89,17 @@ function normalizeScore(raw: RawUas7Score, index = 0): Uas7Score {
 }
 
 export const uas7Api = {
-  checkEligibility: async (signal?: AbortSignal): Promise<Uas7Eligibility> =>
-    normalizeEligibility(await api.get<RawEligibility>('/uas7-scores/eligibility', { signal })),
+  checkEligibility: async (signal?: AbortSignal): Promise<Uas7Eligibility> => {
+    try {
+      return normalizeEligibility(await api.get<RawEligibility>('/uas7-scores/eligibility', { signal }));
+    } catch (error) {
+      // Riêng endpoint này trả 409/1005 khi chưa có bệnh án mạn tính đang hoạt động.
+      if (isApiError(error) && error.httpStatus === 409 && error.code === '1005') {
+        return normalizeEligibility({ eligible: false });
+      }
+      throw error;
+    }
+  },
 
   createScore: async (payload: CreateUas7Payload): Promise<Uas7Score> =>
     normalizeScore(

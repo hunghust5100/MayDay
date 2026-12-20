@@ -14,7 +14,7 @@ export type ExamItem = {
   visit_summary?: string | null;
   next_visit_plan?: string | null;
   instructions?: string | null;
-  doctor?: { person_id?: number; full_name?: string } | null;
+  doctor?: { doctor_id?: number; doctor_name?: string; person_id?: number; full_name?: string } | null;
   clinic?: { clinic_id?: number; clinic_name?: string } | null;
   clinical_findings?: Record<string, unknown> | null;
 };
@@ -64,6 +64,9 @@ export type LesionDetailItem = {
   record_type?: string | null;
   location?: string | null;
   lesion_type?: string | null;
+  medication_status?: string | null;
+  quantity?: number | null;
+  size?: number | null;
   maximum_size_mm?: number | null;
   wheal_characteristic_name?: string | null;
   wheal_count?: number | null;

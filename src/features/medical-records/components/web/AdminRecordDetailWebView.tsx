@@ -334,6 +334,7 @@ export function AdminRecordDetailWebView({
                     </View>
                     <Divider />
                     <ClinicalForm
+                      readOnly={!editable}
                       template={template}
                       actor={actor}
                       values={values}

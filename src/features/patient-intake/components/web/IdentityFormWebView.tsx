@@ -13,6 +13,7 @@ const GENDER_CHOICES = [
 ];
 
 export type IdentityFormWebViewProps = {
+  showHisCode: boolean;
   hisPatientCode: string;
   onChangeHisCode: (value: string) => void;
   fullName: string;
@@ -50,8 +51,7 @@ export function IdentityFormLoadingWebView({
         { label: 'Thông tin định danh' },
       ]}
       title="Thông tin định danh bệnh nhân"
-      stepLabel="BƯỚC 1/4 · HÀNH CHÍNH"
-      refTag="BA MẠN · A1"
+      stepLabel="BƯỚC 1/4 · ĐỊNH DANH"
       progress={0.25}
       contentMaxWidth={840}
       savedStatusText="Đang tải hồ sơ..."
@@ -69,6 +69,7 @@ export function IdentityFormLoadingWebView({
  * - Form 2 cột rõ ràng cho 7 trường hành chính + mã HIS (prefill từ Sign-up & Profile).
  */
 export function IdentityFormWebView({
+  showHisCode,
   hisPatientCode,
   onChangeHisCode,
   fullName,
@@ -100,8 +101,7 @@ export function IdentityFormWebView({
       ]}
       title="Thông tin định danh bệnh nhân"
       subtitle="Kiểm tra và bổ sung nhanh các thông tin cơ bản trước khi khai báo triệu chứng."
-      stepLabel="BƯỚC 1/4 · THÔNG TIN HÀNH CHÍNH"
-      refTag="BA MẠN · A1"
+      stepLabel="BƯỚC 1/4 · ĐỊNH DANH"
       progress={0.25}
       contentMaxWidth={840}
       savedStatusText={formatSavedStatus(lastSavedAt)}
@@ -130,9 +130,9 @@ export function IdentityFormWebView({
             <Icon as={UserRound} size={18} color="primary" />
           </View>
           <View className="min-w-0 flex-1">
-            <Text variant="h3">7 trường thông tin hành chính</Text>
+            <Text variant="h3">Thông tin cá nhân</Text>
             <Text className="text-[14.5px] text-muted">
-              Đã tự điền sẵn các trường từ bước đăng ký tài khoản và hồ sơ cá nhân.
+              Kiểm tra thông tin đã điền sẵn và chỉnh sửa nếu cần.
             </Text>
           </View>
         </View>
@@ -140,7 +140,7 @@ export function IdentityFormWebView({
         <Divider />
 
         <View className="gap-4">
-          {hisPatientCode ? (
+          {showHisCode ? (
             <TextField
               label="Mã bệnh nhân HIS"
               value={hisPatientCode}
@@ -229,7 +229,7 @@ export function IdentityFormWebView({
             </View>
             <View className="min-w-0 flex-1 gap-1">
               <Text className="text-[15px] leading-[22px] text-text">
-                Dân tộc, địa chỉ, BHYT, người nhà… lấy tự động từ hệ thống HIS — không hỏi lại.
+                Kiểm tra thông tin trước khi tiếp tục.
               </Text>
               <Text className="text-[13.5px] leading-[19px] text-muted">
                 Chiều cao, cân nặng và mã HIS hiện được lưu cục bộ trên phiên khai báo của bạn.

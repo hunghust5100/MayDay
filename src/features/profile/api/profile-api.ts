@@ -76,13 +76,16 @@ export const profileApi = {
   update: async (body: UpdateProfileRequest): Promise<PatientProfile> => {
     const personPayload: UpdatePersonProfileRequest = {
       full_name: trimOrUndef(body.full_name),
+      phone_number: trimOrUndef(body.phone),
       date_of_birth: body.year_of_birth ? `${body.year_of_birth}-01-01` : undefined,
       gender: normalizeGender(body.gender) ?? undefined,
       province_city: trimOrUndef(body.city_address),
       ward_commune: trimOrUndef(body.commune_address),
       street_address: trimOrUndef(body.hamlet_address),
     };
-    const updatedPerson = await api.put<PersonProfile>('/profile/person', personPayload);
+    const updatedPerson = Object.values(personPayload).some((value) => value !== undefined)
+      ? await api.put<PersonProfile>('/profile/person', personPayload)
+      : await profileApi.getPerson();
 
     const auth = session.getState();
     const user = auth.status === 'signedIn' ? auth.user : null;
@@ -108,6 +111,10 @@ export const profileApi = {
       updatedPatient = await api.put<PatientHealthProfile>('/profile/patient', patientPayload);
     }
 
+    // Khi chỉ sửa thông tin cá nhân, vẫn giữ các trường từ hồ sơ bệnh nhân trong cache.
+    if (user && isPatientUser(user) && !hasPatientFields) {
+      updatedPatient = await profileApi.getPatient().catch(() => null);
+    }
     return mergeProfile(updatedPerson, updatedPatient);
   },
 

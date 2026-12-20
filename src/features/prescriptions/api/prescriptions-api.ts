@@ -14,6 +14,7 @@ function normalizePrescription(raw: Record<string, unknown>): Prescription {
   const rawItems = Array.isArray(raw.items) ? (raw.items as Record<string, unknown>[]) : [];
   return {
     id,
+    exam_id: raw.exam_id == null ? undefined : Number(raw.exam_id),
     medical_record_id: Number(raw.record_id ?? raw.medical_record_id ?? 0),
     doctor_id: raw.doctor_id === undefined ? undefined : Number(raw.doctor_id),
     doctor_name: raw.doctor_name ? String(raw.doctor_name) : null,
@@ -57,8 +58,9 @@ export const prescriptionsApi = {
   create: async (payload: CreatePrescriptionPayload): Promise<Prescription> => {
     const raw = await api.post<Record<string, unknown>>('/prescriptions', {
       record_id: payload.medical_record_id,
+      exam_id: payload.exam_id,
       prescribed_date: payload.prescribed_date ?? toApiDate(new Date()),
-      prescription_status: payload.prescription_status ?? 'active',
+      prescription_status: payload.prescription_status ?? 'DANG_DIEU_TRI',
       treatment_notes: payload.note || undefined,
       stop_medication_next_time: payload.stop_medication_next_time ?? false,
       medications_to_stop_before_follow_up: payload.medications_to_stop_before_follow_up || undefined,

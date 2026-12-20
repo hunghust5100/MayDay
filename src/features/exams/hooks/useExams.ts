@@ -47,7 +47,12 @@ export function useCreateExam(recordId: number | null) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (body: CreateExamInput) => examsApi.create(body),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['exams', 'list', recordId ?? 0] }),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ['exams', 'list', recordId ?? 0] }),
+        client.invalidateQueries({ queryKey: ['exams', 'has-visit', recordId] }),
+        client.invalidateQueries({ queryKey: ['patients', 'detail'] }),
+      ]),
   });
 }
 
@@ -56,8 +61,7 @@ export function useExamMutations(examId: number, recordId?: number) {
   const invalidate = () => client.invalidateQueries({ queryKey: ['exams'] });
 
   const updateExam = useMutation({
-    mutationFn: (body: Omit<CreateExamInput, 'record_id' | 'visit_number'>) =>
-      examsApi.update(examId, body),
+    mutationFn: (body: Omit<CreateExamInput, 'record_id' | 'visit_number'>) => examsApi.update(examId, body),
     onSuccess: invalidate,
   });
   const addVitals = useMutation({
@@ -93,8 +97,7 @@ export function useExamMutations(examId: number, recordId?: number) {
     onSuccess: invalidate,
   });
   const addStimResult = useMutation({
-    mutationFn: (item: Record<string, unknown>) =>
-      examsApi.addStimulationResults(recordId!, examId, [item]),
+    mutationFn: (item: Record<string, unknown>) => examsApi.addStimulationResults(recordId!, examId, [item]),
     onSuccess: invalidate,
   });
   const deleteStimResult = useMutation({

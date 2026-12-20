@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 
 import { api } from '@/core/api';
-import { session } from '@/core/auth';
+import { isPatientUser, session } from '@/core/auth';
 import { secureStorage, STORAGE_KEYS } from '@/core/storage';
 
 import { authApi } from '../api/auth-api';
@@ -17,16 +17,20 @@ export function useLogin() {
       const { token, refreshToken, user_info } = await authApi.login(body);
       await session.signIn(token, user_info, { remember, refreshToken });
       // Đánh dấu máy đã từng đăng nhập thành công (không xóa khi đăng xuất).
-      void secureStorage.set(STORAGE_KEYS.deviceHasLoggedIn, '1').catch(() => {});
-      // Best effort: gắn phiên sàng lọc Báo động đỏ chưa đăng nhập (nếu có) vào bệnh nhân.
-      void secureStorage
-        .get(STORAGE_KEYS.pendingTriageSessionId)
-        .then(async (sessionId) => {
-          if (!sessionId) return;
-          await api.post(`/triage/red-alert/${encodeURIComponent(sessionId)}/attach-patient`);
-          await secureStorage.remove(STORAGE_KEYS.pendingTriageSessionId);
-        })
-        .catch(() => {});
+      if (isPatientUser(user_info)) {
+        void secureStorage.set(STORAGE_KEYS.deviceHasLoggedIn, '1').catch(() => {});
+        // Best effort: gắn phiên sàng lọc Báo động đỏ chưa đăng nhập (nếu có) vào bệnh nhân.
+        void secureStorage
+          .get(STORAGE_KEYS.pendingTriageSessionId)
+          .then(async (sessionId) => {
+            if (!sessionId) return;
+            await api.post(`/triage/red-alert/${encodeURIComponent(sessionId)}/attach-patient`);
+            await secureStorage.remove(STORAGE_KEYS.pendingTriageSessionId);
+          })
+          .catch(() => {});
+      } else {
+        void secureStorage.remove(STORAGE_KEYS.pendingTriageSessionId).catch(() => {});
+      }
       // Best effort: LoginResponse.user không chứa avatar_url → tải ngầm từ /profile/person.
       void api
         .get<{ avatar_url?: string | null }>('/profile/person')

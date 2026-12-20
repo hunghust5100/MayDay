@@ -614,7 +614,7 @@ export function PatientHomeWebView({
 
                   <View className="gap-2 pt-1">
                     <Button
-                      title={scoredToday ? 'Xem / sửa điểm UAS7' : 'Chấm điểm UAS7 hôm nay'}
+                      title={scoredToday ? 'Xem / sửa điểm UAS7' : uas7Eligibility.data?.eligible ? 'Chấm điểm UAS7 hôm nay' : 'Mở nhật ký UAS7'}
                       leftIcon={NotebookPen}
                       fullWidth
                       onPress={onNavigateUas7}

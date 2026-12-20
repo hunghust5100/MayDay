@@ -63,9 +63,8 @@ export function ChronicOverviewWebView({
       ]}
       title="Phân nhóm & Thang điểm theo dõi mày đay mạn"
       subtitle="Hệ thống gợi ý phân nhóm dựa trên biểu hiện tổn thương ở Bước 2–3 và đồng bộ sang bộ câu hỏi Nhánh B."
-      stepLabel="NHÁNH B · MÀY ĐAY MẠN TÍNH"
-      refTag="B.0"
-      progress={0.1}
+      stepLabel="BƯỚC 4/4 · MÀY ĐAY MẠN TÍNH"
+      progress={1}
       contentMaxWidth={840}
       savedStatusText={formatSavedStatus(lastSavedAt)}
       onBack={onBack}

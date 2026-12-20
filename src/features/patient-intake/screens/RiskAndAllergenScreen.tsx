@@ -1,25 +1,28 @@
+import { riskSteps } from '../utils/intakeSteps';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useSession } from '@/core/auth';
-import { mediaApi } from '@/features/media';
+import { mediaApi, type MediaAttachment } from '@/features/media';
 import { useRecords } from '@/features/medical-records';
-import { TextField } from '@/shared/form';
+import { ImagePickerField, TextField } from '@/shared/form';
 import { useLayoutMode } from '@/shared/hooks';
 import { Button, Card, Screen, Text, toast } from '@/shared/ui';
 import { cn, formatDate } from '@/shared/utils';
 
-import { AlertBannerCard } from '../components/AlertBannerCard';
+import { RiskSummary } from '../components/RiskSummary';
+import { AllergyDetails } from '../components/IntakeHistoryFields';
 import { LesionPhotoCompareCard } from '../components/LesionPhotoCompareCard';
 import { NearestClinicsSheet } from '../components/NearestClinicsSheet';
 import { SelectableOptionCard } from '../components/SelectableOptionCard';
 import { StepProgressHeader } from '../components/StepProgressHeader';
 import { RiskAndAllergenWebView } from '../components/web/RiskAndAllergenWebView';
-import { evaluateRiskScreen } from '../rules/riskRules';
+import { latestLesionPhoto } from '../rules/lesionPhotos';
+import { changeSuspect, chronicHistory, evaluateRiskScreen, historyIssue, reactionFor, suspects } from '../rules/riskRules';
 import { usePatientIntake } from '../store/PatientIntakeContext';
-import type { YesNoUnknown } from '../types';
+import type { AllergenSuspect, SuspectKey, YesNoUnknown } from '../types';
 
 const YES_NO_UNKNOWN: { value: YesNoUnknown; label: string }[] = [
   { value: 'yes', label: 'Có' },
@@ -82,24 +85,66 @@ export function RiskAndAllergenScreen() {
   const { isDesktopWeb } = useLayoutMode();
   const auth = useSession();
   const userId = auth.status === 'signedIn' ? (auth.user.person_id ?? auth.user.user_id) : undefined;
-  const { draft, lastSavedAt, patchRisk, patchChronic, setLastRoute } = usePatientIntake();
+  const { draft, lastSavedAt, patchRisk, patchClassify, patchChronic, setLastRoute } = usePatientIntake();
   const [subStep, setSubStep] = useState<1 | 2 | 3>(1);
   const [clinicsOpen, setClinicsOpen] = useState(false);
 
-  // Tìm ảnh cũ gần nhất của bệnh nhân từ các bệnh án trước (fallback do BE chưa có API phẳng theo patient_id).
   const records = useRecords({}, userId, Boolean(userId));
-  const latestRecordId = records.items[0]?.medical_record_id;
-  const latestAttachmentQuery = useQuery({
-    queryKey: ['patient-intake', 'latest-photo', userId ?? 0, latestRecordId ?? 0],
+  const recordIds = records.items.map((record) => record.medical_record_id);
+  const history = useQuery({
+    queryKey: ['patient-intake', 'lesion-history', userId, recordIds],
+    enabled: Boolean(userId && recordIds.length && subStep === 1),
     queryFn: async ({ signal }) => {
-      if (!userId || !latestRecordId) return null;
-      const items = await mediaApi.list(userId, latestRecordId, signal);
-      return items[0] ?? null;
+      const photos: MediaAttachment[] = [];
+      let partial = false;
+      // Ảnh lần tái khám có thể nằm trong bệnh án cũ hơn.
+      for (let i = 0; i < recordIds.length && !signal.aborted; i += 4) {
+        const batch = await Promise.allSettled(
+          recordIds.slice(i, i + 4).map((id) => mediaApi.list(userId!, id, signal)),
+        );
+        for (const result of batch) {
+          if (result.status === 'fulfilled') photos.push(...result.value);
+          else partial = true;
+        }
+      }
+      return { photo: latestLesionPhoto(photos), partial };
     },
-    enabled: Boolean(userId && latestRecordId),
   });
+  const previousPhoto = history.data?.photo;
+  const photoControls = (
+    <View className="gap-2">
+      {records.isLoading || history.isLoading ? (
+        <Text tone="muted">Đang tìm ảnh tổn thương lần trước…</Text>
+      ) : records.isError || history.isError || history.data?.partial ? (
+        <Button title="Tải lại lịch sử ảnh chưa đầy đủ" variant="outline" onPress={() => {
+          if (records.isError) void records.refetch();
+          else void history.refetch();
+        }} />
+      ) : null}
+      {records.hasNextPage && (
+        <Button
+          title={records.isFetchingNextPage ? 'Đang tải…' : 'Tìm ảnh trong các bệnh án cũ hơn'}
+          variant="outline"
+          disabled={records.isFetching || history.isFetching}
+          onPress={() => {
+            patchRisk((prev) => ({ ...prev, photoTrend: null }));
+            void records.fetchNextPage();
+          }}
+        />
+      )}
+      <ImagePickerField
+        label="Ảnh tổn thương hiện tại"
+        hint="Dùng lại ảnh từ bước 2 hoặc thêm ảnh mới. Có thể bỏ qua nếu chưa có ảnh."
+        max={5}
+        value={draft.classify.photos}
+        onChange={(photos) => {
+          patchClassify({ photos });
+          patchRisk((prev) => ({ ...prev, photoTrend: null }));
+        }}
+      />
+    </View>
+  );
 
-  const previousPhoto = latestAttachmentQuery.data;
   const currentPhotoUri = draft.classify.photos[0]?.uri ?? null;
   const riskEval = evaluateRiskScreen(draft);
 
@@ -109,20 +154,11 @@ export function RiskAndAllergenScreen() {
     if (branch === 'MAN') {
       patchChronic((prev) => ({
         ...prev,
-        b7Allergy: draft.risk.hasAllergyHistory ?? prev.b7Allergy,
-        b7AllergyDetail:
-          draft.risk.allergyHistoryDetail.trim() ||
-          [
-            draft.risk.allergen.food,
-            draft.risk.allergen.medication,
-            draft.risk.allergen.insect,
-            draft.risk.allergen.other,
-          ]
-            .filter((x) => x.trim())
-            .join(', ') ||
-          prev.b7AllergyDetail,
-        b7Anaphylaxis: draft.risk.hasAnaphylaxisHistory ?? prev.b7Anaphylaxis,
-        b7AnaphylaxisDetail: draft.risk.anaphylaxisHistoryDetail || prev.b7AnaphylaxisDetail,
+        ...chronicHistory(draft.risk),
+        // Chỉ hiện tên thuốc khi BN chọn “Thuốc khác”, không tự suy ra nguyên nhân.
+        b4OtherContext: prev.b4Contexts.includes('Thuốc khác (ghi rõ)')
+          ? prev.b4OtherContext
+          : draft.risk.allergen.medication.trim(),
       }));
       const target = '/patient/intake/chronic/overview';
       setLastRoute(target);
@@ -146,7 +182,7 @@ export function RiskAndAllergenScreen() {
 
   const handleNext = () => {
     if (subStep === 1) {
-      if (previousPhoto && !draft.risk.photoTrend) {
+      if (previousPhoto && currentPhotoUri && !draft.risk.photoTrend) {
         toast.info('Vui lòng chọn mức độ thay đổi tổn thương so với ảnh cũ.');
         return;
       }
@@ -154,18 +190,49 @@ export function RiskAndAllergenScreen() {
       return;
     }
     if (subStep === 2) {
+      const issue = historyIssue(draft.risk);
+      if (issue) {
+        toast.info(issue);
+        return;
+      }
       setSubStep(3);
       return;
     }
     navigateToBranch();
   };
 
-  const stepMeta =
-    subStep === 1
-      ? { label: 'BƯỚC 3/4 · ĐỐI CHIẾU ẢNH', progress: 0.72, refTag: undefined }
-      : subStep === 2
-        ? { label: 'BƯỚC 3/4 · TIỀN SỬ DỊ NGUYÊN', progress: 0.85, refTag: 'BA CẤP 3.1' }
-        : { label: 'BƯỚC 3/4 · TỰ ĐỘNG ĐÁNH GIÁ', progress: 0.95, refTag: 'AUTO' };
+  const stepMeta = riskSteps[subStep];
+
+  const updateAllergen = (update: (a: AllergenSuspect) => AllergenSuspect) =>
+    patchRisk((prev) => ({ ...prev, allergen: update(prev.allergen) }));
+  const onChangeAllergyHistory = (hasAllergyHistory: YesNoUnknown) =>
+    patchRisk((prev) => ({
+      ...prev, hasAllergyHistory,
+      foodAllergyDetail: hasAllergyHistory === 'yes' ? prev.foodAllergyDetail : '',
+      medicationAllergyDetail: hasAllergyHistory === 'yes' ? prev.medicationAllergyDetail : '',
+      allergyHistoryDetail: hasAllergyHistory === 'yes' ? prev.allergyHistoryDetail : '',
+    }));
+
+  const onChangeAnaphylaxisHistory = (hasAnaphylaxisHistory: YesNoUnknown) =>
+    patchRisk((prev) => ({
+      ...prev, hasAnaphylaxisHistory,
+      anaphylaxisHistoryDetail: hasAnaphylaxisHistory === 'yes' ? prev.anaphylaxisHistoryDetail : '',
+    }));
+
+  const onChangeAllergenField = (key: SuspectKey, value: string) =>
+    updateAllergen((a) => changeSuspect(a, key, value));
+
+  const reactionFields = suspects.map(({ key, label }) => draft.risk.allergen[key].trim() ? (
+    <YesNoSegmented
+      key={key}
+      label={`${label} — bạn từng phản ứng tương tự với yếu tố này chưa?`}
+      value={reactionFor(draft.risk.allergen, key) ?? null}
+      onChange={(answer) => updateAllergen((a) => ({
+        ...a, reactions: { ...a.reactions, [key]: answer },
+      }))}
+    />
+  ) : null);
+
 
   const toggleComorbidity = (code: string) => {
     patchRisk((prev) => {
@@ -183,8 +250,6 @@ export function RiskAndAllergenScreen() {
     return (
       <RiskAndAllergenWebView
         subStep={subStep}
-        branch={draft.classify.branch}
-        over6Weeks={draft.classify.over6Weeks}
         previousPhotoUri={previousPhoto?.file_url ?? null}
         previousPhotoDateLabel={
           previousPhoto?.created_at ? formatDate(previousPhoto.created_at) : null
@@ -197,24 +262,11 @@ export function RiskAndAllergenScreen() {
         lastSavedAt={lastSavedAt}
         onSelectSubStep={setSubStep}
         onChangePhotoTrend={(photoTrend) => patchRisk((prev) => ({ ...prev, photoTrend }))}
-        onChangeAllergenField={(field, value) =>
-          patchRisk((prev) => ({ ...prev, allergen: { ...prev.allergen, [field]: value } }))
-        }
-        onChangePreviousReaction={(previousSimilarReaction) =>
-          patchRisk((prev) => ({
-            ...prev,
-            allergen: { ...prev.allergen, previousSimilarReaction },
-          }))
-        }
-        onChangeAllergyHistory={(hasAllergyHistory) =>
-          patchRisk((prev) => ({ ...prev, hasAllergyHistory }))
-        }
-        onChangeAllergyDetail={(allergyHistoryDetail) =>
-          patchRisk((prev) => ({ ...prev, allergyHistoryDetail }))
-        }
-        onChangeAnaphylaxisHistory={(hasAnaphylaxisHistory) =>
-          patchRisk((prev) => ({ ...prev, hasAnaphylaxisHistory }))
-        }
+        photoControls={photoControls}
+        reactionFields={reactionFields}
+        onChangeAllergenField={onChangeAllergenField}
+        onChangeAllergyHistory={onChangeAllergyHistory}
+        onChangeAnaphylaxisHistory={onChangeAnaphylaxisHistory}
         onChangeAnaphylaxisDetail={(anaphylaxisHistoryDetail) =>
           patchRisk((prev) => ({ ...prev, anaphylaxisHistoryDetail }))
         }
@@ -235,7 +287,6 @@ export function RiskAndAllergenScreen() {
         <StepProgressHeader
           stepLabel={stepMeta.label}
           progress={stepMeta.progress}
-          refTag={stepMeta.refTag}
           onBack={handleBack}
         />
       }
@@ -275,6 +326,7 @@ export function RiskAndAllergenScreen() {
             </Text>
           </View>
 
+          {photoControls}
           <LesionPhotoCompareCard
             previousUri={previousPhoto?.file_url ?? null}
             previousDateLabel={
@@ -303,74 +355,41 @@ export function RiskAndAllergenScreen() {
               label="Thức ăn"
               placeholder="VD: Tôm biển — nổi sau 30 phút"
               value={draft.risk.allergen.food}
-              onChange={(food) =>
-                patchRisk((prev) => ({ ...prev, allergen: { ...prev.allergen, food } }))
-              }
+              onChange={(value) => onChangeAllergenField('food', value)}
             />
             <TextField
               label="Thuốc"
               placeholder="Tên thuốc và thời gian từ lúc dùng…"
               value={draft.risk.allergen.medication}
-              onChange={(medication) =>
-                patchRisk((prev) => ({ ...prev, allergen: { ...prev.allergen, medication } }))
-              }
+              onChange={(value) => onChangeAllergenField('medication', value)}
             />
             <TextField
               label="Côn trùng đốt / chích"
               placeholder="Loại và thời gian từ lúc bị đốt…"
               value={draft.risk.allergen.insect}
-              onChange={(insect) =>
-                patchRisk((prev) => ({ ...prev, allergen: { ...prev.allergen, insect } }))
-              }
+              onChange={(value) => onChangeAllergenField('insect', value)}
             />
             <TextField
               label="Yếu tố khác"
               placeholder="Mỹ phẩm, hóa chất, phấn hoa…"
               value={draft.risk.allergen.other}
-              onChange={(other) =>
-                patchRisk((prev) => ({ ...prev, allergen: { ...prev.allergen, other } }))
-              }
+              onChange={(value) => onChangeAllergenField('other', value)}
             />
 
-            <View className="rounded-input bg-surface-2 p-3">
-              <YesNoSegmented
-                label="Bạn đã từng phản ứng tương tự với yếu tố này chưa?"
-                value={draft.risk.allergen.previousSimilarReaction}
-                onChange={(previousSimilarReaction) =>
-                  patchRisk((prev) => ({
-                    ...prev,
-                    allergen: { ...prev.allergen, previousSimilarReaction },
-                  }))
-                }
-              />
-            </View>
+            {reactionFields}
           </Card>
 
           <Card padding="lg" className="gap-4">
             <YesNoSegmented
               label="Tiền sử dị ứng thuốc / thức ăn trước đây?"
               value={draft.risk.hasAllergyHistory}
-              onChange={(hasAllergyHistory) =>
-                patchRisk((prev) => ({ ...prev, hasAllergyHistory }))
-              }
+              onChange={onChangeAllergyHistory}
             />
-            {draft.risk.hasAllergyHistory === 'yes' && (
-              <TextField
-                label="Ghi rõ tác nhân dị ứng"
-                placeholder="VD: Tôm biển, Aspirin..."
-                value={draft.risk.allergyHistoryDetail}
-                onChange={(allergyHistoryDetail) =>
-                  patchRisk((prev) => ({ ...prev, allergyHistoryDetail }))
-                }
-              />
-            )}
-
+            {draft.risk.hasAllergyHistory === 'yes' && <AllergyDetails />}
             <YesNoSegmented
               label="Đã từng bị phản vệ / sốc phản vệ?"
               value={draft.risk.hasAnaphylaxisHistory}
-              onChange={(hasAnaphylaxisHistory) =>
-                patchRisk((prev) => ({ ...prev, hasAnaphylaxisHistory }))
-              }
+              onChange={onChangeAnaphylaxisHistory}
             />
             {draft.risk.hasAnaphylaxisHistory === 'yes' && (
               <TextField
@@ -405,33 +424,7 @@ export function RiskAndAllergenScreen() {
 
       {subStep === 3 && (
         <View className="gap-4 pb-6 pt-2">
-          {riskEval.isHighRisk ? (
-            <>
-              <AlertBannerCard
-                variant="danger"
-                eyebrow="HỆ THỐNG TỰ ĐỘNG ĐÁNH GIÁ"
-                title="Bạn có yếu tố nguy cơ cao"
-                description="Nên đến cơ sở y tế / nhập viện để được đánh giá ngay, không tự theo dõi tại nhà."
-                reasons={riskEval.reasons}
-              />
-              <Card padding="md" className="bg-surface-2">
-                <Text variant="caption" tone="muted" className="text-[14px] leading-[20px]">
-                  Các căn cứ trên được tổng hợp từ tiền sử phản vệ, bệnh nền hô hấp/tim mạch và diễn biến tổn thương bạn vừa khai báo.
-                </Text>
-              </Card>
-            </>
-          ) : (
-            <AlertBannerCard
-              variant="primary"
-              eyebrow="HỆ THỐNG TỰ ĐỘNG ĐÁNH GIÁ"
-              title="Chưa ghi nhận yếu tố nguy cơ cao cần nhập viện ngay"
-              description={
-                draft.classify.branch === 'MAN'
-                  ? 'Bạn thuộc nhóm mày đay mạn tính (≥ 6 tuần). Tiếp tục để xem phân nhóm và khai báo bệnh án mạn tính.'
-                  : 'Bạn thuộc nhóm mày đay cấp (< 6 tuần). Tiếp tục để xem hướng dẫn theo dõi và khai báo chi tiết.'
-              }
-            />
-          )}
+          <RiskSummary evaluation={riskEval} />
         </View>
       )}
 

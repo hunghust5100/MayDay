@@ -13,7 +13,7 @@ import {
   RadioGroup,
   TextField,
 } from '@/shared/form';
-import { Badge, Button, Text } from '@/shared/ui';
+import { Button } from '@/shared/ui';
 
 import type { signupSchema } from '../../schemas';
 import { LoginWebLayout } from '../LoginWebLayout';
@@ -53,22 +53,13 @@ export function SignupWebView({
         title="Tạo tài khoản"
         subtitle={
           hisPatientCode
-            ? `Liên kết mã HIS: ${hisPatientCode} · Hoàn tất thông tin để bắt đầu khai báo bệnh án.`
+            ? `Mã HIS: ${hisPatientCode} · Hoàn tất thông tin để bắt đầu khai báo bệnh án.`
             : 'Điền thông tin cơ bản để tạo tài khoản và bắt đầu khai báo hồ sơ bệnh án.'
         }
         backAction={{ label: 'Quay lại', onPress: onBack }}
         footer={<TextLink prompt="Đã có tài khoản?" label="Đăng nhập" onPress={onBackToLogin} />}
       >
         <View className="gap-4">
-          {hisPatientCode ? (
-            <View className="flex-row items-center justify-between rounded-input bg-primary-soft px-3.5 py-2.5">
-              <Text variant="caption" tone="primary" weight="semibold">
-                Mã bệnh nhân HIS đã nhập
-              </Text>
-              <Badge label={hisPatientCode} tone="primary" dot={false} />
-            </View>
-          ) : null}
-
           <View className="flex-row items-start gap-4">
             <View className="min-w-0 flex-1">
               <FormField

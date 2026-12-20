@@ -60,7 +60,7 @@ export function createInitialDraft(): PatientIntakeDraft {
         medication: '',
         insect: '',
         other: '',
-        previousSimilarReaction: null,
+        reactions: {},
       },
       hasAllergyHistory: null,
       allergyHistoryDetail: '',
@@ -151,6 +151,12 @@ function draftStorageKey(userId: number | null) {
   return `${STORAGE_KEYS.patientIntakeDraft}.${userId ?? 'guest'}`;
 }
 
+// Chỉ ghi thông tin đăng ký sau khi API đã cấp ID cho bệnh nhân.
+export async function saveRegisteredIdentity(userId: number, identity: IntakeIdentityData) {
+  if (!(userId > 0)) throw new Error('Missing registered user ID');
+  await secureStorage.setJSON(draftStorageKey(userId), { ...createInitialDraft(), identity });
+}
+
 type PatientIntakeContextValue = {
   draft: PatientIntakeDraft;
   hydrated: boolean;
@@ -172,24 +178,19 @@ export function PatientIntakeProvider({ children }: { children: ReactNode }) {
   const auth = useSession();
   const userId = auth.status === 'signedIn' ? auth.user.user_id : null;
   const [draft, setDraft] = useState<PatientIntakeDraft>(() => createInitialDraft());
-  const [hydrated, setHydrated] = useState(false);
+  const [loadedId, setLoadedId] = useState<number | null>();
+  const hydrated = loadedId === userId;
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     let active = true;
     const load = async () => {
-      const userStored = await secureStorage.getJSON<PatientIntakeDraft>(draftStorageKey(userId));
-      const guestStored =
-        userId !== null
-          ? await secureStorage.getJSON<PatientIntakeDraft>(draftStorageKey(null))
-          : null;
-
+      // Không dùng lại dữ liệu khách từ phiên trước trên thiết bị dùng chung.
+      if (userId === null) void secureStorage.remove(draftStorageKey(null)).catch(() => {});
+      const chosen = userId === null ? null : await secureStorage.getJSON<PatientIntakeDraft>(draftStorageKey(userId));
       if (!active) return;
-
-      const chosen = userStored ?? guestStored;
       if (chosen) {
-        // Khi vừa login từ guest, kế thừa HIS / classify / risk đã điền ở khách.
         const base = createInitialDraft();
         const merged: PatientIntakeDraft = {
           ...base,
@@ -206,19 +207,19 @@ export function PatientIntakeProvider({ children }: { children: ReactNode }) {
         };
         setDraft(merged);
         setLastSavedAt(merged.savedAt ?? null);
-        if (userId !== null && guestStored && !userStored) {
-          void secureStorage.setJSON(draftStorageKey(userId), merged).catch(() => {});
-          void secureStorage.remove(draftStorageKey(null)).catch(() => {});
-        }
       } else {
         setDraft(createInitialDraft());
         setLastSavedAt(null);
       }
-      setHydrated(true);
+      setLoadedId(userId);
     };
 
     void load().catch(() => {
-      if (active) setHydrated(true);
+      if (active) {
+        setDraft(createInitialDraft());
+        setLastSavedAt(null);
+        setLoadedId(userId);
+      }
     });
 
     return () => {
@@ -228,6 +229,7 @@ export function PatientIntakeProvider({ children }: { children: ReactNode }) {
 
   const schedulePersist = useCallback(
     (nextDraft: PatientIntakeDraft) => {
+      if (userId === null) return;
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       saveTimerRef.current = setTimeout(() => {
         void secureStorage

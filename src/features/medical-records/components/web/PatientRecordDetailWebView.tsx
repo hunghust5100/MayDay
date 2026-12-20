@@ -17,7 +17,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { ClinicalForm, type ClinicalTemplate, type FormValues } from '@/features/dynamic-form';
-import { useExamsList } from '@/features/exams';
+import { useExamDetail, useExamsList } from '@/features/exams';
 import { QuestionImageField, useMedia } from '@/features/media';
 import { usePrescriptions, useStopInstructions } from '@/features/prescriptions';
 import type { ImageSelections } from '@/shared/types/clinical-form';
@@ -206,11 +206,12 @@ export function PatientRecordDetailWebView({
   const exams = useMemo(
     () =>
       [...(examsQuery.data ?? [])].sort((a, b) =>
-        String(b.exam_date ?? '').localeCompare(String(a.exam_date ?? '')),
+        String(b.exam_date ?? '').localeCompare(String(a.exam_date ?? '')) || (b.visit_number ?? 0) - (a.visit_number ?? 0),
       ),
     [examsQuery.data],
   );
-  const latestExam = exams[0] ?? null;
+  const latestDetail = useExamDetail(exams[0]?.exam_id ?? 0);
+  const latestExam = latestDetail.data ?? exams[0] ?? null;
   const nextFollowUpExam =
     exams.find((e) => e.follow_up_date && (daysUntil(e.follow_up_date) ?? -1) >= 0) ??
     latestExam;
@@ -431,6 +432,7 @@ export function PatientRecordDetailWebView({
                       </View>
                       <Divider />
                       <ClinicalForm
+                        readOnly={!editable}
                         template={template}
                         actor={actor}
                         values={values}

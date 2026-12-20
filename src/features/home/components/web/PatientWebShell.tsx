@@ -23,7 +23,7 @@ import { Pressable, View } from 'react-native';
 import { ROLE_GROUP_LABELS, useSession } from '@/core/auth';
 import { useLogout } from '@/features/auth';
 import { useNotifications } from '@/features/notifications';
-import { usePatientIntake } from '@/features/patient-intake';
+import { INTAKE_START, usePatientIntake } from '@/features/patient-intake';
 import {
   ConfirmDialog,
   DesktopAppShell,
@@ -46,7 +46,7 @@ export function PatientWebShell({ children }: { children: ReactNode }) {
 
   const user = auth.status === 'signedIn' ? auth.user : null;
   const intakeHref =
-    hasResumeDraft && draft.lastRoute ? draft.lastRoute : '/patient/intake/classify';
+    hasResumeDraft && draft.lastRoute ? draft.lastRoute : INTAKE_START;
 
   const navGroups = useMemo<readonly DesktopNavGroup[]>(
     () => [
@@ -63,7 +63,7 @@ export function PatientWebShell({ children }: { children: ReactNode }) {
           },
           {
             key: 'intake',
-            label: 'Khai báo bệnh án',
+            label: hasResumeDraft ? 'Tiếp tục khai báo' : 'Khai báo bệnh án',
             href: intakeHref,
             icon: ClipboardPlus,
             badge: hasResumeDraft ? 'Nháp' : undefined,

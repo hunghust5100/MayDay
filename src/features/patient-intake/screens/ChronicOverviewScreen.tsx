@@ -88,9 +88,8 @@ export function ChronicOverviewScreen() {
     <Screen
       header={
         <StepProgressHeader
-          stepLabel="NHÁNH B · MÀY ĐAY MẠN TÍNH"
-          progress={0.1}
-          refTag="B.0"
+          stepLabel="BƯỚC 4/4 · MÀY ĐAY MẠN TÍNH"
+          progress={1}
           onBack={() => (router.canGoBack() ? router.back() : router.replace('/patient'))}
         />
       }

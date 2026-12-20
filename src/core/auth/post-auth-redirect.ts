@@ -1,16 +1,14 @@
-let nextAuthRedirect: string | null = null;
+// Giữ đích đến nếu tự đăng nhập thất bại và bệnh nhân đăng nhập lại thủ công.
+let pending: { path: string; userId: number } | null = null;
 
-/** Đặt đường dẫn điều hướng một lần sau khi đăng nhập thành công (tránh race khi SignedOutStack tự chuyển về `/`). */
-export function setPostAuthRedirect(path: string | null) {
-  nextAuthRedirect = path;
+export function setPostAuthRedirect(path: string, userId: number) {
+  pending = { path, userId };
 }
 
-export function peekPostAuthRedirect(): string | null {
-  return nextAuthRedirect;
+export function peekPostAuthRedirect(userId: number): string | null {
+  return pending?.userId === userId ? pending.path : null;
 }
 
-export function consumePostAuthRedirect(): string | null {
-  const target = nextAuthRedirect;
-  nextAuthRedirect = null;
-  return target;
+export function consumePostAuthRedirect() {
+  pending = null;
 }

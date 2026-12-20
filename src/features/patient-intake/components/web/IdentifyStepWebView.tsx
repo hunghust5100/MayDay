@@ -6,33 +6,25 @@ import {
   ShieldCheck,
   Stethoscope,
   UserCheck,
-  UserPlus,
 } from 'lucide-react-native';
 import { useContext, useId } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { APP_NAME } from '@/shared/constants';
-import { TextField } from '@/shared/form';
 import { colors, shadowStyle } from '@/shared/theme';
 import {
   Button,
-  Divider,
   Icon,
-  ProgressBar,
   ScreenNoticeContext,
   Text,
 } from '@/shared/ui';
 
-import { SelectableOptionCard } from '../SelectableOptionCard';
+import { AccountOptions } from '../AccountOptions';
 
 export type IdentifyStepWebViewProps = {
-  mode: 'first_time' | 'returning' | null;
-  hisPatientCode: string;
-  onSelectMode: (mode: 'first_time' | 'returning') => void;
-  onChangeHisCode: (code: string) => void;
   onContinue: () => void;
-  onLoginShortcut: () => void;
+  canContinue: boolean;
   onBack: () => void;
 };
 
@@ -40,17 +32,22 @@ const INTAKE_STEPS_OVERVIEW = [
   {
     icon: UserCheck,
     title: '1. Định danh bệnh nhân',
-    description: 'Đối chiếu mã HIS tại viện hoặc tạo tài khoản mới để đồng bộ hồ sơ.',
+    description: 'Kiểm tra thông tin cá nhân và liên hệ.',
   },
   {
     icon: ClipboardCheck,
-    title: '2. Phân loại & Sàng lọc nguy cơ',
-    description: 'Ghi nhận loại tổn thương, ảnh chụp ban đầu, dị nguyên và bệnh nền.',
+    title: '2. Phân loại tổn thương',
+    description: 'Chọn loại tổn thương, thêm ảnh và thời gian xuất hiện.',
+  },
+  {
+    icon: ShieldCheck,
+    title: '3. Đánh giá nguy cơ',
+    description: 'Khai báo tiền sử dị ứng và bệnh nền.',
   },
   {
     icon: Stethoscope,
-    title: '3. Khai báo chi tiết Cấp / Mạn',
-    description: 'Tự động lưu tiến độ theo nhánh < 6 tuần hoặc ≥ 6 tuần để bác sĩ tiếp nhận.',
+    title: '4. Khai báo chi tiết',
+    description: 'Hoàn thành các câu hỏi theo nhánh cấp hoặc mạn tính.',
   },
 ] as const;
 
@@ -93,12 +90,8 @@ function IdentifyBackdrop() {
  * Màn 1.1 (Định danh ban đầu) trên Desktop Web — bố cục 2 cột gọn gàng đồng bộ với LoginWebLayout.
  */
 export function IdentifyStepWebView({
-  mode,
-  hisPatientCode,
-  onSelectMode,
-  onChangeHisCode,
   onContinue,
-  onLoginShortcut,
+  canContinue,
   onBack,
 }: IdentifyStepWebViewProps) {
   const notice = useContext(ScreenNoticeContext);
@@ -187,7 +180,7 @@ export function IdentifyStepWebView({
                 <View className="flex-row items-center justify-between gap-2">
                   <View className="rounded-full bg-primary-soft px-3 py-1">
                     <Text variant="tiny" weight="semibold" tone="primary">
-                      Bước 1/4 · Định danh
+                      Tài khoản
                     </Text>
                   </View>
                   <Pressable
@@ -203,68 +196,15 @@ export function IdentifyStepWebView({
                   </Pressable>
                 </View>
 
-                <ProgressBar value={0.25} tone="primary" />
-
                 <View className="gap-1.5 pt-1">
                   <Text variant="h1" accessibilityRole="header" className="text-[26px] leading-[34px]">
-                    Bạn đã từng khám tại viện chưa?
-                  </Text>
-                  <Text className="text-[15px] leading-[22px] text-muted">
-                    Nếu bạn mới dùng ứng dụng lần đầu và chưa có tài khoản, chọn “Lần đầu” để tạo tài khoản và hồ sơ định danh.
+                    Bạn đã có tài khoản chưa?
                   </Text>
                 </View>
               </View>
 
-              <View className="gap-3">
-                <SelectableOptionCard
-                  mode="single"
-                  title="Đã khám — tôi có mã bệnh nhân HIS hoặc đã có tài khoản"
-                  description="Đối chiếu hồ sơ cũ và đăng nhập vào ứng dụng"
-                  selected={mode === 'returning'}
-                  leading={
-                    <View className="h-10 w-10 items-center justify-center rounded-input bg-primary-soft">
-                      <Icon as={UserCheck} size={19} color="primary" />
-                    </View>
-                  }
-                  onPress={() => onSelectMode('returning')}
-                />
-
-                <SelectableOptionCard
-                  mode="single"
-                  title="Lần đầu — tạo tài khoản & hồ sơ mới"
-                  description="Nhập mã HIS (nếu vừa được cấp tại quầy) rồi đăng ký tài khoản"
-                  selected={mode === 'first_time'}
-                  leading={
-                    <View className="h-10 w-10 items-center justify-center rounded-input bg-primary-soft">
-                      <Icon as={UserPlus} size={19} color="primary" />
-                    </View>
-                  }
-                  onPress={() => onSelectMode('first_time')}
-                />
-              </View>
-
-              <View className="rounded-card border border-border bg-bg/55 p-4">
-                <TextField
-                  label="Mã bệnh nhân HIS (tùy chọn)"
-                  placeholder="VD: DL-2026-01234"
-                  autoCapitalize="characters"
-                  hint="Mã in trên sổ khám hoặc phiếu thu của bạn. Có thể bỏ trống nếu chưa có."
-                  value={hisPatientCode}
-                  onChange={onChangeHisCode}
-                />
-              </View>
-
-              <Button title="Tiếp tục" fullWidth onPress={onContinue} />
-
-              <View className="gap-3 pt-1">
-                <Divider />
-                <Button
-                  title="Tôi đã có tài khoản — Đăng nhập"
-                  variant="ghost"
-                  fullWidth
-                  onPress={onLoginShortcut}
-                />
-              </View>
+              <AccountOptions />
+              <Button title="Tiếp tục" disabled={!canContinue} fullWidth onPress={onContinue} />
             </View>
           </ScrollView>
         </View>

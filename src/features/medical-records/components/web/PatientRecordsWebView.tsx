@@ -23,7 +23,7 @@ import type { MedicalRecord, RecordType } from '../../types';
 
 export type PatientRecordsWebViewProps = {
   patientId: number;
-  hasResumeDraft?: boolean;
+  onResumeIntake?: () => void;
   onNavigateHome: () => void;
   onStartIntake: () => void;
   onCreateDirect: () => void;
@@ -42,7 +42,7 @@ const STATUS_FILTERS: { value: '' | MedicalRecordStatus; label: string }[] = [
 /** Danh sách Hồ sơ bệnh án Desktop Web cho Bệnh nhân: WebFilterBar + WebDataTable, cỡ chữ >= 15px. */
 export function PatientRecordsWebView({
   patientId,
-  hasResumeDraft = false,
+  onResumeIntake,
   onNavigateHome,
   onStartIntake,
   onCreateDirect,
@@ -196,10 +196,10 @@ export function PatientRecordsWebView({
                   onPress={onCreateDirect}
                 />
                 <Button
-                  title={hasResumeDraft ? 'Tiếp tục khai báo' : '+ Khai báo bệnh án mới'}
+                  title={onResumeIntake ? 'Tiếp tục khai báo' : '+ Khai báo bệnh án mới'}
                   size="sm"
                   leftIcon={ClipboardPlus}
-                  onPress={onStartIntake}
+                  onPress={onResumeIntake ?? onStartIntake}
                 />
               </>
             }

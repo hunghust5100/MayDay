@@ -214,7 +214,12 @@ function DetailBody({
   const online = useOnline();
   const { user } = useSession();
   const patient = isPatientUser(user);
-  const doctor = user ? canEditClinicalRecord(user.role_id, user.role_name) : false;
+  const doctor = !!(
+    user &&
+    canEditClinicalRecord(user.role_id, user.role_name) &&
+    !['completed', 'cancelled'].includes(record.status) &&
+    (!record.assigned_doctor_id || record.assigned_doctor_id === (user.person_id ?? user.user_id))
+  );
   const isAdmin = user ? getRoleGroup(user.role_id, user.role_name) === 'admin' : false;
   const actor = patient ? 'patient' : 'doctor';
   const mutations = useRecordMutations(record.medical_record_id);
@@ -306,7 +311,7 @@ function DetailBody({
   };
 
   const editable = template
-    ? template.sections.some((s) => canFill(s.filled_by, actor)) &&
+    ? (patient || doctor) && template.sections.some((s) => canFill(s.filled_by, actor)) &&
       record.status !== 'completed' &&
       record.status !== 'cancelled'
     : false;
@@ -640,6 +645,7 @@ function DetailBody({
           <Card className="gap-4">
             <Text variant="h3">{template.name}</Text>
             <ClinicalForm
+              readOnly={!editable}
               template={template}
               actor={actor}
               values={values}
@@ -684,12 +690,12 @@ function DetailBody({
             <ContextSummaryCard
               title="Chẩn đoán chuyên khoa"
               data={record.diagnosis}
-              onEdit={doctor && online ? () => openEditModal('diagnosis') : undefined}
+              onEdit={doctor && online && record.record_type === 'CAP' ? () => openEditModal('diagnosis') : undefined}
             />
             <ContextSummaryCard
               title="Tiền sử bản thân"
               data={record.self_history}
-              onEdit={doctor && online ? () => openEditModal('self_history') : undefined}
+              onEdit={doctor && online && record.record_type === 'CAP' ? () => openEditModal('self_history') : undefined}
             />
             <ContextSummaryCard
               title="Bối cảnh dị ứng"
@@ -699,12 +705,11 @@ function DetailBody({
             <ContextSummaryCard
               title="Tình trạng nhiễm trùng"
               data={record.infection_status}
-              onEdit={doctor && online ? () => openEditModal('infection') : undefined}
+              onEdit={doctor && online && record.record_type === 'CAP' ? () => openEditModal('infection') : undefined}
             />
             <ContextSummaryCard
               title="Các đợt bệnh trước"
               data={record.previous_episodes}
-              onEdit={doctor && online ? () => openEditModal('previous_episodes') : undefined}
             />
           </View>
         )}
@@ -713,8 +718,8 @@ function DetailBody({
           <Card padding="none" className="px-4">
             <ActionLink
               icon={Stethoscope}
-              title="Các lần khám lâm sàng"
-              subtitle="Sinh hiệu, khám sẩn phù, test kích thích"
+              title="Khám mới và tái khám"
+              subtitle="Đánh giá, chẩn đoán, điều trị và hẹn khám"
               onPress={() =>
                 router.push({
                   pathname: '/doctor/exams',
@@ -810,15 +815,16 @@ function DetailBody({
           </Card>
         )}
 
-        {doctor && online && record.status !== 'completed' && record.status !== 'cancelled' && (
+        {doctor && online && (
           <Card className="gap-3">
             <Text variant="h3">Kết luận & chốt bệnh án</Text>
-            <TextField
-              label="Hướng dẫn / Kết quả điều trị BHYT"
-              multiline
-              placeholder="Ghi chú dặn dò hoặc kết quả điều trị..."
-              value={instructions}
-              onChange={setInstructions}
+            <Button
+              title="Xem lần khám và nhập dặn dò"
+              variant="soft"
+              onPress={() => router.push({
+                pathname: '/doctor/exams',
+                params: { recordId: String(record.medical_record_id) },
+              })}
             />
             <View className="flex-row gap-3">
               <Button

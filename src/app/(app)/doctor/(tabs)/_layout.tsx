@@ -1,16 +1,18 @@
 import { Tabs } from 'expo-router/tabs';
 import { Bell, ClipboardList, LayoutGrid, UserRound, UsersRound } from 'lucide-react-native';
 
+import { useLayoutMode } from '@/shared/hooks';
 import { AppTabsLayout, TabBar, TabScene } from '@/shared/ui';
 
 /** Thanh tab dưới đáy — Nhân viên y tế. */
 export default function DoctorTabsLayout() {
+  const { isDesktopWeb } = useLayoutMode();
   return (
     <Tabs
       layout={AppTabsLayout}
-      tabBar={(props) => <TabBar {...props} />}
+      tabBar={isDesktopWeb ? () => null : (props) => <TabBar {...props} />}
       screenLayout={({ children }) => <TabScene>{children}</TabScene>}
-      screenOptions={{ headerShown: false, animation: 'shift' }}
+      screenOptions={{ headerShown: false, animation: isDesktopWeb ? 'none' : 'shift' }}
     >
       <Tabs.Screen
         name="index"

@@ -118,6 +118,7 @@ export type UpdateProfileRequest = Partial<
   Pick<
     PatientProfile,
     | 'full_name'
+    | 'phone'
     | 'gender'
     | 'year_of_birth'
     | 'career'

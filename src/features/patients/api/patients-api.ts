@@ -21,8 +21,11 @@ function normalizePatientItem(raw: Record<string, unknown>): Patient {
       raw.year_of_birth === undefined || raw.year_of_birth === null
         ? raw.date_of_birth === undefined || raw.date_of_birth === null
           ? null
-          : Number(raw.date_of_birth)
+          : Number(String(raw.date_of_birth).slice(0, 4))
         : Number(raw.year_of_birth),
+    current_record:raw.current_record as Patient['current_record'],
+ his_code: raw.his_code ? String(raw.his_code) : null,
+    birth_date: raw.date_of_birth ? String(raw.date_of_birth) : null,
     career: raw.occupation ? String(raw.occupation) : (raw.career ? String(raw.career) : null),
     ethnic: raw.ethnicity ? String(raw.ethnicity) : (raw.ethnic ? String(raw.ethnic) : null),
     hamlet_address: raw.street_address ? String(raw.street_address) : (raw.hamlet_address ? String(raw.hamlet_address) : null),
