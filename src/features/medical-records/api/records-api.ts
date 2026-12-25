@@ -32,11 +32,7 @@ function normalizeRecord(raw: Record<string, unknown>): MedicalRecord {
     created_by: raw.created_by === undefined ? undefined : Number(raw.created_by),
     template_id: raw.template_id ? String(raw.template_id) : null,
     status: (raw.status ? String(raw.status) : 'draft') as MedicalRecordStatus,
-    instructions: raw.instructions
-      ? String(raw.instructions)
-      : raw.insurance_treatment_outcome
-        ? String(raw.insurance_treatment_outcome)
-        : null,
+    instructions: raw.instructions ? String(raw.instructions) : null,
     created_at: String(raw.first_examination_at ?? raw.created_at ?? ''),
     updated_at: raw.updated_at ? String(raw.updated_at) : undefined,
     completed_at: raw.completed_at ? String(raw.completed_at) : null,
@@ -185,7 +181,7 @@ export const recordsApi = {
   update: async (id: number, body: UpdateRecordRequest): Promise<MedicalRecord> => {
     const raw = await api.put<Record<string, unknown>>(`/medical-records/${id}`, {
       trang_thai: body.status,
-      ket_qua_dieu_tri_bao_hiem: body.instructions || body.insurance_treatment_outcome || undefined,
+      ket_qua_dieu_tri_bao_hiem: body.insurance_treatment_outcome || undefined,
       chan_doan_tuyen_truoc: body.referral_diagnosis || undefined,
       chan_doan_ban_dau_phong_kham: body.initial_clinic_diagnosis || undefined,
       thoi_gian_khoi_phat_tuan: body.onset_duration_weeks,

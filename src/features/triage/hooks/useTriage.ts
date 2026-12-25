@@ -25,6 +25,7 @@ export function useTriageHistory(patientId?: number) {
 export function useSubmitTriage() {
   const client = useQueryClient();
   return useMutation({
+    networkMode: 'always',
     mutationFn: async (body: SubmitTriageRequest) => {
       const result = await triageApi.submit(body);
       const isSignedIn = session.getState().status === 'signedIn';

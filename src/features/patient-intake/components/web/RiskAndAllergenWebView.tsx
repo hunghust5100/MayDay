@@ -1,16 +1,18 @@
+import { riskSteps } from '../../utils/intakeSteps';
 import { Image } from 'expo-image';
 import { ArrowRight, Building2, Camera, Maximize2 } from 'lucide-react-native';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { TextField } from '@/shared/form';
 import { Button, Card, Divider, Icon, ImageViewer, Text } from '@/shared/ui';
 import { cn } from '@/shared/utils';
 
-import { AlertBannerCard } from '../AlertBannerCard';
+import { AllergyDetails } from '../IntakeHistoryFields';
+import { RiskSummary } from '../RiskSummary';
 import { SelectableOptionCard } from '../SelectableOptionCard';
 import type { RiskEvaluation } from '../../rules/riskRules';
-import type { IntakeBranch, IntakeRiskScreenData, PhotoCompareTrend, YesNoUnknown } from '../../types';
+import type { IntakeRiskScreenData, PhotoCompareTrend, YesNoUnknown } from '../../types';
 import { formatSavedStatus, IntakeWebWizardShell, type IntakeWizardStepItem } from './IntakeWebWizardShell';
 import { NearestClinicsWebModal } from './NearestClinicsWebModal';
 
@@ -95,8 +97,6 @@ function pairItems<T>(items: readonly T[]): T[][] {
 
 export type RiskAndAllergenWebViewProps = {
   subStep: 1 | 2 | 3;
-  branch: IntakeBranch | null;
-  over6Weeks: boolean | null;
   previousPhotoUri: string | null;
   previousPhotoDateLabel: string | null;
   currentPhotoUri: string | null;
@@ -111,9 +111,9 @@ export type RiskAndAllergenWebViewProps = {
     field: 'food' | 'medication' | 'insect' | 'other',
     value: string,
   ) => void;
-  onChangePreviousReaction: (value: YesNoUnknown) => void;
+  photoControls: ReactNode;
+  reactionFields: ReactNode;
   onChangeAllergyHistory: (value: YesNoUnknown) => void;
-  onChangeAllergyDetail: (value: string) => void;
   onChangeAnaphylaxisHistory: (value: YesNoUnknown) => void;
   onChangeAnaphylaxisDetail: (value: string) => void;
   onToggleComorbidity: (code: string) => void;
@@ -133,8 +133,6 @@ export type RiskAndAllergenWebViewProps = {
  */
 export function RiskAndAllergenWebView({
   subStep,
-  branch,
-  over6Weeks,
   previousPhotoUri,
   previousPhotoDateLabel,
   currentPhotoUri,
@@ -146,9 +144,9 @@ export function RiskAndAllergenWebView({
   onSelectSubStep,
   onChangePhotoTrend,
   onChangeAllergenField,
-  onChangePreviousReaction,
+  photoControls,
+  reactionFields,
   onChangeAllergyHistory,
-  onChangeAllergyDetail,
   onChangeAnaphylaxisHistory,
   onChangeAnaphylaxisDetail,
   onToggleComorbidity,
@@ -169,12 +167,7 @@ export function RiskAndAllergenWebView({
     setViewerIndex(idx);
   };
 
-  const stepMeta =
-    subStep === 1
-      ? { label: 'BƯỚC 3/4 · ĐỐI CHIẾU ẢNH', progress: 0.72, refTag: undefined }
-      : subStep === 2
-        ? { label: 'BƯỚC 3/4 · TIỀN SỬ DỊ NGUYÊN', progress: 0.85, refTag: 'BA CẤP 3.1' }
-        : { label: 'BƯỚC 3/4 · TỰ ĐỘNG ĐÁNH GIÁ', progress: 0.95, refTag: 'AUTO' };
+  const stepMeta = riskSteps[subStep];
 
   const wizardSteps: IntakeWizardStepItem[] = [
     {
@@ -196,7 +189,6 @@ export function RiskAndAllergenWebView({
     },
   ];
 
-  const resolvedBranch = branch ?? (over6Weeks ? 'MAN' : 'CAP');
   const comorbidityRows = pairItems(comorbidities);
 
   return (
@@ -218,10 +210,9 @@ export function RiskAndAllergenWebView({
           ? 'Đối chiếu tổn thương qua các mốc thời gian giúp nhận diện sớm diễn biến nặng lên nhanh.'
           : subStep === 2
             ? 'Thông tin ở bước này sẽ được điền sẵn sang mục Tiền sử bản thân ở Nhánh A/B để bạn không phải nhập lại.'
-            : 'Hệ thống tổng hợp tự động từ ảnh tiến triển, tiền sử phản vệ và bệnh nền bạn vừa khai báo.'
+            : 'Kiểm tra kết quả từ các câu trả lời của bạn.'
       }
       stepLabel={stepMeta.label}
-      refTag={stepMeta.refTag}
       progress={stepMeta.progress}
       steps={wizardSteps}
       contentMaxWidth={840}
@@ -255,6 +246,7 @@ export function RiskAndAllergenWebView({
     >
       {subStep === 1 && (
         <View className="gap-5">
+          {photoControls}
           {/* 3.1: So sánh ảnh cũ & mới 2 cột cạnh nhau */}
           <View className="flex-row gap-5">
             <Card padding="md" className="min-w-0 flex-1 gap-2.5">
@@ -431,13 +423,7 @@ export function RiskAndAllergenWebView({
               </View>
             </View>
 
-            <View className="rounded-input bg-surface-2 p-4">
-              <YesNoSegmentedWeb
-                label="Bạn đã từng phản ứng tương tự với yếu tố này chưa?"
-                value={risk.allergen.previousSimilarReaction}
-                onChange={onChangePreviousReaction}
-              />
-            </View>
+            {reactionFields}
           </Card>
 
           {/* Tiền sử dị ứng & phản vệ 2 cột */}
@@ -452,14 +438,7 @@ export function RiskAndAllergenWebView({
                   value={risk.hasAllergyHistory}
                   onChange={onChangeAllergyHistory}
                 />
-                {risk.hasAllergyHistory === 'yes' ? (
-                  <TextField
-                    label="Ghi rõ tác nhân dị ứng"
-                    placeholder="VD: Tôm biển, Aspirin..."
-                    value={risk.allergyHistoryDetail}
-                    onChange={onChangeAllergyDetail}
-                  />
-                ) : null}
+                {risk.hasAllergyHistory === 'yes' && <AllergyDetails />}
               </View>
 
               <View className="min-w-0 flex-1 gap-3">
@@ -510,45 +489,7 @@ export function RiskAndAllergenWebView({
 
       {subStep === 3 && (
         <View className="gap-5">
-          {riskEval.isHighRisk ? (
-            <>
-              <AlertBannerCard
-                variant="danger"
-                eyebrow="HỆ THỐNG TỰ ĐỘNG ĐÁNH GIÁ"
-                title="Bạn có yếu tố nguy cơ cao"
-                description="Nên đến cơ sở y tế / nhập viện để được đánh giá ngay, không tự theo dõi tại nhà."
-                reasons={riskEval.reasons}
-              />
-
-              <Card padding="lg" className="flex-row flex-wrap items-center justify-between gap-4 border-danger/30 bg-surface">
-                <View className="min-w-0 flex-1 gap-1">
-                  <Text variant="h3" tone="danger">
-                    Khuyến cáo kiểm tra cơ sở y tế gần nhất
-                  </Text>
-                  <Text className="text-[15px] leading-[22px] text-muted">
-                    Các căn cứ trên được tổng hợp từ tiền sử phản vệ, bệnh nền hô hấp/tim mạch và diễn biến tổn thương bạn vừa khai báo.
-                  </Text>
-                </View>
-                <Button
-                  title="Xem cơ sở y tế gần nhất"
-                  variant="danger"
-                  leftIcon={Building2}
-                  onPress={onOpenClinics}
-                />
-              </Card>
-            </>
-          ) : (
-            <AlertBannerCard
-              variant="primary"
-              eyebrow="HỆ THỐNG TỰ ĐỘNG ĐÁNH GIÁ"
-              title="Chưa ghi nhận yếu tố nguy cơ cao cần nhập viện ngay"
-              description={
-                resolvedBranch === 'MAN'
-                  ? 'Bạn thuộc nhóm mày đay mạn tính (≥ 6 tuần). Tiếp tục để xem phân nhóm và khai báo bệnh án mạn tính.'
-                  : 'Bạn thuộc nhóm mày đay cấp (< 6 tuần). Tiếp tục để xem hướng dẫn theo dõi và khai báo chi tiết.'
-              }
-            />
-          )}
+          <RiskSummary evaluation={riskEval} />
         </View>
       )}
 

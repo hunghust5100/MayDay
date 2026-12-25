@@ -6,7 +6,18 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { GENDER_OPTIONS, genderLabel } from '@/shared/constants';
 import { NumberField, SearchBar } from '@/shared/form';
-import { BottomSheet, Button, Chip, ListItem, PaginatedList, Screen, ScreenTitle, SegmentedControl, Text } from '@/shared/ui';
+import {
+  BottomSheet,
+  Button,
+  Chip,
+  ListItem,
+  PaginatedList,
+  Screen,
+  ScreenTitle,
+  SegmentedControl,
+  Text,
+} from '@/shared/ui';
+import { VisitQueue } from '../components/VisitQueue';
 import { usePatients } from '../hooks/usePatients';
 import { patientFilterSchema } from '../schemas';
 import type { PatientFilters } from '../types';
@@ -23,8 +34,9 @@ export function PatientSearchScreen() {
   const [min, setMin] = useState<number | null>(null);
   const [max, setMax] = useState<number | null>(null);
   const [error, setError] = useState('');
-  const query = usePatients({ ...filters, keyword: keyword || undefined });
-  const activeFilters = Number(Boolean(filters.gender)) + Number(filters.min_year != null || filters.max_year != null);
+  const query = usePatients({ ...filters, keyword: keyword.trim() || undefined }, !!keyword.trim());
+  const activeFilters =
+    Number(Boolean(filters.gender)) + Number(filters.min_year != null || filters.max_year != null);
   const yearChipLabel =
     filters.min_year != null && filters.max_year != null
       ? filters.min_year === filters.max_year
@@ -72,11 +84,25 @@ export function PatientSearchScreen() {
     setOpen(false);
   };
   return (
-    <Screen scroll={false} header={
-      <ScreenTitle title="Bệnh nhân" right={user && canCreatePatient(user.role_id, user.role_name) && (
-        <Button title="Thêm BN" size="sm" leftIcon={UserPlus} onPress={() => router.push('/doctor/patients/new')} />
-      )} />
-    }>
+    <Screen
+      scroll={false}
+      header={
+        <ScreenTitle
+          title="Bệnh nhân"
+          right={
+            user &&
+            canCreatePatient(user.role_id, user.role_name) && (
+              <Button
+                title="Thêm BN"
+                size="sm"
+                leftIcon={UserPlus}
+                onPress={() => router.push('/doctor/patients/new')}
+              />
+            )
+          }
+        />
+      }
+    >
       <View className="gap-2 pb-2">
         <SearchBar
           value={search}
@@ -84,11 +110,23 @@ export function PatientSearchScreen() {
           onSearch={setKeyword}
           placeholder="Tên hoặc số điện thoại"
         />
-        <View className="flex-row flex-wrap items-center justify-between gap-2">
-          <Button title={activeFilters ? `Bộ lọc (${activeFilters})` : 'Bộ lọc'} size="sm" leftIcon={SlidersHorizontal} variant="soft" onPress={openFilters} />
-          {query.data && <Text variant="caption" tone="muted" accessibilityLiveRegion="polite">{query.total} bệnh nhân</Text>}
-        </View>
-        {filterChips.length > 0 && (
+        {!!keyword.trim() && (
+          <View className="flex-row flex-wrap items-center justify-between gap-2">
+            <Button
+              title={activeFilters ? `Bộ lọc (${activeFilters})` : 'Bộ lọc'}
+              size="sm"
+              leftIcon={SlidersHorizontal}
+              variant="soft"
+              onPress={openFilters}
+            />
+            {query.data && (
+              <Text variant="caption" tone="muted" accessibilityLiveRegion="polite">
+                {query.total} bệnh nhân
+              </Text>
+            )}
+          </View>
+        )}
+        {keyword.trim() !== '' && filterChips.length > 0 && (
           <View className="flex-row flex-wrap items-center gap-2">
             {filterChips.map((chip) => (
               <Chip key={chip.key} variant="soft" label={chip.label} onRemove={chip.onRemove} />
@@ -99,36 +137,52 @@ export function PatientSearchScreen() {
           </View>
         )}
       </View>
-      <PaginatedList
-        {...query.listProps}
-        padded={false}
-        keyExtractor={(p) => String(p.user_id)}
-        emptyTitle="Không tìm thấy bệnh nhân"
-        renderItem={({ item }) => (
-          <ListItem
-            title={item.full_name}
-            description={`${item.phone} · ${item.year_of_birth ?? 'Chưa rõ năm sinh'}`}
-            onPress={() => {
-              client.setQueryData(['patients', 'selected', item.user_id], item);
-              router.push(`/doctor/patients/${item.user_id}`);
-            }}
-          />
-        )}
-      />
+      {!keyword.trim() ? (
+        <VisitQueue />
+      ) : (
+        <PaginatedList
+          {...query.listProps}
+          padded={false}
+          keyExtractor={(p) => String(p.user_id)}
+          emptyTitle="Không tìm thấy bệnh nhân"
+          renderItem={({ item }) => (
+            <ListItem
+              title={item.full_name}
+              description={`${item.phone} · ${item.year_of_birth ?? 'Chưa rõ năm sinh'}`}
+              onPress={() => {
+                client.setQueryData(['patients', 'selected', item.user_id], item);
+                router.push(`/doctor/patients/${item.user_id}`);
+              }}
+            />
+          )}
+        />
+      )}
       <BottomSheet
         visible={open}
         onClose={() => setOpen(false)}
         title="Lọc bệnh nhân"
         fixedHeight
-        footer={(
+        footer={
           <View className="flex-row items-stretch gap-2">
-            <Button title="Xóa bộ lọc" size="sm" variant="ghost" className="min-w-0 flex-1 self-stretch" onPress={() => {
-              setFilters({});
-              setOpen(false);
-            }} />
-            <Button title="Áp dụng" size="sm" className="min-w-0 flex-1 self-stretch" onPress={applyFilters} />
+            <Button
+              title="Xóa bộ lọc"
+              size="sm"
+              variant="ghost"
+              className="min-w-0 flex-1 self-stretch"
+              onPress={() => {
+                setFilters({});
+                setOpen(false);
+              }}
+            />
+            <Button
+              title="Áp dụng"
+              size="sm"
+              className="min-w-0 flex-1 self-stretch"
+              onPress={applyFilters}
+            />
           </View>
-        )}>
+        }
+      >
         <ScrollView
           className="min-h-0 flex-1"
           keyboardShouldPersistTaps="handled"
@@ -141,15 +195,30 @@ export function PatientSearchScreen() {
             onChange={setGender}
             options={[{ value: '', label: 'Tất cả' }, ...GENDER_OPTIONS]}
           />
-          <NumberField label="Năm sinh từ" value={min} onChange={(value) => { setMin(value); setError(''); }} maxLength={4} />
+          <NumberField
+            label="Năm sinh từ"
+            value={min}
+            onChange={(value) => {
+              setMin(value);
+              setError('');
+            }}
+            maxLength={4}
+          />
           <NumberField
             label="Đến năm"
             value={max}
-            onChange={(value) => { setMax(value); setError(''); }}
+            onChange={(value) => {
+              setMax(value);
+              setError('');
+            }}
             maxLength={4}
             hint="Nhập một năm để tìm đúng năm đó."
           />
-          {error ? <Text tone="danger" accessibilityRole="alert">{error}</Text> : null}
+          {error ? (
+            <Text tone="danger" accessibilityRole="alert">
+              {error}
+            </Text>
+          ) : null}
         </ScrollView>
       </BottomSheet>
     </Screen>

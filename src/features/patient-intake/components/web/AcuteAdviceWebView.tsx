@@ -36,9 +36,8 @@ export function AcuteAdviceWebView({
       ]}
       title="Hướng dẫn theo dõi mày đay cấp"
       subtitle="Bạn đang ở nhánh mày đay cấp (< 6 tuần) và chưa có yếu tố nguy cơ cao cần nhập viện ngay."
-      stepLabel="NHÁNH A · MÀY ĐAY CẤP"
-      refTag="A.0"
-      progress={0.1}
+      stepLabel="BƯỚC 4/4 · MÀY ĐAY CẤP"
+      progress={1}
       contentMaxWidth={840}
       savedStatusText={formatSavedStatus(lastSavedAt)}
       onBack={onBack}

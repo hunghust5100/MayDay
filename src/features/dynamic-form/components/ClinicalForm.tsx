@@ -11,6 +11,7 @@ export function ClinicalForm({
   values,
   onChange,
   actor,
+  readOnly = false,
   errors = {},
   renderAttachments,
 }: {
@@ -18,6 +19,7 @@ export function ClinicalForm({
   values: FormValues;
   onChange: (values: FormValues) => void;
   actor: FormActor;
+  readOnly?: boolean;
   errors?: Record<string, string>;
   renderAttachments?: (question: FormQuestion, editable: boolean) => ReactNode;
 }) {
@@ -31,7 +33,7 @@ export function ClinicalForm({
             .filter((q) => questionVisible(q, values, allQuestions))
             .map((q) => {
               const value = values[q.question_id];
-              const editable = canFill(section.filled_by, actor);
+              const editable = !readOnly && canFill(section.filled_by, actor);
               const props = {
                 label: q.question_text,
                 required: isRequired(q.is_required),

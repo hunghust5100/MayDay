@@ -6,6 +6,8 @@ import { useLayoutMode } from '@/shared/hooks';
 import { Button, Card, Icon, Screen, Text } from '@/shared/ui';
 
 import { AlertBannerCard } from '../components/AlertBannerCard';
+import { RiskSummary } from '../components/RiskSummary';
+import { evaluateRiskScreen } from '../rules/riskRules';
 import { StepProgressHeader } from '../components/StepProgressHeader';
 import { AcuteAdviceWebView } from '../components/web/AcuteAdviceWebView';
 import { usePatientIntake } from '../store/PatientIntakeContext';
@@ -20,13 +22,30 @@ const RETURN_TO_HOSPITAL_SIGNS = [
 export function AcuteAdviceScreen() {
   const router = useRouter();
   const { isDesktopWeb } = useLayoutMode();
-  const { lastSavedAt, setLastRoute } = usePatientIntake();
+  const { draft, lastSavedAt, setLastRoute } = usePatientIntake();
+  const evaluation = evaluateRiskScreen(draft);
 
   const handleStartDetails = () => {
     const target = '/patient/intake/acute/map';
     setLastRoute(target);
     router.push(target as Href);
   };
+
+  // Slide 7 chỉ cho phép hiện tư vấn theo dõi tại nhà khi bước 3 không cảnh báo.
+  if (evaluation.isHighRisk) {
+    return (
+      <Screen
+        header={<StepProgressHeader stepLabel="BƯỚC 4/4 · MÀY ĐAY CẤP" progress={1}
+          onBack={() => router.canGoBack() ? router.back() : router.replace('/patient')} />}
+      >
+        <View className="mx-auto w-full max-w-[840px] gap-4 pt-4">
+          <RiskSummary evaluation={evaluation} />
+          <Button title="Để sau" onPress={() => router.replace('/patient')} />
+          <Button title="Khai báo chi tiết bệnh án" variant="outline" onPress={handleStartDetails} />
+        </View>
+      </Screen>
+    );
+  }
 
   if (isDesktopWeb) {
     return (
@@ -45,9 +64,8 @@ export function AcuteAdviceScreen() {
     <Screen
       header={
         <StepProgressHeader
-          stepLabel="NHÁNH A · MÀY ĐAY CẤP"
-          progress={0.1}
-          refTag="A.0"
+          stepLabel="BƯỚC 4/4 · MÀY ĐAY CẤP"
+          progress={1}
           onBack={() => (router.canGoBack() ? router.back() : router.replace('/patient'))}
         />
       }

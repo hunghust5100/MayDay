@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
-import { getErrorMessage } from '@/core/api';
+import { ApiError, getErrorMessage } from '@/core/api';
 import { canCreatePatient, getRoleGroup, isPatientUser, ROLE_IDS, useSession } from '@/core/auth';
 import { adminApi } from '@/features/admin/api/admin-api';
 import {
@@ -14,6 +14,7 @@ import {
   type FormValues,
 } from '@/features/dynamic-form';
 import { QuestionImageField } from '@/features/media';
+import { INTAKE_START } from '@/features/patient-intake';
 import type { ImageSelections } from '@/shared/types/clinical-form';
 import { NumberField, SelectField, SwitchField, TextField } from '@/shared/form';
 import { useLayoutMode, useUnsavedChangesGuard } from '@/shared/hooks';
@@ -52,6 +53,7 @@ export function MedicalRecordCreateScreen() {
   const [referralDiagnosis, setReferralDiagnosis] = useState('');
   const [onsetWeeks, setOnsetWeeks] = useState<number | null>(null);
   const [familyHistory, setFamilyHistory] = useState('');
+  const [familyDetails, setFamilyDetails] = useState('');
   const [treatedBefore, setTreatedBefore] = useState(false);
 
   const [createdId, setCreatedId] = useState<number | null>(null);
@@ -106,6 +108,23 @@ export function MedicalRecordCreateScreen() {
   const allowed =
     patient || isAdmin || (canCreatePatient(user.role_id, user.role_name) && /^[1-9]\d*$/.test(patientId ?? ''));
   const basePath = patient ? 'patient' : isAdmin ? 'admin' : 'doctor';
+  const familyHistoryField = (
+    <>
+      <SelectField
+        label="Tiền sử gia đình"
+        value={familyHistory || null}
+        onChange={setFamilyHistory}
+        options={[
+          { value: 'Co', label: 'Có' },
+          { value: 'Khong', label: 'Không' },
+          { value: 'Khong ro', label: 'Không rõ' },
+        ]}
+      />
+      {familyHistory === 'Co' && (
+        <TextField required label="Người thân và bệnh lý" value={familyDetails} onChange={setFamilyDetails} />
+      )}
+    </>
+  );
 
   const submitWithTemplate = async () => {
     if (!template.data || create.isPending || submitting.current) return;
@@ -150,7 +169,11 @@ export function MedicalRecordCreateScreen() {
           `Bệnh án #${id} đã tạo; chưa hoàn tất ảnh: ${getErrorMessage(error)}. Bấm tiếp tục để thử lại, không tạo thêm bệnh án.`,
         );
       } else {
-        toast.error(getErrorMessage(error));
+        toast.error(
+          error instanceof ApiError && error.code === '1005'
+            ? 'Không thể tạo thêm bệnh án. Hãy kiểm tra hồ sơ đang hoạt động của bệnh nhân.'
+            : getErrorMessage(error),
+        );
       }
     } finally {
       submitting.current = false;
@@ -160,6 +183,10 @@ export function MedicalRecordCreateScreen() {
 
   const submitClinicalDirect = async () => {
     if (create.isPending || submitting.current) return;
+    if (familyHistory === 'Co' && !familyDetails.trim()) {
+      toast.error('Vui lòng ghi rõ người thân và bệnh lý.');
+      return;
+    }
     if (resolvedPatientId <= 0) {
       toast.error('Vui lòng chọn bệnh nhân.');
       return;
@@ -173,7 +200,8 @@ export function MedicalRecordCreateScreen() {
         initial_clinic_diagnosis: initialDiagnosis.trim() || undefined,
         referral_diagnosis: referralDiagnosis.trim() || undefined,
         onset_duration_weeks: onsetWeeks ?? undefined,
-        family_history: familyHistory.trim() || undefined,
+        family_history: familyHistory || undefined,
+        family_history_details: familyHistory === 'Co' ? familyDetails.trim() : undefined,
         treated_before_first_visit: treatedBefore,
       });
       toast.success('Đã tạo bệnh án.');
@@ -233,8 +261,7 @@ export function MedicalRecordCreateScreen() {
         onChangeReferralDiagnosis={setReferralDiagnosis}
         onsetWeeks={onsetWeeks}
         onChangeOnsetWeeks={setOnsetWeeks}
-        familyHistory={familyHistory}
-        onChangeFamilyHistory={setFamilyHistory}
+        familyHistoryField={familyHistoryField}
         treatedBefore={treatedBefore}
         onChangeTreatedBefore={setTreatedBefore}
         showFooter={showFooter}
@@ -284,8 +311,7 @@ export function MedicalRecordCreateScreen() {
         onChangeReferralDiagnosis={setReferralDiagnosis}
         onsetWeeks={onsetWeeks}
         onChangeOnsetWeeks={setOnsetWeeks}
-        familyHistory={familyHistory}
-        onChangeFamilyHistory={setFamilyHistory}
+        familyHistoryField={familyHistoryField}
         treatedBefore={treatedBefore}
         onChangeTreatedBefore={setTreatedBefore}
         showFooter={showFooter}
@@ -295,7 +321,7 @@ export function MedicalRecordCreateScreen() {
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/patient/records'))}
         onNavigateHome={() => router.navigate('/patient')}
         onNavigateRecords={() => router.navigate('/patient/records')}
-        onOpenGuidedIntake={() => router.push('/patient/intake/classify' as never)}
+        onOpenGuidedIntake={() => router.push(INTAKE_START)}
         confirmDialog={confirmDialog}
       />
     );
@@ -428,12 +454,7 @@ export function MedicalRecordCreateScreen() {
                 value={onsetWeeks}
                 onChange={setOnsetWeeks}
               />
-              <TextField
-                label="Tiền sử gia đình"
-                placeholder="VD: Không có / Mẹ bị viêm da cơ địa"
-                value={familyHistory}
-                onChange={setFamilyHistory}
-              />
+              {familyHistoryField}
               <SwitchField
                 label="Đã điều trị trước khi đến khám"
                 value={treatedBefore}

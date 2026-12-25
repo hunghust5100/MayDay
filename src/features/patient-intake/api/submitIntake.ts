@@ -2,10 +2,10 @@ import { mediaApi } from '@/features/media';
 import { recordsApi } from '@/features/medical-records';
 import type { PickedImage } from '@/shared/form';
 
-import { evaluateRiskScreen } from '../rules/riskRules';
+import { allergyContext, allergyHistory, asOptionalBoolean, chronicHistory, familyHistory, positiveDetail, triState } from '../rules/riskRules';
 import type { PatientIntakeDraft } from '../types';
 
-async function uploadImagesSafe(recordId: number, photos: PickedImage[], category: string) {
+async function uploadImagesSafe(recordId: number, photos: PickedImage[], category: string, missing: Set<string>) {
   for (const photo of photos) {
     try {
       await mediaApi.upload(
@@ -21,7 +21,7 @@ async function uploadImagesSafe(recordId: number, photos: PickedImage[], categor
         },
       );
     } catch {
-      // Best-effort upload so temporary attachment failure does not discard clinical answers.
+      missing.add(category === 'medication_pack' ? 'ảnh thuốc' : 'ảnh tổn thương');
     }
   }
 }
@@ -29,25 +29,16 @@ async function uploadImagesSafe(recordId: number, photos: PickedImage[], categor
 export async function submitAcuteIntake(
   patientId: number,
   draft: PatientIntakeDraft,
-): Promise<number> {
+): Promise<{ recordId: number; missing: string[] }> {
+  const missing = new Set<string>();
   const { acute, risk, classify } = draft;
-  const riskEval = evaluateRiskScreen(draft);
 
   const created = await recordsApi.create({
     patient_id: patientId,
     loai_benh_an: 'CAP',
     onset_duration_weeks: classify.over6Weeks ? 6 : 1,
-    family_history:
-      acute.familyHistoryHas === 'yes'
-        ? 'Có'
-        : acute.familyHistoryHas === 'no'
-          ? 'Không'
-          : 'Không rõ',
-    family_history_details: acute.familyHistoryDetail.trim() || undefined,
+    ...familyHistory(acute.familyHistoryHas, acute.familyHistoryDetail),
     treated_before_first_visit: acute.treatmentBeforeVisit === 'yes',
-    initial_clinic_diagnosis: riskEval.isHighRisk
-      ? 'Mày đay cấp — có yếu tố nguy cơ cao'
-      : 'Mày đay cấp thông thường',
   });
 
   const recordId = created.medical_record_id;
@@ -57,24 +48,9 @@ export async function submitAcuteIntake(
     recordsApi
       .upsertAllergyContext({
         record_id: recordId,
-        suspected_food: risk.allergen.food.trim() || undefined,
-        suspected_medication: risk.allergen.medication.trim() || undefined,
-        suspected_insect: risk.allergen.insect.trim() || undefined,
-        other_suspected_trigger: risk.allergen.other.trim() || undefined,
-        previous_food_reaction:
-          risk.allergen.food.trim() && risk.allergen.previousSimilarReaction === 'yes'
-            ? true
-            : undefined,
-        previous_medication_reaction:
-          risk.allergen.medication.trim() && risk.allergen.previousSimilarReaction === 'yes'
-            ? true
-            : undefined,
-        previous_insect_reaction:
-          risk.allergen.insect.trim() && risk.allergen.previousSimilarReaction === 'yes'
-            ? true
-            : undefined,
+        ...allergyContext(risk.allergen),
       })
-      .catch(() => null),
+      .catch(() => missing.add('dị nguyên')),
   );
 
   jobs.push(
@@ -84,14 +60,11 @@ export async function submitAcuteIntake(
         co_dia_hen: risk.comorbidities.includes('asthma') || undefined,
         co_dia_viem_mui_di_ung: risk.comorbidities.includes('allergic_rhinitis') || undefined,
         co_dia_viem_da_co_dia: risk.comorbidities.includes('atopic_dermatitis') || undefined,
-        tien_su_co_dia: risk.comorbidities.length ? risk.comorbidities.join(', ') : undefined,
-        tien_su_di_ung: risk.allergyHistoryDetail.trim() || undefined,
-        di_ung_thuc_an: Boolean(risk.allergen.food.trim()) || undefined,
-        di_ung_thuoc: Boolean(risk.allergen.medication.trim()) || undefined,
-        tien_su_phan_ve: risk.hasAnaphylaxisHistory === 'yes' ? true : undefined,
-        tien_su_phan_ve_ghi_ro: risk.anaphylaxisHistoryDetail.trim() || undefined,
+        tien_su_co_dia: risk.comorbidities.some((item) =>
+          ['asthma', 'allergic_rhinitis', 'atopic_dermatitis'].includes(item)) ? 'CO' : undefined,
+        ...allergyHistory(chronicHistory(risk)),
       })
-      .catch(() => null),
+      .catch(() => missing.add('tiền sử')),
   );
 
   const respInf = acute.infections.respiratory;
@@ -107,43 +80,24 @@ export async function submitAcuteIntake(
           acne: skinInf?.relation && skinInf.relation !== 'none' ? true : undefined,
           other_infection_details: acute.infectionOtherDetail.trim() || undefined,
         })
-        .catch(() => null),
+        .catch(() => missing.add('nhiễm trùng')),
     );
   }
 
-  jobs.push(
-    recordsApi
-      .upsertAcuteDiagnosis({
-        record_id: recordId,
-        nhap_vien: riskEval.isHighRisk,
-        cd_may_day_cap_thong_thuong: !riskEval.isHighRisk,
-        cd_may_day_cap_nang: riskEval.isHighRisk,
-        da_dieu_tri_benh_dot_nay: acute.treatmentBeforeVisit === 'yes',
-        ten_yeu_to_nghi_ngo:
-          [
-            risk.allergen.food,
-            risk.allergen.medication,
-            risk.allergen.insect,
-            risk.allergen.other,
-          ]
-            .filter((s) => s.trim())
-            .join(', ') || undefined,
-      })
-      .catch(() => null),
-  );
-
+  // Sàng lọc bước 3 không phải chỉ định nhập viện hay kết luận của bác sĩ.
   await Promise.all(jobs);
   if (classify.photos.length > 0) {
-    await uploadImagesSafe(recordId, classify.photos, 'lesion_intake');
+    await uploadImagesSafe(recordId, classify.photos, 'lesion_intake', missing);
   }
 
-  return recordId;
+  return { recordId, missing: [...missing] };
 }
 
 export async function submitChronicIntake(
   patientId: number,
   draft: PatientIntakeDraft,
-): Promise<number> {
+): Promise<{ recordId: number; missing: string[] }> {
+  const missing = new Set<string>();
   const { chronic, risk, classify } = draft;
   const familyMembersText = chronic.b8FamilyMembers
     .map((m) => [m.relation, m.condition, m.note].filter((x) => x.trim()).join(' - '))
@@ -156,13 +110,7 @@ export async function submitChronicIntake(
     referral_diagnosis: chronic.b1PrevDiagnosis.trim() || undefined,
     initial_clinic_diagnosis: chronic.b1ClinicInitialDiagnosis.trim() || undefined,
     onset_duration_weeks: chronic.b2DurationWeeks || 6,
-    family_history:
-      chronic.b8FamilyHas === 'yes'
-        ? 'Có'
-        : chronic.b8FamilyHas === 'no'
-          ? 'Không'
-          : 'Không rõ',
-    family_history_details: familyMembersText || undefined,
+    ...familyHistory(chronic.b8FamilyHas, familyMembersText),
     treated_before_first_visit: chronic.b6TreatedBefore === 'yes',
   });
 
@@ -173,57 +121,32 @@ export async function submitChronicIntake(
     recordsApi
       .upsertAllergyContext({
         record_id: recordId,
-        suspected_food: risk.allergen.food.trim() || undefined,
-        suspected_medication: risk.allergen.medication.trim() || undefined,
-        suspected_insect: risk.allergen.insect.trim() || undefined,
-        other_suspected_trigger: risk.allergen.other.trim() || undefined,
+        ...allergyContext(risk.allergen),
       })
-      .catch(() => null),
+      .catch(() => missing.add('dị nguyên')),
   );
 
   jobs.push(
     recordsApi
       .upsertSelfHistory({
         record_id: recordId,
-        tien_su_co_dia:
-          chronic.b7Atopic === 'yes' ? 'Có' : chronic.b7Atopic === 'no' ? 'Không' : undefined,
-        co_dia_hen: risk.comorbidities.includes('asthma') || undefined,
-        co_dia_viem_mui_di_ung: risk.comorbidities.includes('allergic_rhinitis') || undefined,
-        co_dia_viem_da_co_dia: risk.comorbidities.includes('atopic_dermatitis') || undefined,
-        tien_su_tuyen_giap:
-          chronic.b7Thyroid === 'yes' ? true : chronic.b7Thyroid === 'no' ? false : undefined,
-        tien_su_tu_mien:
-          chronic.b7Autoimmune === 'yes' ? true : chronic.b7Autoimmune === 'no' ? false : undefined,
-        tien_su_di_ung:
-          chronic.b7Allergy === 'yes'
-            ? chronic.b7AllergyDetail.trim() || 'Có'
-            : chronic.b7Allergy === 'no'
-              ? 'Không'
-              : undefined,
-        di_ung_thuc_an: Boolean(risk.allergen.food.trim()) || undefined,
-        di_ung_thuoc: Boolean(risk.allergen.medication.trim()) || undefined,
-        tien_su_phan_ve:
-          chronic.b7Anaphylaxis === 'yes'
-            ? true
-            : chronic.b7Anaphylaxis === 'no'
-              ? false
-              : undefined,
-        tien_su_phan_ve_ghi_ro: chronic.b7AnaphylaxisDetail.trim() || undefined,
-        tien_su_viem_nhiem_man:
-          chronic.b7ChronicInfection === 'yes'
-            ? true
-            : chronic.b7ChronicInfection === 'no'
-              ? false
-              : undefined,
-        tien_su_benh_khac:
-          chronic.b7OtherDisease === 'yes'
-            ? true
-            : chronic.b7OtherDisease === 'no'
-              ? false
-              : undefined,
-        tien_su_benh_khac_ghi_ro: chronic.b7OtherDiseaseDetail.trim() || undefined,
+        tien_su_co_dia: triState(chronic.b7Atopic),
+        ...(chronic.b7Atopic === 'no' || chronic.b7Atopic === 'unknown' ? {} : {
+          co_dia_hen: risk.comorbidities.includes('asthma') || undefined,
+          co_dia_viem_mui_di_ung: risk.comorbidities.includes('allergic_rhinitis') || undefined,
+          co_dia_viem_da_co_dia: risk.comorbidities.includes('atopic_dermatitis') || undefined,
+        }),
+        ...allergyHistory(chronic),
+        tien_su_tuyen_giap: asOptionalBoolean(chronic.b7Thyroid),
+        tien_su_tuyen_giap_ghi_ro: positiveDetail(chronic.b7Thyroid, chronic.b7ThyroidDetail),
+        tien_su_tu_mien: asOptionalBoolean(chronic.b7Autoimmune),
+        tien_su_tu_mien_ghi_ro: positiveDetail(chronic.b7Autoimmune, chronic.b7AutoimmuneDetail),
+        tien_su_viem_nhiem_man: asOptionalBoolean(chronic.b7ChronicInfection),
+        tien_su_viem_nhiem_man_ghi_ro: positiveDetail(chronic.b7ChronicInfection, chronic.b7ChronicInfectionDetail),
+        tien_su_benh_khac: asOptionalBoolean(chronic.b7OtherDisease),
+        tien_su_benh_khac_ghi_ro: positiveDetail(chronic.b7OtherDisease, chronic.b7OtherDiseaseDetail),
       })
-      .catch(() => null),
+      .catch(() => missing.add('tiền sử')),
   );
 
   if (chronic.b5HadPreviousEpisodes !== null) {
@@ -252,7 +175,7 @@ export async function submitChronicIntake(
           hospitalization_count: Number(chronic.b5HospitalizedCount) || undefined,
           previous_episode_course: chronic.b5Notes.trim() || undefined,
         })
-        .catch(() => null),
+        .catch(() => missing.add('đợt bệnh trước')),
     );
   }
 
@@ -262,7 +185,7 @@ export async function submitChronicIntake(
         record_id: recordId,
         phan_nhom_csu: chronic.subgroup ?? 'csu',
       })
-      .catch(() => null),
+      .catch(() => missing.add('phân nhóm mạn tính')),
   );
 
   await Promise.all(jobs);
@@ -272,14 +195,14 @@ export async function submitChronicIntake(
     ...(!chronic.b3ReuseStep2Photo ? chronic.b3NewPhotos : []),
   ];
   if (photosToUpload.length > 0) {
-    await uploadImagesSafe(recordId, photosToUpload, 'lesion_intake');
+    await uploadImagesSafe(recordId, photosToUpload, 'lesion_intake', missing);
   }
   const medPhotos = chronic.b6Drugs
     .map((d) => d.photo)
     .filter((p): p is PickedImage => Boolean(p));
   if (medPhotos.length > 0) {
-    await uploadImagesSafe(recordId, medPhotos, 'medication_pack');
+    await uploadImagesSafe(recordId, medPhotos, 'medication_pack', missing);
   }
 
-  return recordId;
+  return { recordId, missing: [...missing] };
 }

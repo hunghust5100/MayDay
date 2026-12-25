@@ -47,6 +47,21 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "firebasePush": {
+        "android": false,
+        "ios": false
+      },
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "6cf3c823-8e18-4b47-a527-e59643383cae"
+      }
+    },
+    "owner": "tienchans-team"
   }
 }

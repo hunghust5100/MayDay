@@ -22,6 +22,7 @@ import {
 import { cn } from '@/shared/utils';
 
 import { submitChronicIntake } from '../api/submitIntake';
+import { HistoryDetails, TriggerRecap } from '../components/IntakeHistoryFields';
 import { DynamicCardList } from '../components/DynamicCardList';
 import { SelectableOptionCard } from '../components/SelectableOptionCard';
 import { StepProgressHeader } from '../components/StepProgressHeader';
@@ -141,13 +142,17 @@ export function ChronicStepScreen() {
     if (!patientId || submitting) return;
     setSubmitting(true);
     try {
-      const recordId = await submitChronicIntake(patientId, {
+      const { recordId, missing } = await submitChronicIntake(patientId, {
         ...draft,
         chronic: { ...chronic, completedSteps },
       });
       setCreatedRecordId(recordId);
       await resetDraft();
-      toast.success('Đã lưu bệnh án mày đay mạn tính.');
+      if (missing.length) {
+        toast.error(`Đã tạo bệnh án #${recordId}. Chưa lưu được ${missing.join(', ')}.`);
+      } else {
+        toast.success('Đã lưu bệnh án mày đay mạn tính.');
+      }
       router.replace(`/patient/records/${recordId}`);
     } catch (error) {
       toast.error(`Chưa lưu được bệnh án: ${getErrorMessage(error)}`);
@@ -498,6 +503,7 @@ export function ChronicStepScreen() {
 
         {currentId === 'B.3' && b3Sub === 2 && (
           <View className="gap-4">
+            <TriggerRecap />
             <Text variant="h1" className="text-[22px] leading-[30px]">
               Sẩn phù thường xuất hiện trong hoàn cảnh nào?
             </Text>
@@ -768,6 +774,7 @@ export function ChronicStepScreen() {
         {/* B.4 ĐẶC ĐIỂM PHÙ MẠCH (3 SUB-STEPS) */}
         {currentId === 'B.4' && b4Sub === 1 && (
           <View className="gap-3">
+            <TriggerRecap />
             <Text variant="h1" className="text-[22px] leading-[30px]">
               Phù mạch xuất hiện trong hoàn cảnh nào?
             </Text>
@@ -1257,17 +1264,13 @@ export function ChronicStepScreen() {
                   key: 'b7Allergy',
                   label: 'Tiền sử dị ứng thuốc / thức ăn',
                   prefill: true,
-                  hint: chronic.b7AllergyDetail
-                    ? `Đã lấy từ Bước 3: ${chronic.b7AllergyDetail}`
-                    : 'Đã lấy từ Bước 3 — chỉ cần xác nhận',
+                  hint: 'Kiểm tra và chỉnh sửa nếu cần.',
                 },
                 {
                   key: 'b7Anaphylaxis',
                   label: 'Đã từng bị phản vệ',
                   prefill: true,
-                  hint: chronic.b7AnaphylaxisDetail
-                    ? `Đã lấy từ Bước 3: ${chronic.b7AnaphylaxisDetail}`
-                    : 'Đã lấy từ Bước 3 — chỉ cần xác nhận',
+                  hint: 'Kiểm tra và chỉnh sửa nếu cần.',
                 },
                 {
                   key: 'b7ChronicInfection',
@@ -1305,6 +1308,7 @@ export function ChronicStepScreen() {
               </Card>
             ))}
 
+            <HistoryDetails />
             {chronic.b7OtherDisease === 'yes' && (
               <TextField
                 label="Ghi rõ bệnh lý khác"

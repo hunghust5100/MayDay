@@ -11,7 +11,7 @@ import {
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { useExamsList } from '@/features/exams';
+import { useExamDetail, useExamsList } from '@/features/exams';
 import { scheduleFollowUpReminder } from '@/core/notifications';
 import { usePrescriptions, useStopInstructions } from '@/features/prescriptions';
 import { useLayoutMode } from '@/shared/hooks';
@@ -60,9 +60,10 @@ export function DoctorAdviceScreen() {
   const rxQuery = usePrescriptions(recordId);
 
   const exams = [...(examsQuery.data ?? [])].sort((a, b) =>
-    String(b.exam_date ?? '').localeCompare(String(a.exam_date ?? '')),
+    String(b.exam_date ?? '').localeCompare(String(a.exam_date ?? '')) || (b.visit_number ?? 0) - (a.visit_number ?? 0),
   );
-  const latestExam = exams[0] ?? null;
+  const latestDetail = useExamDetail(exams[0]?.exam_id ?? 0);
+  const latestExam = latestDetail.data ?? exams[0] ?? null;
   const nextFollowUpExam =
     exams.find((e) => e.follow_up_date && (daysUntil(e.follow_up_date) ?? -1) >= 0) ??
     latestExam;

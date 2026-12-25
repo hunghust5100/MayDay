@@ -12,7 +12,7 @@ import type {
 export const examsApi = {
   list: async (recordId: number, signal?: AbortSignal): Promise<ExamItem[]> => {
     const res = await api.get<ExamItem[] | { items?: ExamItem[]; content?: ExamItem[] }>('/exams', {
-      query: { record_id: recordId, page: 1, page_size: 50 },
+      query: { record_id: recordId },
       signal,
     });
     return Array.isArray(res) ? res : (res?.items ?? res?.content ?? []);

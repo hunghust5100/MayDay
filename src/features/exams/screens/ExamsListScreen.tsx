@@ -5,7 +5,7 @@ import { RefreshControl, View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
 import { RecordSelector } from '@/features/medical-records';
-import { SwitchField, TextField } from '@/shared/form';
+import { DateField, SwitchField, TextField } from '@/shared/form';
 import {
   AppHeader,
   Badge,
@@ -23,6 +23,7 @@ import {
 } from '@/shared/ui';
 import { formatDate, toApiDate } from '@/shared/utils';
 
+import { useVisitAccess } from '../clinical/access';
 import { useCreateExam, useExamsList } from '../hooks/useExams';
 
 export function ExamsListScreen() {
@@ -36,20 +37,28 @@ export function ExamsListScreen() {
   const [visitSummary, setVisitSummary] = useState('');
   const [instructions, setInstructions] = useState('');
   const [hasFever, setHasFever] = useState(false);
+  const [temperature, setTemperature] = useState('');
+  const temp = Number(temperature.replace(',', '.'));
+  const validTemperature = !hasFever || (/^\d{2}([.,]\d)?$/.test(temperature) && temp >= 30 && temp <= 45);
 
   const examsQuery = useExamsList(recordId);
   const createMutation = useCreateExam(recordId);
 
   const exams = examsQuery.data ?? [];
+  const { record, editable } = useVisitAccess(recordId);
+  const canCreate = editable && examsQuery.isSuccess;
+  const openVisit = (examId: number) =>
+    router.push({ pathname: '/doctor/exams/consultation', params: { examId: String(examId) } });
 
   const handleCreate = () => {
-    if (!recordId) return;
+    if (!recordId || !canCreate || !examDate || !validTemperature) return;
     createMutation.mutate(
       {
         record_id: recordId,
         exam_date: examDate.trim() || toApiDate(new Date()),
-        visit_number: exams.length + 1,
+
         has_fever: hasFever,
+        fever_temperature_c: hasFever ? temp : undefined,
         visit_summary: visitSummary.trim() || undefined,
         instructions: instructions.trim() || undefined,
       },
@@ -60,7 +69,8 @@ export function ExamsListScreen() {
           setVisitSummary('');
           setInstructions('');
           setHasFever(false);
-          router.push(`/doctor/exams/${created.exam_id}`);
+          setTemperature('');
+          openVisit(created.exam_id);
         },
         onError: (e) => toast.error(getErrorMessage(e)),
       },
@@ -74,9 +84,9 @@ export function ExamsListScreen() {
           title="Các lần khám lâm sàng"
           onBack={() => (router.canGoBack() ? router.back() : router.replace('/doctor'))}
           right={
-            recordId ? (
+            canCreate ? (
               <Button
-                title="Thêm khám"
+                title={exams.length ? 'Tái khám' : 'Khám mới'}
                 size="sm"
                 leftIcon={CalendarPlus}
                 onPress={() => setCreateOpen(true)}
@@ -95,13 +105,11 @@ export function ExamsListScreen() {
       }
     >
       <View className="gap-4 pb-8">
-        <RecordSelector
-          value={recordId}
-          onChange={setRecordId}
-          initialRecordId={initialId}
-          preferActive
-        />
+        <RecordSelector value={recordId} onChange={setRecordId} initialRecordId={initialId} preferActive />
 
+        {recordId && record.isError && (
+          <ErrorState description={getErrorMessage(record.error)} onRetry={() => void record.refetch()} />
+        )}
         {!recordId ? (
           <EmptyState icon={Stethoscope} title="Chọn bệnh án để xem các lần khám" />
         ) : examsQuery.isLoading ? (
@@ -115,9 +123,9 @@ export function ExamsListScreen() {
           <EmptyState
             icon={Stethoscope}
             title="Chưa có lần khám nào"
-            description="Nhấn Thêm để tạo lần khám lâm sàng đầu tiên."
-            actionLabel="Tạo lần khám"
-            onAction={() => setCreateOpen(true)}
+            description={canCreate ? undefined : 'Chưa thể tạo lần khám cho hồ sơ này.'}
+            actionLabel={canCreate ? 'Khám mới' : undefined}
+            onAction={canCreate ? () => setCreateOpen(true) : undefined}
           />
         ) : (
           <Card padding="none" className="px-4">
@@ -137,14 +145,10 @@ export function ExamsListScreen() {
                   leading={<Icon as={Stethoscope} size={18} color="primary" />}
                   trailing={
                     exam.record_type ? (
-                      <Badge
-                        label={exam.record_type === 'CAP' ? 'Cấp' : 'Mạn'}
-                        tone="info"
-                        dot={false}
-                      />
+                      <Badge label={exam.record_type === 'CAP' ? 'Cấp' : 'Mạn'} tone="info" dot={false} />
                     ) : undefined
                   }
-                  onPress={() => router.push(`/doctor/exams/${exam.exam_id}`)}
+                  onPress={() => openVisit(exam.exam_id)}
                 />
               </View>
             ))}
@@ -152,18 +156,19 @@ export function ExamsListScreen() {
         )}
       </View>
 
-      <ContentModal
-        visible={createOpen}
-        title="Tạo lần khám mới"
-        onClose={() => setCreateOpen(false)}
-      >
+      <ContentModal visible={createOpen} title="Tạo lần khám mới" onClose={() => setCreateOpen(false)}>
         <View className="gap-3">
-          <TextField
-            label="Ngày khám (YYYY-MM-DD)"
-            value={examDate}
-            onChange={setExamDate}
-          />
+          <DateField maxDate={new Date()} label="Ngày khám" value={examDate} onChange={setExamDate} />
           <SwitchField label="Có sốt khi khám" value={hasFever} onChange={setHasFever} />
+          {hasFever && (
+            <TextField
+              label="Nhiệt độ (°C)"
+              keyboardType="decimal-pad"
+              value={temperature}
+              onChange={setTemperature}
+              error={temperature && !validTemperature ? 'Nhập nhiệt độ từ 30 đến 45 °C.' : undefined}
+            />
+          )}
           <TextField
             label="Tóm tắt lần khám"
             multiline
@@ -171,14 +176,10 @@ export function ExamsListScreen() {
             value={visitSummary}
             onChange={setVisitSummary}
           />
-          <TextField
-            label="Dặn dò bác sĩ"
-            multiline
-            value={instructions}
-            onChange={setInstructions}
-          />
+          <TextField label="Dặn dò bệnh nhân" multiline value={instructions} onChange={setInstructions} />
           <Button
             title="Tạo lần khám"
+            disabled={!canCreate || !examDate || !validTemperature}
             loading={createMutation.isPending}
             onPress={handleCreate}
           />

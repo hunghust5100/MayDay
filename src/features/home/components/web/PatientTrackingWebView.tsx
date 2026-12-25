@@ -157,7 +157,7 @@ export function PatientTrackingWebView({
         statusLabel: scoredToday ? 'Đã chấm hôm nay' : 'Chưa chấm hôm nay',
         statusTone: scoredToday ? 'success' : 'warning',
         progress: uas7RecordedDays / 7,
-        ctaLabel: scoredToday ? 'Xem hoặc cập nhật' : 'Chấm điểm ngay',
+        ctaLabel: scoredToday ? 'Xem hoặc cập nhật' : 'Mở nhật ký',
         onPress: onNavigateUas7,
       },
       {
@@ -287,7 +287,7 @@ export function PatientTrackingWebView({
                   onPress={onNavigateTriage}
                 />
                 <Button
-                  title="Chấm UAS7 hôm nay"
+                  title={uas7Eligibility.data?.eligible ? 'Chấm UAS7 hôm nay' : 'Mở nhật ký UAS7'}
                   size="sm"
                   leftIcon={Activity}
                   onPress={onNavigateUas7}

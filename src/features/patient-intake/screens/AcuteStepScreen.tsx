@@ -211,13 +211,17 @@ export function AcuteStepScreen() {
     if (!patientId || submitting) return;
     setSubmitting(true);
     try {
-      const recordId = await submitAcuteIntake(patientId, {
+      const { recordId, missing } = await submitAcuteIntake(patientId, {
         ...draft,
         acute: { ...draft.acute, completedSteps: nextDone },
       });
       setCreatedRecordId(recordId);
       await resetDraft();
-      toast.success('Đã hoàn tất & lưu bệnh án mày đay cấp.');
+      if (missing.length) {
+        toast.error(`Đã tạo bệnh án #${recordId}. Chưa lưu được ${missing.join(', ')}.`);
+      } else {
+        toast.success('Đã hoàn tất & lưu bệnh án mày đay cấp.');
+      }
       router.replace(`/patient/records/${recordId}`);
     } catch (error) {
       toast.error(`Chưa lưu được bệnh án: ${getErrorMessage(error)}`);
@@ -515,7 +519,7 @@ export function AcuteStepScreen() {
               <Text className="text-[15px]">
                 • Dị ứng thuốc/thức ăn:{' '}
                 {draft.risk.hasAllergyHistory === 'yes'
-                  ? draft.risk.allergyHistoryDetail || 'Có'
+                  ? [draft.risk.foodAllergyDetail, draft.risk.medicationAllergyDetail, draft.risk.allergyHistoryDetail].filter(Boolean).join(', ') || 'Có'
                   : draft.risk.hasAllergyHistory === 'no'
                     ? 'Không'
                     : 'Chưa khai báo'}

@@ -31,6 +31,7 @@ export type TriageScreening = {
 
 export type SubmitTriageRequest = {
   application_session_id?: string;
+  confirmed_emergency_call?: boolean;
   questionnaire_version?: string;
   has_breathing_difficulty: boolean;
   has_dizziness_or_chest_tightness: boolean;

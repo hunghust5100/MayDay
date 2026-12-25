@@ -29,9 +29,14 @@ export function NearestClinicsSheet({ visible, onClose }: NearestClinicsSheetPro
     <BottomSheet visible={visible} onClose={onClose} title="Cơ sở y tế gần nhất">
       <ScrollView className="max-h-[420px]" contentContainerClassName="gap-3 pb-3">
         <Text variant="caption" tone="muted" className="text-[14px]">
-          Liên hệ hoặc di chuyển đến cơ sở chuyên khoa gần bạn nhất để được bác sĩ đánh giá kịp thời.
+          Tìm theo vị trí của bạn trên bản đồ hoặc chọn chi nhánh bên dưới.
         </Text>
 
+        <Button
+          title="Tìm bệnh viện gần tôi trên bản đồ"
+          leftIcon={MapPin}
+          onPress={() => openMapsForAddress('Bệnh viện gần tôi')}
+        />
         {branchesQuery.isLoading ? (
           <Spinner className="my-6" />
         ) : branchesQuery.isError ? (

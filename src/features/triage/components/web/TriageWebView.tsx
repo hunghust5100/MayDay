@@ -46,12 +46,10 @@ export type TriageWebViewProps = {
   history: readonly TriageScreening[];
   onToggleAnswer: (fieldKey: string) => void;
   onSubmit: () => void;
-  onSubmitSafe: () => void;
   onOpenEmergencyView: () => void;
   onAckSupport: () => void;
   onWebEmergencyCall: () => void;
   onSendLocationHint: () => void;
-  onNavigateSignIn: () => void;
   onNavigateHome: () => void;
 };
 
@@ -101,12 +99,10 @@ export function TriageWebView({
   history,
   onToggleAnswer,
   onSubmit,
-  onSubmitSafe,
   onOpenEmergencyView,
   onAckSupport,
   onWebEmergencyCall,
   onSendLocationHint,
-  onNavigateSignIn,
   onNavigateHome,
 }: TriageWebViewProps) {
   const { isInDesktopShell } = useDesktopShell();
@@ -148,15 +144,6 @@ export function TriageWebView({
         </Text>
       </View>
 
-      {!isSignedIn ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={onNavigateSignIn}
-          className="rounded-btn border border-white/25 bg-white/10 px-4 py-1.5 hover:bg-white/20"
-        >
-          <Text className="font-sans-semibold text-sm text-on-primary">Tôi đã có tài khoản</Text>
-        </Pressable>
-      ) : null}
     </View>
   ) : null;
 
@@ -277,7 +264,7 @@ export function TriageWebView({
 
                 <View className="flex-row flex-wrap gap-3">
                   <Button
-                    title="Gửi vị trí cho tổng đài"
+                    title="Cách báo vị trí cho tổng đài"
                     variant="outline"
                     leftIcon={MapPin}
                     onPress={onSendLocationHint}
@@ -309,7 +296,7 @@ export function TriageWebView({
                       {emergencyPhone}
                     </Text>
                     <Text tone="inverse" align="center" className="text-[15.5px] leading-[23px] opacity-95">
-                      Cấp cứu ngoại viện. Nhấn nút bên dưới để ghi nhận yêu cầu khẩn cấp và hiển thị số quay trên điện thoại.
+                      Nhấn “Gọi 115” để mở trình gọi điện.
                     </Text>
                   </View>
 
@@ -326,7 +313,7 @@ export function TriageWebView({
                   </Pressable>
 
                   <Text tone="inverse" align="center" className="text-[13.5px] leading-[19px] opacity-85">
-                    Trình duyệt máy tính không có trình quay số di động — nút trên sẽ mở hộp thoại số lớn và sao chép nhanh.
+                    Nếu máy tính không hỗ trợ gọi, hãy dùng điện thoại quay số 115.
                   </Text>
                 </View>
               </View>
@@ -427,32 +414,13 @@ export function TriageWebView({
 
               <View className="flex-row flex-wrap items-center gap-3 pt-2">
                 <Button
-                  title="Xác nhận"
+                  title={selectedCount ? 'Xác nhận dấu hiệu' : 'Tôi không có dấu hiệu nào'}
                   variant={selectedCount > 0 ? 'danger' : 'primary'}
                   loading={submitting}
                   onPress={onSubmit}
                   className="min-h-[50px] min-w-[200px] flex-1"
                 />
-                <Button
-                  title="Tôi không có dấu hiệu nào"
-                  variant="outline"
-                  disabled={submitting}
-                  onPress={onSubmitSafe}
-                  className="min-h-[50px] min-w-[220px] flex-1"
-                />
               </View>
-
-              {!isSignedIn ? (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={onNavigateSignIn}
-                  className="items-center py-1 active:opacity-75"
-                >
-                  <Text weight="semibold" tone="primary" className="text-[15px]">
-                    Tôi đã có tài khoản — Đăng nhập
-                  </Text>
-                </Pressable>
-              ) : null}
             </Card>
 
             {isSignedIn && history.length > 0 ? (
@@ -510,13 +478,13 @@ export function TriageWebView({
 
           <View className="rounded-input bg-surface-2 px-4 py-3.5">
             <Text align="center" weight="semibold" className="text-[15.5px] leading-[22px]">
-              Bạn có muốn xem hướng dẫn sơ cứu và gọi cấp cứu ngay bây giờ không?
+              Bạn có thể mở trình gọi điện ở bước tiếp theo.
             </Text>
           </View>
 
           <View className="gap-2.5">
             <Button
-              title={`GỌI CẤP CỨU ${emergencyPhone}`}
+              title="Xem hướng dẫn cấp cứu"
               variant="danger"
               leftIcon={PhoneCall}
               fullWidth
@@ -538,7 +506,7 @@ export function TriageWebView({
         visible={callDialogOpen}
         onClose={() => setCallDialogOpen(false)}
         title="Gọi cấp cứu khẩn cấp"
-        subtitle="Đã ghi nhận yêu cầu gọi khẩn cấp trên hệ thống."
+        subtitle="Nếu trình gọi không mở, hãy gọi 115 trực tiếp trên điện thoại."
         size="sm"
         footer={
           <>
@@ -549,7 +517,7 @@ export function TriageWebView({
               onPress={() => setCallDialogOpen(false)}
             />
             <Button
-              title={`Mở trình gọi (tel:${emergencyPhone})`}
+              title="Mở lại trình gọi"
               variant="outline"
               size="sm"
               onPress={() => {

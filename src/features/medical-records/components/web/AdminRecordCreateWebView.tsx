@@ -54,8 +54,7 @@ export type AdminRecordCreateWebViewProps = {
   onChangeReferralDiagnosis: (value: string) => void;
   onsetWeeks: number | null;
   onChangeOnsetWeeks: (value: number | null) => void;
-  familyHistory: string;
-  onChangeFamilyHistory: (value: string) => void;
+  familyHistoryField: ReactNode;
   treatedBefore: boolean;
   onChangeTreatedBefore: (value: boolean) => void;
   showFooter: boolean;
@@ -100,8 +99,7 @@ export function AdminRecordCreateWebView({
   onChangeReferralDiagnosis,
   onsetWeeks,
   onChangeOnsetWeeks,
-  familyHistory,
-  onChangeFamilyHistory,
+  familyHistoryField,
   treatedBefore,
   onChangeTreatedBefore,
   showFooter,
@@ -286,12 +284,7 @@ export function AdminRecordCreateWebView({
                         />
                       </View>
                       <View className="min-w-0 flex-1">
-                        <TextField
-                          label="Tiền sử gia đình"
-                          placeholder="VD: Không có / Mẹ bị viêm da cơ địa"
-                          value={familyHistory}
-                          onChange={onChangeFamilyHistory}
-                        />
+                        {familyHistoryField}
                       </View>
                     </View>
 

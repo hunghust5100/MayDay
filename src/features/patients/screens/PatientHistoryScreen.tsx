@@ -36,6 +36,7 @@ export function PatientHistoryScreen() {
   const infoRows = patient
     ? (
         [
+          ['Mã HIS', patient.his_code],
           ['Số điện thoại', formatPhone(patient.phone)],
           ['Giới tính', genderLabel(patient.gender)],
           ['Năm sinh', patient.year_of_birth],
@@ -54,31 +55,77 @@ export function PatientHistoryScreen() {
       ).filter(([, value]) => value != null && value !== '')
     : [];
 
-  const historyHeader = infoRows.length > 0 ? (
-    <View className="gap-3">
-      <Button
-        title={showProfile ? 'Thu gọn thông tin bệnh nhân' : 'Xem thông tin bệnh nhân'}
-        variant="soft"
-        accessibilityState={{ expanded: showProfile }}
-        onPress={() => setShowProfile(!showProfile)}
-      />
-      {showProfile && (
-        <Card className="py-1">
-          {infoRows.map(([label, value], index) => (
-            <View key={label}>
-              {index > 0 && <Divider />}
-              <InfoRow label={label} value={value} layout={label === 'Địa chỉ' ? 'stacked' : 'inline'} />
+  const current = patient?.current_record;
+  const latest = current?.latest_exam;
+  const historyHeader =
+    infoRows.length > 0 || current ? (
+      <View className="gap-3">
+        {current && (
+          <Card className="gap-2">
+            <InfoRow label="Bệnh án hiện tại" value={'#' + current.record_id} />
+            {current.initial_clinic_diagnosis && (
+              <InfoRow label="Chẩn đoán ban đầu" value={current.initial_clinic_diagnosis} />
+            )}
+            {current.primary_diagnosis && (
+              <InfoRow label="Chẩn đoán chính" value={current.primary_diagnosis} />
+            )}
+            {latest?.follow_up_diagnosis && (
+              <InfoRow label="Chẩn đoán tái khám" value={latest.follow_up_diagnosis} />
+            )}
+            {current.latest_uas7?.latest_score != null && (
+              <InfoRow label="UAS7" value={String(current.latest_uas7.latest_score)} />
+            )}
+            {current.latest_uct?.uct_score != null && (
+              <InfoRow label="UCT" value={String(current.latest_uct.uct_score)} />
+            )}
+            <View className="flex-row flex-wrap gap-2">
+              <Button
+                size="sm"
+                title="Hồ sơ và tự khai"
+                onPress={() =>
+                  router.push({ pathname: '/doctor/records/[id]', params: { id: String(current.record_id) } })
+                }
+              />
+              {latest && (
+                <Button
+                  size="sm"
+                  variant="soft"
+                  title={
+                    'Lần ' +
+                    latest.visit_number +
+                    (latest.exam_date ? ' · ' + formatDate(latest.exam_date) : '')
+                  }
+                  onPress={() =>
+                    router.push({
+                      pathname: '/doctor/exams/consultation',
+                      params: { examId: String(latest.exam_id) },
+                    })
+                  }
+                />
+              )}
             </View>
-          ))}
-        </Card>
-      )}
-    </View>
-  ) : undefined;
+          </Card>
+        )}
+        <Button
+          title={showProfile ? 'Thu gọn thông tin bệnh nhân' : 'Xem thông tin bệnh nhân'}
+          variant="soft"
+          accessibilityState={{ expanded: showProfile }}
+          onPress={() => setShowProfile(!showProfile)}
+        />
+        {showProfile && (
+          <Card className="py-1">
+            {infoRows.map(([label, value], index) => (
+              <View key={label}>
+                {index > 0 && <Divider />}
+                <InfoRow label={label} value={value} layout={label === 'Địa chỉ' ? 'stacked' : 'inline'} />
+              </View>
+            ))}
+          </Card>
+        )}
+      </View>
+    ) : undefined;
   return (
-    <Screen
-      scroll={false}
-      header={<AppHeader title={patientName ?? `Bệnh nhân #${id}`} onBack={back} />}
-    >
+    <Screen scroll={false} header={<AppHeader title={patientName ?? `Bệnh nhân #${id}`} onBack={back} />}>
       <RecordList
         patientId={patientIdNum}
         group="doctor"

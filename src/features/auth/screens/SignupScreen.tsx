@@ -1,11 +1,11 @@
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { Lock, UserRound } from 'lucide-react-native';
 import { useRef } from 'react';
 import { View, type TextInputInstance } from 'react-native';
 
 import { applyFieldErrors } from '@/core/api';
 import { setPostAuthRedirect } from '@/core/auth';
-import { usePatientIntake } from '@/features/patient-intake';
+import { canRegisterPatient, saveRegisteredIdentity, usePatientIntake } from '@/features/patient-intake';
 import { GENDER_OPTIONS } from '@/shared/constants';
 import {
   FormField,
@@ -17,7 +17,7 @@ import {
   useZodForm,
 } from '@/shared/form';
 import { useLayoutMode, useUnsavedChangesGuard } from '@/shared/hooks';
-import { Badge, Button, Text, toast } from '@/shared/ui';
+import { Button, toast } from '@/shared/ui';
 
 import { AuthScaffold } from '../components/AuthScaffold';
 import { TextLink } from '../components/TextLink';
@@ -32,7 +32,7 @@ export function SignupScreen() {
   const backToLogin = useBackToLogin();
   const signup = useSignup();
   const login = useLogin();
-  const { draft, patchIdentity } = usePatientIntake();
+  const { draft, hydrated } = usePatientIntake();
   const phoneRef = useRef<TextInputInstance>(null);
   const usernameRef = useRef<TextInputInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
@@ -63,15 +63,16 @@ export function SignupScreen() {
         onSuccess: async (user) => {
           allowExit();
           const phone = user.phone_number ?? user.phone ?? values.phone_number;
-          patchIdentity({
-            visitMode: 'first_time',
+          await saveRegisteredIdentity(user.user_id, {
+            ...draft.identity,
+            hisPatientCode: draft.identity.visitMode === 'with_his' ? draft.identity.hisPatientCode.trim() : '',
             fullName: values.full_name,
             phoneNumber: phone,
             gender: gender === 'Nam' || gender === 'Nu' ? gender : null,
             yearOfBirth: year_of_birth ?? null,
-          });
+          }).catch(() => toast.info('Không lưu được bản nháp trên thiết bị.'));
           // Tự động đăng nhập ngay sau Sign-up để chuyển thẳng sang Màn 1.2 Thông tin định danh.
-          setPostAuthRedirect('/patient/intake/identity-confirm');
+          setPostAuthRedirect('/patient/intake/identity-confirm', user.user_id);
           try {
             await login.mutateAsync({
               login_identifier: phone,
@@ -79,9 +80,7 @@ export function SignupScreen() {
               remember: true,
             });
             toast.success('Đã tạo tài khoản. Vui lòng hoàn tất thông tin định danh.');
-            router.replace('/patient/intake/identity-confirm');
           } catch {
-            setPostAuthRedirect(null);
             toast.success('Đăng ký thành công. Mời bạn đăng nhập để tiếp tục.');
             backToLogin(phone);
           }
@@ -95,6 +94,11 @@ export function SignupScreen() {
       },
     );
   });
+
+  if (!hydrated) return null;
+  if (!canRegisterPatient(draft.identity)) {
+    return <Redirect href="/(auth)/identify" />;
+  }
 
   if (isDesktopWeb) {
     return (
@@ -113,23 +117,11 @@ export function SignupScreen() {
   return (
     <AuthScaffold
       title="Tạo tài khoản"
-      subtitle={
-        draft.identity.hisPatientCode
-          ? `Liên kết mã HIS: ${draft.identity.hisPatientCode}`
-          : undefined
-      }
+      subtitle={draft.identity.hisPatientCode ? `Mã HIS: ${draft.identity.hisPatientCode}` : undefined}
       onBack={() => (router.canGoBack() ? router.back() : backToLogin())}
       footer={<TextLink prompt="Đã có tài khoản?" label="Đăng nhập" onPress={() => backToLogin()} />}
     >
       <View className="gap-3 roomy:gap-[18px]">
-        {draft.identity.hisPatientCode ? (
-          <View className="flex-row items-center justify-between rounded-input bg-primary-soft px-3 py-2">
-            <Text variant="caption" tone="primary" weight="semibold">
-              Mã bệnh nhân HIS đã nhập
-            </Text>
-            <Badge label={draft.identity.hisPatientCode} tone="primary" dot={false} />
-          </View>
-        ) : null}
         <FormField
           control={form.control}
           name="full_name"

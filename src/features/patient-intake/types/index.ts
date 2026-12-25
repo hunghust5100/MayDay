@@ -10,7 +10,7 @@ export type TimingRelation = 'before' | 'concurrent' | 'after' | 'none';
 export type ChronicSubgroup = 'csu' | 'cindu' | 'csu_cindu' | 'angioedema_only';
 
 export type IntakeIdentityData = {
-  visitMode: 'first_time' | 'returning' | null;
+  visitMode: 'first_time' | 'with_his' | 'returning' | null;
   hisPatientCode: string;
   fullName: string;
   yearOfBirth: number | null;
@@ -29,12 +29,16 @@ export type IntakeClassifyData = {
   branch: IntakeBranch | null;
 };
 
+export type SuspectKey = 'food' | 'medication' | 'insect' | 'other';
+
 export type AllergenSuspect = {
   food: string;
   medication: string;
   insect: string;
   other: string;
-  previousSimilarReaction: YesNoUnknown | null;
+  /** Older drafts stored one answer for all suspected triggers. */
+  previousSimilarReaction?: YesNoUnknown | null;
+  reactions?: Partial<Record<SuspectKey, YesNoUnknown>>;
 };
 
 export type IntakeRiskScreenData = {
@@ -42,6 +46,8 @@ export type IntakeRiskScreenData = {
   allergen: AllergenSuspect;
   hasAllergyHistory: YesNoUnknown | null;
   allergyHistoryDetail: string;
+  foodAllergyDetail?: string;
+  medicationAllergyDetail?: string;
   hasAnaphylaxisHistory: YesNoUnknown | null;
   anaphylaxisHistoryDetail: string;
   comorbidities: string[];
@@ -146,6 +152,11 @@ export type ChronicBranchData = {
   b7Autoimmune: YesNoUnknown | null;
   b7Allergy: YesNoUnknown | null;
   b7AllergyDetail: string;
+  b7FoodAllergyDetail?: string;
+  b7MedicationAllergyDetail?: string;
+  b7ThyroidDetail?: string;
+  b7AutoimmuneDetail?: string;
+  b7ChronicInfectionDetail?: string;
   b7Anaphylaxis: YesNoUnknown | null;
   b7AnaphylaxisDetail: string;
   b7ChronicInfection: YesNoUnknown | null;

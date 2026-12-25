@@ -31,6 +31,7 @@ export type StopMedicationInfo = {
 };
 
 export type Prescription = {
+  exam_id?: number;
   id: number;
   medical_record_id: number;
   doctor_id?: number;
@@ -46,6 +47,7 @@ export type Prescription = {
 };
 
 export type CreatePrescriptionPayload = {
+  exam_id?: number;
   medical_record_id: number;
   prescribed_date?: string;
   prescription_status?: string;

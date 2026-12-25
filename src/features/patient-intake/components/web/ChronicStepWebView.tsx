@@ -16,6 +16,7 @@ import {
 } from '@/shared/ui';
 import { cn } from '@/shared/utils';
 
+import { HistoryDetails, TriggerRecap } from '../IntakeHistoryFields';
 import { DynamicCardList } from '../DynamicCardList';
 import { SelectableOptionCard } from '../SelectableOptionCard';
 import type {
@@ -624,6 +625,7 @@ export function ChronicStepWebView({
 
             {b3Sub === 2 && (
               <View className="gap-4">
+                <TriggerRecap />
                 <Text variant="h2" className="text-[20px]">
                   Sẩn phù thường xuất hiện trong hoàn cảnh nào?
                 </Text>
@@ -986,6 +988,7 @@ export function ChronicStepWebView({
 
             {b4Sub === 1 && (
               <View className="gap-4">
+                <TriggerRecap />
                 <Text variant="h2" className="text-[20px]">
                   Phù mạch xuất hiện trong hoàn cảnh nào?
                 </Text>
@@ -1561,17 +1564,13 @@ export function ChronicStepWebView({
                   key: 'b7Allergy',
                   label: 'Tiền sử dị ứng thuốc / thức ăn',
                   prefill: true,
-                  hint: chronic.b7AllergyDetail
-                    ? `Đã lấy từ Bước 3: ${chronic.b7AllergyDetail}`
-                    : 'Đã lấy từ Bước 3 — chỉ cần xác nhận',
+                  hint: 'Kiểm tra và chỉnh sửa nếu cần.',
                 },
                 {
                   key: 'b7Anaphylaxis',
                   label: 'Đã từng bị phản vệ',
                   prefill: true,
-                  hint: chronic.b7AnaphylaxisDetail
-                    ? `Đã lấy từ Bước 3: ${chronic.b7AnaphylaxisDetail}`
-                    : 'Đã lấy từ Bước 3 — chỉ cần xác nhận',
+                  hint: 'Kiểm tra và chỉnh sửa nếu cần.',
                 },
                 {
                   key: 'b7ChronicInfection',
@@ -1612,6 +1611,7 @@ export function ChronicStepWebView({
               </Card>
             ))}
 
+            <HistoryDetails />
             {chronic.b7OtherDisease === 'yes' ? (
               <TextField
                 label="Ghi rõ bệnh lý khác"

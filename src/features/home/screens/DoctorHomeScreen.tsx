@@ -43,10 +43,10 @@ export function DoctorHomeScreen() {
         <View className="min-w-0 lg:flex-1">
           <ActionBanner
             icon={Inbox}
-            title="Bệnh án chờ tiếp nhận"
-            description="Xem các bệnh án mới."
-            actionLabel="Xem bệnh án chờ"
-            onPress={() => router.push({ pathname: '/doctor/records', params: { status: 'pending' } })}
+            title="Khám mới và tái khám"
+            description="Tìm bệnh nhân, xem phiếu tự khai và lịch sử khám."
+            actionLabel="Danh sách bệnh nhân"
+            onPress={() => router.push('/doctor/patients')}
           />
         </View>
         <View className="min-w-0 lg:flex-1">
@@ -58,7 +58,7 @@ export function DoctorHomeScreen() {
                 icon: ClipboardList,
                 onPress: () => router.push({ pathname: '/doctor/records', params: { status: 'all' } }),
               },
-              { label: 'Tìm bệnh nhân', icon: Search, onPress: () => router.push('/doctor/patients') },
+              { label: 'Chờ tiếp nhận', icon: Search, onPress: () => router.push({pathname:'/doctor/records',params:{status:'pending'}}) },
               { label: 'Thêm bệnh nhân', icon: UserPlus, onPress: () => router.push('/doctor/patients/new') },
               { label: 'Lần khám', icon: Stethoscope, onPress: () => router.push('/doctor/exams') },
               { label: 'Kê đơn thuốc', icon: Pill, onPress: () => router.push('/doctor/prescriptions') },

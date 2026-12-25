@@ -1,3 +1,4 @@
+import { classificationSteps } from '../../utils/intakeSteps';
 import { ArrowRight, Camera, CheckCircle2 } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 
@@ -54,12 +55,7 @@ export function ClassifyStepWebView({
   onNext,
   onNavigateHome,
 }: ClassifyStepWebViewProps) {
-  const stepMeta =
-    subStep === 1
-      ? { label: 'BƯỚC 2/4 · LOẠI TỔN THƯƠNG', progress: 0.45, refTag: undefined }
-      : subStep === 2
-        ? { label: 'BƯỚC 2/4 · ẢNH TỔN THƯƠNG', progress: 0.55, refTag: 'Dùng lại Bước 3' }
-        : { label: 'BƯỚC 2/4 · PHÂN NHÁNH 6 TUẦN', progress: 0.65, refTag: 'APP' };
+  const stepMeta = classificationSteps[subStep];
 
   const wizardSteps: IntakeWizardStepItem[] = [
     {
@@ -103,7 +99,6 @@ export function ClassifyStepWebView({
             : 'Trả lời 2 câu ngắn để hệ thống tự động đưa bạn vào nhánh Cấp (< 6 tuần) hoặc Mạn (≥ 6 tuần).'
       }
       stepLabel={stepMeta.label}
-      refTag={stepMeta.refTag}
       progress={stepMeta.progress}
       steps={wizardSteps}
       contentMaxWidth={840}

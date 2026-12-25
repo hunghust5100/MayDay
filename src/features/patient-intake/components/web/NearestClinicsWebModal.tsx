@@ -24,8 +24,8 @@ function openGoogleMapsByAddress(branchName: string, address?: string | null) {
   const query = encodeURIComponent([branchName, address].filter(Boolean).join(', '));
   const url = `https://www.google.com/maps/search/?api=1&query=${query}`;
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    const opened = window.open(url, '_blank', 'noopener,noreferrer');
-    if (opened) return;
+    window.open(url, '_blank', 'noopener,noreferrer');
+    return;
   }
   void Linking.openURL(url).catch(() => {
     toast.error('Không mở được Google Maps.');
@@ -56,6 +56,11 @@ export function NearestClinicsWebModal({ visible, onClose }: NearestClinicsWebMo
       footer={<Button title="Đóng" variant="outline" size="sm" onPress={onClose} />}
     >
       <View className="gap-4">
+        <Button
+          title="Tìm bệnh viện gần tôi trên bản đồ"
+          leftIcon={MapPin}
+          onPress={() => openGoogleMapsByAddress('Bệnh viện gần tôi')}
+        />
         {branchesQuery.isLoading ? (
           <View className="items-center py-8">
             <Spinner />

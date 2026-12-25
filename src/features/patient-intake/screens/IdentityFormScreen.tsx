@@ -1,13 +1,15 @@
 import { useRouter } from 'expo-router';
 import { Info } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
-import { OCCUPATION_OPTIONS, useProfile, useUpdateProfile, type PatientProfile } from '@/features/profile';
-import { NumberField, RadioGroup, SelectField, TextField } from '@/shared/form';
+import { consumePostAuthRedirect } from '@/core/auth';
+import { OCCUPATION_OPTIONS, useProfile, useUpdateProfile, type PatientProfile, type UpdateProfileRequest } from '@/features/profile';
+import { NumberField, RadioGroup, rules, SelectField, TextField } from '@/shared/form';
 import { useLayoutMode } from '@/shared/hooks';
-import { Button, Card, Icon, Screen, Spinner, Text, toast } from '@/shared/ui';
+import { Button, Card, ErrorState, Icon, Screen, Spinner, Text, toast } from '@/shared/ui';
+import { normalizePhone } from '@/shared/utils';
 
 import { StepProgressHeader } from '../components/StepProgressHeader';
 import {
@@ -21,60 +23,74 @@ const GENDER_CHOICES = [
   { value: 'Nu' as const, label: 'Nữ' },
 ];
 
-function IdentityFormBody({ profile }: { profile: PatientProfile | null }) {
+function IdentityFormBody({ profile }: { profile: PatientProfile }) {
   const router = useRouter();
   const { isDesktopWeb } = useLayoutMode();
   const { draft, lastSavedAt, patchIdentity, setLastRoute } = usePatientIntake();
   const updateProfile = useUpdateProfile();
 
-  const [fullName, setFullName] = useState(
-    () => draft.identity.fullName || profile?.full_name || '',
-  );
-  const [yearOfBirth, setYearOfBirth] = useState<number | null>(
-    () => draft.identity.yearOfBirth ?? profile?.year_of_birth ?? null,
-  );
+  const [fullName, setFullName] = useState(profile.full_name || draft.identity.fullName);
+  const [yearOfBirth, setYearOfBirth] = useState(profile.year_of_birth ?? draft.identity.yearOfBirth);
   const [gender, setGender] = useState<'Nam' | 'Nu' | null>(
-    () =>
-      draft.identity.gender ??
-      (profile?.gender === 'Nam' || profile?.gender === 'Nu' ? profile.gender : null),
+    profile.gender === 'Nam' || profile.gender === 'Nu' ? profile.gender : draft.identity.gender,
   );
-  const [phoneNumber, setPhoneNumber] = useState(
-    () => draft.identity.phoneNumber || profile?.phone || '',
-  );
+  const [phoneNumber, setPhoneNumber] = useState(profile.phone || draft.identity.phoneNumber);
   const [heightCm, setHeightCm] = useState<number | null>(() => draft.identity.heightCm);
   const [weightKg, setWeightKg] = useState<number | null>(() => draft.identity.weightKg);
-  const [occupation, setOccupation] = useState(
-    () => draft.identity.occupation || profile?.career || '',
-  );
+  const [occupation, setOccupation] = useState(profile.career ?? draft.identity.occupation);
 
   const handleSaveAndContinue = async () => {
+    if (draft.identity.visitMode === 'with_his' && !draft.identity.hisPatientCode.trim()) {
+      toast.error('Vui lòng nhập mã bệnh nhân HIS.');
+      return;
+    }
     if (!fullName.trim()) {
       toast.error('Vui lòng nhập họ và tên.');
       return;
     }
 
+    // API chỉ trả năm sinh. Không gửi lại ngày 01/01 nếu bệnh nhân không đổi năm.
+    const changes: UpdateProfileRequest = {};
+    if (fullName.trim() !== profile.full_name) changes.full_name = fullName.trim();
+    if (yearOfBirth !== profile.year_of_birth) {
+      const result = rules.yearOfBirth().safeParse(yearOfBirth);
+      if (!result.success) {
+        toast.error(result.error.issues[0].message);
+        return;
+      }
+      changes.year_of_birth = result.data;
+    }
+    if (gender && gender !== profile.gender) changes.gender = gender;
+    const phone = normalizePhone(phoneNumber);
+    if (phone !== normalizePhone(profile.phone ?? '')) {
+      const result = rules.phone().safeParse(phone);
+      if (!result.success) {
+        toast.error(result.error.issues[0].message);
+        return;
+      }
+      changes.phone = phone;
+    }
+    if (occupation && occupation !== profile.career) changes.career = occupation;
+
+    if (Object.keys(changes).length) {
+      try {
+        await updateProfile.mutateAsync(changes);
+      } catch (error) {
+        toast.error(`Chưa lưu được hồ sơ. ${getErrorMessage(error)}`);
+        return;
+      }
+    }
+
     patchIdentity({
+      hisPatientCode: draft.identity.hisPatientCode.trim(),
       fullName: fullName.trim(),
       yearOfBirth,
       gender,
-      phoneNumber: phoneNumber.trim(),
+      phoneNumber: phone,
       heightCm,
       weightKg,
       occupation,
     });
-
-    try {
-      await updateProfile.mutateAsync({
-        full_name: fullName.trim(),
-        year_of_birth: yearOfBirth ?? undefined,
-        gender: gender ?? undefined,
-        career: occupation || undefined,
-      });
-    } catch (error) {
-      toast.error(`Chưa đồng bộ được hồ sơ lên máy chủ: ${getErrorMessage(error)}`);
-      return;
-    }
-
     setLastRoute('/patient/intake/classify');
     toast.success('Đã lưu thông tin định danh.');
     router.replace('/patient/intake/classify');
@@ -83,6 +99,7 @@ function IdentityFormBody({ profile }: { profile: PatientProfile | null }) {
   if (isDesktopWeb) {
     return (
       <IdentityFormWebView
+        showHisCode={draft.identity.visitMode === 'with_his' || !!draft.identity.hisPatientCode}
         hisPatientCode={draft.identity.hisPatientCode}
         onChangeHisCode={(hisPatientCode) => patchIdentity({ hisPatientCode })}
         fullName={fullName}
@@ -112,9 +129,9 @@ function IdentityFormBody({ profile }: { profile: PatientProfile | null }) {
     <Screen
       header={
         <StepProgressHeader
-          stepLabel="THÔNG TIN HÀNH CHÍNH"
+          stepLabel="BƯỚC 1/4 · ĐỊNH DANH"
           progress={0.25}
-          refTag="BA MẠN · A1"
+          savedLabel={null}
           onBack={() => (router.canGoBack() ? router.back() : router.replace('/patient'))}
         />
       }
@@ -142,14 +159,15 @@ function IdentityFormBody({ profile }: { profile: PatientProfile | null }) {
             Thông tin định danh bệnh nhân
           </Text>
           <Text tone="muted" className="text-[15px]">
-            Kiểm tra và bổ sung nhanh các thông tin cơ bản trước khi khai báo triệu chứng.
+            Kiểm tra thông tin trước khi chuyển sang bước 2 để mô tả tổn thương.
           </Text>
         </View>
 
         <Card padding="lg" className="gap-4">
-          {draft.identity.hisPatientCode ? (
+          {draft.identity.visitMode === 'with_his' || draft.identity.hisPatientCode ? (
             <TextField
               label="Mã bệnh nhân HIS"
+              required={draft.identity.visitMode === 'with_his'}
               value={draft.identity.hisPatientCode}
               onChange={(hisPatientCode) => patchIdentity({ hisPatientCode })}
               placeholder="VD: DL-2026-01234"
@@ -228,7 +246,7 @@ function IdentityFormBody({ profile }: { profile: PatientProfile | null }) {
               <Icon as={Info} size={16} color="primary" />
             </View>
             <Text variant="caption" tone="muted" className="flex-1 text-[14px] leading-[20px]">
-              Dân tộc, địa chỉ, BHYT, người nhà… lấy tự động từ hệ thống HIS — không hỏi lại.
+              Mã HIS, chiều cao và cân nặng chỉ lưu trong bản nháp trên thiết bị này.
             </Text>
           </View>
         </Card>
@@ -241,18 +259,31 @@ function IdentityFormBody({ profile }: { profile: PatientProfile | null }) {
 export function IdentityFormScreen() {
   const router = useRouter();
   const { isDesktopWeb } = useLayoutMode();
-  const { data: profile, isLoading } = useProfile();
+  const { data: profile, isLoading, refetch } = useProfile();
 
-  if (isLoading && !profile) {
+  // Chỉ xóa đích đăng ký khi màn đích đã thực sự gắn vào cây điều hướng.
+  useEffect(() => {
+    consumePostAuthRedirect();
+  }, []);
+  const { hydrated } = usePatientIntake();
+  if (!hydrated || (isLoading && !profile)) {
     if (isDesktopWeb) {
       return <IdentityFormLoadingWebView onNavigateHome={() => router.replace('/patient')} />;
     }
     return (
-      <Screen header={<StepProgressHeader stepLabel="THÔNG TIN HÀNH CHÍNH" progress={0.25} />}>
+      <Screen header={<StepProgressHeader stepLabel="BƯỚC 1/4 · ĐỊNH DANH" progress={0.25} />}>
         <Spinner className="mt-10" />
       </Screen>
     );
   }
 
-  return <IdentityFormBody profile={profile ?? null} />;
+  if (!profile) {
+    return (
+      <Screen header={<StepProgressHeader stepLabel="BƯỚC 1/4 · ĐỊNH DANH" progress={0.25}
+        savedLabel={null} onBack={() => router.canGoBack() ? router.back() : router.replace('/patient')} />}>
+        <ErrorState title="Chưa tải được hồ sơ" onRetry={() => void refetch()} />
+      </Screen>
+    );
+  }
+  return <IdentityFormBody key={profile.user_id} profile={profile} />;
 }

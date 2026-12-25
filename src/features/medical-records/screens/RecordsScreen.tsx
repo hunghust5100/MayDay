@@ -1,8 +1,8 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { Plus } from 'lucide-react-native';
 
 import { canCreatePatient, useSession, getRoleGroup } from '@/core/auth';
-import { usePatientIntake } from '@/features/patient-intake';
+import { INTAKE_START, usePatientIntake } from '@/features/patient-intake';
 import { useLayoutMode } from '@/shared/hooks';
 import { AppHeader, Button, Screen, ScreenTitle } from '@/shared/ui';
 import { MEDICAL_RECORD_STATUS } from '@/shared/constants';
@@ -37,14 +37,12 @@ export function RecordsScreen() {
     return (
       <PatientRecordsWebView
         patientId={user.person_id ?? user.user_id}
-        hasResumeDraft={hasResumeDraft}
         onNavigateHome={() => router.navigate('/patient')}
-        onStartIntake={() =>
-          router.push(
-            (hasResumeDraft && draft.lastRoute
-              ? draft.lastRoute
-              : '/patient/intake/classify') as never,
-          )
+        onStartIntake={() => router.push(INTAKE_START)}
+        onResumeIntake={
+          hasResumeDraft && draft.lastRoute
+            ? () => router.push(draft.lastRoute as Href)
+            : undefined
         }
         onCreateDirect={() => router.push('/patient/records/new')}
         onOpenRecord={(recordId) => router.push(`/patient/records/${recordId}`)}
@@ -78,7 +76,7 @@ export function RecordsScreen() {
               onPress={() =>
                 router.push(
                   group === 'patient'
-                    ? '/patient/records/new'
+                    ? INTAKE_START
                     : group === 'admin'
                       ? '/admin/records/new'
                       : '/doctor/patients',

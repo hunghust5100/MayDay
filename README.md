@@ -19,6 +19,17 @@
 
 ---
 
+### Phòng khám trên mobile và web
+
+Đăng nhập bằng tài khoản bác sĩ rồi chọn **Bệnh nhân**. Khi chưa tìm kiếm, app nhóm các bệnh án trên từng trang theo lịch sử khám. **Khám mới** là bệnh án chưa có lần khám, **Tái khám** là bệnh án đã có lần khám. Một bệnh nhân có thể có nhiều bệnh án. Nếu tải lịch sử thất bại, chọn **Thử lại**. Nhập tên hoặc số điện thoại để tìm bệnh nhân và xem hồ sơ tự khai.
+
+1. Mở một bệnh án, chọn **Khám mới và tái khám**. Mở lần khám cũ hoặc tạo lần khám mới.
+2. Trong **Hành chính**, kiểm tra mã HIS, BHYT và chẩn đoán trước đó. Với bệnh án mạn, dùng **Chuyên môn** để xem nhật ký tự khai, nhập điểm, tiền sử, khám thực thể, xét nghiệm và chẩn đoán. Sinh hiệu, tổn thương, test kích thích và kê đơn có màn lưu riêng.
+3. **Lưu nháp** giữ các mục đang sửa trong phiếu khám theo tài khoản và lần khám trên thiết bị. Web dùng `sessionStorage` của tab hiện tại, mobile dùng SecureStore. **Lưu mục này vào hồ sơ** gửi riêng mục đang mở qua API. Kiểm tra các mục có dấu • trước khi chốt bệnh án.
+4. Vào **Tái khám** để xem lịch sử và nhập ngày hẹn, tóm tắt, dặn dò. **Ảnh** liên kết đến kho ảnh của bệnh án và phiếu tự khai.
+
+Expo Go, Android và iOS gọi API nhóm tại `http://160.191.46.107:8090/api/v1`. Web dùng `EXPO_PUBLIC_WEB_API_URL=/api/v1` để Metro chuyển tiếp yêu cầu đến cùng server nhóm khi truy cập bằng IP Wi-Fi. Khi triển khai web tĩnh, cấu hình reverse proxy cho đường dẫn này tới server nhóm. Chỉ dùng dữ liệu thử nghiệm khi API còn chạy HTTP. Kiểm tra phép tính và điều kiện nhập bằng `node --test scripts/doctor-clinical.test.mjs` trên Node 24.
+
 ## 1. Yêu cầu môi trường
 
 - **Node.js** LTS v18 trở lên (kèm npm)
@@ -44,7 +55,7 @@ npm install
 
 Thêm thư viện mới luôn dùng `npx expo install <package>` để chọn phiên bản tương thích với SDK.
 
-Cấu hình địa chỉ API: sao chép `.env.example` thành `.env` rồi sửa `EXPO_PUBLIC_API_URL` (mặc định trỏ thẳng về server Swagger live; khi chạy với backend local trên điện thoại thật thì dùng IP LAN của máy chạy backend, không dùng `localhost`). Sửa `.env` xong phải khởi động lại `npx expo start`.
+Sao chép `.env.example` thành `.env` và giữ nguyên địa chỉ API nhóm. Khởi động lại `npx expo start` sau khi đổi cấu hình. Không cần chạy backend trên máy cá nhân.
 
 ```bash
 cp .env.example .env

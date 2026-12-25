@@ -16,7 +16,7 @@ import { View } from 'react-native';
 import { useSession } from '@/core/auth';
 import { useExamsList } from '@/features/exams';
 import { useRecords } from '@/features/medical-records';
-import { usePatientIntake } from '@/features/patient-intake';
+import { INTAKE_START, usePatientIntake } from '@/features/patient-intake';
 import { useLayoutMode } from '@/shared/hooks';
 import {
   Badge,
@@ -80,7 +80,7 @@ export function PatientHomeScreen() {
         draftLastRoute={draft.lastRoute}
         onResetDraft={() => void resetDraft()}
         onResumeDraft={(route) => router.push(route as Href)}
-        onStartIntake={() => router.push('/patient/intake/classify' as Href)}
+        onStartIntake={() => router.push(INTAKE_START)}
         onNavigateTriage={() => router.push('/patient/triage')}
         onNavigateFollowUp={(recordId) =>
           router.push(
@@ -210,13 +210,15 @@ export function PatientHomeScreen() {
             </Card>
           )}
 
-          <ActionBanner
-            icon={Activity}
-            title="Chấm điểm UAS7 hôm nay"
-            description="Ghi điểm ngứa & nốt sẩn trên dải 7 ngày, hỗ trợ điền bù hôm qua."
-            actionLabel="Chấm điểm ngay"
-            onPress={() => router.push('/patient/uas7')}
-          />
+          {latest && (
+            <ActionBanner
+              icon={Activity}
+              title="Nhật ký UAS7"
+              description="Theo dõi mức độ ngứa và nốt sẩn trong 7 ngày."
+              actionLabel="Mở nhật ký"
+              onPress={() => router.push('/patient/uas7')}
+            />
+          )}
 
           <View>
             <SectionHeader
@@ -259,7 +261,7 @@ export function PatientHomeScreen() {
               {
                 label: 'Khai báo bệnh án',
                 icon: ClipboardPlus,
-                onPress: () => router.push('/patient/intake/classify' as Href),
+                onPress: () => router.push(INTAKE_START),
               },
               {
                 label: 'Dặn dò & Tái khám',

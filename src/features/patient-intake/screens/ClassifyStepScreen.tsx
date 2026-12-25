@@ -1,3 +1,4 @@
+import { classificationSteps } from '../utils/intakeSteps';
 import { useRouter } from 'expo-router';
 import { Camera } from 'lucide-react-native';
 import { useState } from 'react';
@@ -43,10 +44,15 @@ const DURATION_CHOICES: { value: WhealDurationChoice; label: string }[] = [
 export function ClassifyStepScreen() {
   const router = useRouter();
   const { isDesktopWeb } = useLayoutMode();
-  const { draft, lastSavedAt, patchClassify, patchChronic, setLastRoute } = usePatientIntake();
+  const { draft, lastSavedAt, patchRisk, patchClassify, patchChronic, setLastRoute } = usePatientIntake();
   const [subStep, setSubStep] = useState<1 | 2 | 3>(1);
 
   const { lesionKind, photos, over6Weeks, whealDuration, branch } = draft.classify;
+
+  const changePhotos = (nextPhotos: typeof photos) => {
+    patchClassify({ photos: nextPhotos });
+    patchRisk((prev) => ({ ...prev, photoTrend: null }));
+  };
 
   const handleBack = () => {
     if (subStep > 1) {
@@ -86,12 +92,7 @@ export function ClassifyStepScreen() {
     router.push('/patient/intake/risk-screen');
   };
 
-  const stepMeta =
-    subStep === 1
-      ? { label: 'BƯỚC 2/4 · LOẠI TỔN THƯƠNG', progress: 0.45, refTag: undefined }
-      : subStep === 2
-        ? { label: 'BƯỚC 2/4 · ẢNH TỔN THƯƠNG', progress: 0.55, refTag: 'Dùng lại Bước 3' }
-        : { label: 'BƯỚC 2/4 · PHÂN NHÁNH 6 TUẦN', progress: 0.65, refTag: 'APP' };
+  const stepMeta = classificationSteps[subStep];
 
   if (isDesktopWeb) {
     return (
@@ -107,7 +108,7 @@ export function ClassifyStepScreen() {
         lastSavedAt={lastSavedAt}
         onSelectSubStep={setSubStep}
         onSelectLesionKind={(next) => patchClassify({ lesionKind: next })}
-        onChangePhotos={(nextPhotos) => patchClassify({ photos: nextPhotos })}
+        onChangePhotos={changePhotos}
         onSelectOver6Weeks={(nextOver6) =>
           patchClassify({ over6Weeks: nextOver6, branch: nextOver6 ? 'MAN' : 'CAP' })
         }
@@ -125,7 +126,6 @@ export function ClassifyStepScreen() {
         <StepProgressHeader
           stepLabel={stepMeta.label}
           progress={stepMeta.progress}
-          refTag={stepMeta.refTag}
           onBack={handleBack}
         />
       }
@@ -196,7 +196,7 @@ export function ClassifyStepScreen() {
             hint="Nếu lúc này nốt đã lặn hết, bạn có thể nhấn Tiếp tục để bỏ qua."
             value={photos}
             max={5}
-            onChange={(nextPhotos) => patchClassify({ photos: nextPhotos })}
+            onChange={changePhotos}
           />
         </View>
       )}

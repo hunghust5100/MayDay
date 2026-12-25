@@ -90,6 +90,13 @@ export function Uas7Screen() {
   const eligibility = useUas7Eligibility(Boolean(patientId));
   const history = useUas7History(patientId);
   const cycles = useUas7Cycles(patientId);
+  const canStartCycle = Boolean(
+    patientId &&
+      eligibility.data?.medical_record_id &&
+      !eligibility.data.eligible &&
+      cycles.isSuccess &&
+      !cycles.data.some((cycle) => cycle.cycle_status === 'active'),
+  );
   const submitMutation = useCreateUas7Score();
   const updateMutation = useUpdateUas7Score();
   const createCycleMutation = useCreateUas7Cycle(patientId);
@@ -230,11 +237,7 @@ export function Uas7Screen() {
           }}
           eligible={Boolean(eligibility.data?.eligible)}
           medicalRecordId={eligibility.data?.medical_record_id ?? null}
-          canStartCycle={Boolean(
-            patientId &&
-              !eligibility.data?.eligible &&
-              !(cycles.data ?? []).some((c) => c.cycle_status === 'active'),
-          )}
+          canStartCycle={canStartCycle}
           creatingCycle={createCycleMutation.isPending}
           onStartCycle={() => createCycleMutation.mutate(todayKey)}
           diaryDays={diaryDays}
@@ -469,7 +472,7 @@ export function Uas7Screen() {
             <Text variant="caption" tone="muted">
               Bạn cần có bệnh án mề đay mạn tính đang hoạt động và chu kỳ 7 ngày để ghi nhận điểm hằng ngày.
             </Text>
-            {patientId && (cycles.data?.length ?? 0) === 0 && (
+            {canStartCycle && (
               <Button
                 title="Bắt đầu chu kỳ 7 ngày"
                 variant="soft"
