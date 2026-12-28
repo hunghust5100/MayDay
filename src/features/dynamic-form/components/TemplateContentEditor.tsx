@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { BackHandler, Platform } from 'react-native';
 
 import { getErrorMessage, isApiError } from '@/core/api';
 import { useUnsavedChangesGuard } from '@/shared/hooks';
@@ -27,10 +28,33 @@ export function TemplateContentEditor({ template, target, onClose }: { template:
     toast.success('Đã lưu nội dung mẫu phiếu.', undefined, 'fade');
     onClose();
   };
-  const close = () => guardAction(onClose);
+  const close = useCallback(() => {
+    if (mutation.isPending) return;
+    guardAction(onClose);
+  }, [guardAction, mutation.isPending, onClose]);
+
+  // Chặn nút Back phần cứng/cử chỉ Android để đóng trình soạn thảo nội bộ (kèm cảnh báo khi chưa lưu)
+  // thay vì văng thẳng ra ngoài màn Chi tiết mẫu phiếu.
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      close();
+      return true;
+    });
+    return () => sub.remove();
+  }, [close]);
+
+  const headerTitle =
+    target.kind === 'section'
+      ? target.section
+        ? 'Sửa phần'
+        : 'Thêm phần'
+      : target.question
+        ? 'Sửa câu hỏi'
+        : 'Thêm câu hỏi';
 
   return (
-    <Screen header={<AppHeader title={target.kind === 'section' ? 'Thiết kế phần' : 'Thiết kế câu hỏi'} onBack={mutation.isPending ? undefined : close} />}>
+    <Screen header={<AppHeader title={headerTitle} onBack={mutation.isPending ? undefined : close} />}>
       {target.kind === 'section' ? (
         <SectionForm
           initial={target.section}

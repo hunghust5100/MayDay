@@ -29,7 +29,14 @@ export function BottomSheet({ visible, onClose, title, children, fixedHeight = f
   const androidIme = Platform.OS === 'android' ? keyboardHeight : 0;
 
   return (
-    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={onClose}
+    >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         className="flex-1 justify-end"
@@ -38,12 +45,12 @@ export function BottomSheet({ visible, onClose, title, children, fixedHeight = f
         <Pressable accessible={false} onPress={onClose} className="absolute inset-0 bg-text/50" />
         <View
           accessibilityViewIsModal
-          className="w-full self-center rounded-t-sheet bg-surface px-3 pt-3 roomy:px-5 roomy:pt-4"
+          className="w-full self-center rounded-t-sheet bg-surface px-4 pt-3 roomy:px-5 roomy:pt-4"
           style={{
-            height: fixedHeight ? '72%' : undefined,
-            maxHeight: '85%',
+            height: fixedHeight ? (androidIme > 0 ? '88%' : '72%') : undefined,
+            maxHeight: androidIme > 0 ? '92%' : '85%',
             maxWidth: 520,
-            paddingBottom: androidIme > 0 ? 12 : Math.max(insets.bottom, 12),
+            paddingBottom: androidIme > 0 ? 12 : Math.max(insets.bottom, 16),
           }}
         >
           {title && (
@@ -55,7 +62,7 @@ export function BottomSheet({ visible, onClose, title, children, fixedHeight = f
             </View>
           )}
           <View className={fixedHeight ? 'min-h-0 flex-1' : 'min-h-0 shrink'}>{children}</View>
-          {footer && <View className="border-t border-border pt-2">{footer}</View>}
+          {footer && <View className="mt-2 border-t border-border pt-2.5">{footer}</View>}
         </View>
       </KeyboardAvoidingView>
     </Modal>

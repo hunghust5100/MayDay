@@ -5,7 +5,7 @@ import { ScrollView, View } from 'react-native';
 
 import { useSession } from '@/core/auth';
 import { SearchBar } from '@/shared/form';
-import { useLayoutMode } from '@/shared/hooks';
+import { useLayoutMode, useLazyTabEnabled } from '@/shared/hooks';
 import {
   BottomSheet,
   Button,
@@ -55,14 +55,18 @@ export function AdminUsersScreen() {
   const [lockTarget, setLockTarget] = useState<UserListItem | null>(null);
   const [assignStaff, setAssignStaff] = useState<Staff | null>(null);
 
-  const { data: roles = [] } = useRoles();
-  const roleLabel = useRoleLabel();
-  const { listProps, total } = useUsers({
-    keyword: keyword || undefined,
-    role_id: filters.role_id,
-    is_active: filters.is_active,
-  });
-  const staffListQuery = useStaffList(isDesktopWeb);
+  const lazyEnabled = useLazyTabEnabled();
+  const { data: roles = [] } = useRoles(lazyEnabled);
+  const roleLabel = useRoleLabel(lazyEnabled);
+  const { listProps, total } = useUsers(
+    {
+      keyword: keyword || undefined,
+      role_id: filters.role_id,
+      is_active: filters.is_active,
+    },
+    { enabled: lazyEnabled },
+  );
+  const staffListQuery = useStaffList(lazyEnabled && isDesktopWeb);
   const toggleLock = useToggleUserActive();
 
   if (isDesktopWeb) {
@@ -192,6 +196,7 @@ export function AdminUsersScreen() {
       </View>
       <PaginatedList
         {...listProps}
+        isLoading={!lazyEnabled || listProps.isLoading}
         padded={false}
         keyExtractor={(user) => String(user.user_id)}
         renderItem={({ item }) => {

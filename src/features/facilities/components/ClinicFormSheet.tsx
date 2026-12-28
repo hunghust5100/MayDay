@@ -1,6 +1,6 @@
-import { Building2, Save, Trash2 } from 'lucide-react-native';
+import { AlertCircle, Building2, Save, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
 import { TextField } from '@/shared/form';
@@ -24,21 +24,31 @@ export function ClinicFormSheet({ visible, branch, clinic, onClose }: ClinicForm
   const { save, remove } = useFacilityMutation('clinics', clinic?.id);
   const [draftName, setDraftName] = useState<string | undefined>(undefined);
   const [error, setError] = useState('');
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   const isNew = !clinic;
   const busy = save.isPending || remove.isPending;
-  const name = draftName !== undefined ? draftName : (clinic?.name ?? '');
+  const initialName = clinic?.name ?? '';
+  const name = draftName !== undefined ? draftName : initialName;
+  const isDirty = draftName !== undefined && draftName !== initialName;
 
   const resetAndClose = () => {
     setDraftName(undefined);
     setError('');
+    setSubmitError(null);
     setConfirmDelete(false);
+    setConfirmDiscard(false);
     onClose();
   };
 
   const handleClose = () => {
     if (busy) return;
+    if (isDirty) {
+      setConfirmDiscard(true);
+      return;
+    }
     resetAndClose();
   };
 
@@ -50,6 +60,7 @@ export function ClinicFormSheet({ visible, branch, clinic, onClose }: ClinicForm
     }
     if (!branch) return;
     setError('');
+    setSubmitError(null);
     save.mutate(
       { name: trimmed, branch_id: clinic?.branch_id ?? branch.id },
       {
@@ -57,12 +68,17 @@ export function ClinicFormSheet({ visible, branch, clinic, onClose }: ClinicForm
           toast.success(isNew ? 'Đã thêm phòng khám.' : 'Đã cập nhật phòng khám.');
           resetAndClose();
         },
-        onError: (e) => toast.error(getErrorMessage(e)),
+        onError: (e) => {
+          const msg = getErrorMessage(e);
+          setSubmitError(msg);
+          if (isDesktopWeb) toast.error(msg);
+        },
       },
     );
   };
 
   const handleDelete = () => {
+    setSubmitError(null);
     remove.mutate(undefined, {
       onSuccess: () => {
         toast.success('Đã xóa phòng khám.');
@@ -70,7 +86,9 @@ export function ClinicFormSheet({ visible, branch, clinic, onClose }: ClinicForm
       },
       onError: (e) => {
         setConfirmDelete(false);
-        toast.error(getErrorMessage(e));
+        const msg = getErrorMessage(e);
+        setSubmitError(msg);
+        if (isDesktopWeb) toast.error(msg);
       },
     });
   };
@@ -151,29 +169,40 @@ export function ClinicFormSheet({ visible, branch, clinic, onClose }: ClinicForm
             </View>
           )
         }>
-        <View className="gap-4 pb-2">
-          <View className="flex-row items-center gap-2.5 rounded-xl bg-surface-2 px-3.5 py-2.5">
-            <Icon as={Building2} size={18} color="primary" />
-            <View className="min-w-0 flex-1">
-              <Text variant="caption" tone="muted">
-                Chi nhánh
-              </Text>
-              <Text weight="semibold">{branch?.name ?? ''}</Text>
+        <ScrollView className="min-h-0" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <View className="gap-4 pb-2">
+            {submitError && (
+              <View className="flex-row items-start gap-2 rounded-input border border-danger/30 bg-danger-soft px-3 py-2">
+                <Icon as={AlertCircle} size={16} color="danger" />
+                <Text variant="caption" tone="danger" className="flex-1">
+                  {submitError}
+                </Text>
+              </View>
+            )}
+            <View className="flex-row items-center gap-2.5 rounded-xl bg-surface-2 px-3.5 py-2.5">
+              <Icon as={Building2} size={18} color="primary" />
+              <View className="min-w-0 flex-1">
+                <Text variant="caption" tone="muted">
+                  Chi nhánh
+                </Text>
+                <Text weight="semibold">{branch?.name ?? ''}</Text>
+              </View>
             </View>
-          </View>
 
-          <TextField
-            label="Tên phòng khám"
-            required
-            placeholder="VD: Phòng khám Nội tổng quát"
-            value={name}
-            onChange={(v) => {
-              setDraftName(v);
-              setError('');
-            }}
-            error={error || undefined}
-          />
-        </View>
+            <TextField
+              label="Tên phòng khám"
+              required
+              placeholder="VD: Phòng khám Nội tổng quát"
+              value={name}
+              onChange={(v) => {
+                setDraftName(v);
+                setError('');
+                setSubmitError(null);
+              }}
+              error={error || undefined}
+            />
+          </View>
+        </ScrollView>
       </BottomSheet>
 
       <ConfirmDialog
@@ -185,6 +214,17 @@ export function ClinicFormSheet({ visible, branch, clinic, onClose }: ClinicForm
         loading={remove.isPending}
         onCancel={() => setConfirmDelete(false)}
         onConfirm={handleDelete}
+      />
+
+      <ConfirmDialog
+        visible={confirmDiscard}
+        title="Chưa lưu thay đổi?"
+        description="Tên phòng khám bạn đang nhập sẽ bị mất nếu đóng lúc này."
+        confirmLabel="Đóng không lưu"
+        cancelLabel="Tiếp tục nhập"
+        destructive
+        onCancel={() => setConfirmDiscard(false)}
+        onConfirm={resetAndClose}
       />
     </>
   );

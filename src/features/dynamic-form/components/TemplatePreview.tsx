@@ -1,6 +1,6 @@
 import { FileText } from 'lucide-react-native';
-import { useState } from 'react';
-import { View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { BackHandler, Platform, View } from 'react-native';
 
 import { CheckboxGroup, DateField, RadioGroup, TextField } from '@/shared/form';
 import { AppHeader, Button, Card, EmptyState, Screen, Text, type ImageItem } from '@/shared/ui';
@@ -45,6 +45,15 @@ export function TemplatePreview({ template, onClose }: { template: TemplateDetai
   const [images, setImages] = useState<Record<string, ImageItem[]>>({});
   const [checked, setChecked] = useState(false);
   const [resetKey, setResetKey] = useState(0);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      onClose();
+      return true;
+    });
+    return () => sub.remove();
+  }, [onClose]);
   const result = evaluateBranching(template, answers);
   const errors = previewErrors(template, answers, Object.fromEntries(Object.entries(images).map(([id, items]) => [id, items.length])));
   const change = (id: string, value: Answer) => {

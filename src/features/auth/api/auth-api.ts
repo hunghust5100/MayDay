@@ -16,6 +16,7 @@ type Empty = Record<string, never>;
 type RawLoginPayload = {
   access_token?: string;
   refresh_token?: string;
+  expires_in?: number;
   token?: string;
   user?: {
     user_id: number;
@@ -39,6 +40,7 @@ function normalizeLogin(raw: RawLoginPayload): LoginResponse {
   return {
     token,
     refreshToken: raw.refresh_token ?? null,
+    expiresIn: typeof raw.expires_in === 'number' ? raw.expires_in : null,
     user_info: {
       user_id: source?.user_id ?? 0,
       person_id: source && 'person_id' in source ? source.person_id : undefined,

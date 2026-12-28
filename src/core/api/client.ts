@@ -7,7 +7,7 @@ import { canAttemptNetworkRequest, markOnline } from '@/core/providers/connectiv
 import { toast } from '@/shared/ui';
 
 import { ApiError } from './errors';
-import { SESSION_EXPIRED_CODES, SUCCESS_CODES } from './response-codes';
+import { CREDENTIAL_MISMATCH_CODES, SESSION_EXPIRED_CODES, SUCCESS_CODES } from './response-codes';
 
 type QueryValue = string | number | boolean | null | undefined;
 export type QueryParams = Record<string, QueryValue | readonly QueryValue[]>;
@@ -61,7 +61,14 @@ function buildUrl(path: string, query?: QueryParams) {
 }
 
 let expiring = false;
-let refreshingPromise: Promise<string | null> | null = null;
+type RefreshOutcome =
+  | { status: 'refreshed'; token: string }
+  | { status: 'invalid' }
+  | { status: 'stale' }
+  | { status: 'network_error'; code: 'NETWORK' | 'TIMEOUT' | 'UPSTREAM'; httpStatus?: number };
+let refreshingPromise: Promise<RefreshOutcome> | null = null;
+let refreshingSessionId: number | null = null;
+let refreshAttemptSeq = 0;
 
 /** Token hỏng/hết hạn → xóa phiên một lần, báo một lần (dù nhiều request cùng lỗi). */
 async function handleSessionExpired(error: ApiError) {
@@ -75,14 +82,27 @@ async function handleSessionExpired(error: ApiError) {
   }
 }
 
-async function tryRefreshAccessToken(failedToken: string): Promise<string | null> {
-  const rt = session.getRefreshToken?.();
-  if (!rt || typeof session.updateTokens !== 'function') return null;
-  if (refreshingPromise) return refreshingPromise;
+function isSessionExpiredResponse(path: string, httpStatus: number, code?: string): boolean {
+  if (path === '/auth/login' || path === '/auth/refresh-token') return false;
+  if (code && CREDENTIAL_MISMATCH_CODES.has(code)) return false;
+  if (code && SESSION_EXPIRED_CODES.has(code)) return true;
+  return httpStatus === 401;
+}
 
-  refreshingPromise = (async () => {
+async function tryRefreshAccessToken(expectedSessionId: number): Promise<RefreshOutcome> {
+  const rt = session.getRefreshToken?.();
+  if (!rt || typeof session.updateTokens !== 'function') return { status: 'invalid' };
+  if (refreshingPromise && refreshingSessionId === expectedSessionId) return refreshingPromise;
+
+  const attemptId = ++refreshAttemptSeq;
+  refreshingSessionId = expectedSessionId;
+  refreshingPromise = (async (): Promise<RefreshOutcome> => {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), env.apiTimeout);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, env.apiTimeout);
     try {
       const response = await fetch(buildUrl('/auth/refresh-token'), {
         method: 'POST',
@@ -90,21 +110,48 @@ async function tryRefreshAccessToken(failedToken: string): Promise<string | null
         body: JSON.stringify({ refresh_token: rt }),
         signal: controller.signal,
       });
-      const json = (await response.json()) as BaseResponse<{
+      if (response.status >= 500) {
+        return { status: 'network_error', code: 'UPSTREAM', httpStatus: response.status };
+      }
+      let json: BaseResponse<{
         access_token?: string;
         refresh_token?: string;
+        expires_in?: number;
         token?: string;
       }>;
+      try {
+        json = (await response.json()) as BaseResponse<{
+          access_token?: string;
+          refresh_token?: string;
+          expires_in?: number;
+          token?: string;
+        }>;
+      } catch {
+        return response.status === 401 || response.status === 403
+          ? { status: 'invalid' }
+          : { status: 'network_error', code: 'UPSTREAM', httpStatus: response.status };
+      }
       const nextAccess = json?.data?.access_token ?? json?.data?.token;
-      if (!response.ok || !json || !SUCCESS_CODES.has(json.code) || !nextAccess) return null;
-      if (session.getToken() !== failedToken) return null;
-      await session.updateTokens(nextAccess, json.data?.refresh_token ?? rt);
-      return nextAccess;
+      if (!response.ok || !json || !SUCCESS_CODES.has(json.code) || !nextAccess) {
+        return { status: 'invalid' };
+      }
+      const currentSessionId = session.getSessionId?.() ?? expectedSessionId;
+      if (currentSessionId !== expectedSessionId || session.getState().status !== 'signedIn') {
+        return { status: 'stale' };
+      }
+      await session.updateTokens(nextAccess, json.data?.refresh_token ?? rt, {
+        expiresIn: typeof json.data?.expires_in === 'number' ? json.data.expires_in : null,
+        expectedSessionId,
+      });
+      return { status: 'refreshed', token: nextAccess };
     } catch {
-      return null;
+      return { status: 'network_error', code: timedOut ? 'TIMEOUT' : 'NETWORK' };
     } finally {
       clearTimeout(timer);
-      refreshingPromise = null;
+      if (refreshAttemptSeq === attemptId) {
+        refreshingPromise = null;
+        refreshingSessionId = null;
+      }
     }
   })();
 
@@ -153,6 +200,23 @@ async function request<T>(
     if (!allowed) throw new ApiError('NETWORK');
   }
   const { query, body, formData, signal, auth = true, logoutToken, timeout = env.apiTimeout } = options;
+  const requestSessionId = session.getSessionId?.() ?? 0;
+  let retryAllowed = canRetryRefresh;
+
+  // Chủ động làm mới access token khi còn dưới 60 giây (tránh 401 thừa, đặc biệt khi upload ảnh).
+  if (
+    retryAllowed &&
+    !logoutToken &&
+    auth &&
+    path !== '/auth/refresh-token' &&
+    session.getToken() &&
+    session.isAccessTokenExpiringSoon?.(60_000) &&
+    session.getRefreshToken?.()
+  ) {
+    const proactive = await tryRefreshAccessToken(requestSessionId);
+    if (proactive.status === 'stale') throw new CancelledError({ silent: true });
+    if (proactive.status === 'invalid' || proactive.status === 'refreshed') retryAllowed = false;
+  }
 
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -181,48 +245,78 @@ async function request<T>(
     if (!onlineManager.isOnline()) markOnline();
   } catch (cause) {
     if (signal?.aborted) throw cause; // bị hủy chủ động → để react-query xử lý
+    if (__DEV__ && cause) {
+      console.warn('[api] fetch failed:', method, path, cause);
+    }
     throw new ApiError(timedOut ? 'TIMEOUT' : 'NETWORK');
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort', onExternalAbort);
   }
 
+  const isSameSession = () => (session.getSessionId?.() ?? requestSessionId) === requestSessionId;
+  if (!logoutToken && token && (!isSameSession() || !session.getToken())) {
+    throw new CancelledError({ silent: true });
+  }
+
+  const handleAuthExpired = async (buildError: () => ApiError): Promise<BaseResponse<T>> => {
+    if (!logoutToken && auth && token) {
+      // Request song song khác đã kịp refresh sang token mới trong cùng phiên → retry ngay bằng token mới.
+      const latestToken = session.getToken();
+      if (retryAllowed && isSameSession() && latestToken && latestToken !== token) {
+        return request<T>(method, path, options, false);
+      }
+      if (retryAllowed) {
+        const outcome = await tryRefreshAccessToken(requestSessionId);
+        if (outcome.status === 'refreshed') {
+          return request<T>(method, path, options, false);
+        }
+        if (outcome.status === 'stale') {
+          throw new CancelledError({ silent: true });
+        }
+        if (outcome.status === 'network_error') {
+          throw new ApiError(outcome.code === 'UPSTREAM' ? '1011' : outcome.code, {
+            httpStatus: outcome.httpStatus,
+          });
+        }
+      }
+    }
+
+    const error = buildError();
+    if (!logoutToken && token && isSameSession() && session.getToken() === token) {
+      await handleSessionExpired(error);
+    }
+    throw error;
+  };
+
   let json: BaseResponse<T>;
   try {
     json = (await response.json()) as BaseResponse<T>;
   } catch {
+    if (!response.ok && isSessionExpiredResponse(path, response.status)) {
+      return handleAuthExpired(() => new ApiError('1002', { httpStatus: response.status }));
+    }
     throw new ApiError(response.ok ? 'BAD_RESPONSE' : '9901', { httpStatus: response.status });
   }
-  if (!logoutToken && token && token !== session.getToken()) throw new CancelledError({ silent: true });
-  if (!json || typeof json.code !== 'string') throw new ApiError('BAD_RESPONSE', { httpStatus: response.status });
+  if (!json || typeof json.code !== 'string') {
+    if (!response.ok && isSessionExpiredResponse(path, response.status)) {
+      return handleAuthExpired(() => new ApiError('1002', { httpStatus: response.status }));
+    }
+    throw new ApiError('BAD_RESPONSE', { httpStatus: response.status });
+  }
 
   if (!response.ok || !SUCCESS_CODES.has(json.code)) {
-    const isAuthExpired =
-      !logoutToken &&
-      auth &&
-      token &&
-      path !== '/auth/refresh-token' &&
-      (SESSION_EXPIRED_CODES.has(json.code) || response.status === 401);
+    const buildError = () =>
+      new ApiError(json.code, {
+        serverMessage: json.message,
+        httpStatus: response.status,
+        fieldErrors: extractFieldErrors(json.data),
+      });
 
-    if (canRetryRefresh && isAuthExpired && token) {
-      const refreshed = await tryRefreshAccessToken(token);
-      if (refreshed) return request<T>(method, path, options, false);
+    if (isSessionExpiredResponse(path, response.status, json.code)) {
+      return handleAuthExpired(buildError);
     }
-
-    const error = new ApiError(json.code, {
-      serverMessage: json.message,
-      httpStatus: response.status,
-      fieldErrors: extractFieldErrors(json.data),
-    });
-    if (
-      !logoutToken &&
-      token &&
-      token === session.getToken() &&
-      (SESSION_EXPIRED_CODES.has(json.code) || response.status === 401)
-    ) {
-      await handleSessionExpired(error);
-    }
-    throw error;
+    throw buildError();
   }
   return json;
 }
@@ -310,8 +404,24 @@ export async function createFormData(
         const blob = await (await fetch(file.uri)).blob();
         form.append(key, blob, file.name);
       } else {
-        // React Native nhận object { uri, name, type } thay cho Blob.
-        form.append(key, { uri: file.uri, name: file.name, type: file.mimeType } as unknown as Blob);
+        // Expo SDK 58 dùng `expo/fetch` (`convertFormDataAsync`) yêu cầu đối tượng có `.bytes()`,
+        // đồng thời vẫn giữ `uri`/`name`/`type` để tương thích ngược nếu bật `EXPO_PUBLIC_USE_RN_FETCH`.
+        let rawBytes: Uint8Array;
+        try {
+          const { File: ExpoFile } = await import('expo-file-system');
+          rawBytes = await new ExpoFile(file.uri).bytes();
+        } catch {
+          throw new ApiError('6007', {
+            serverMessage: 'Không thể đọc tệp ảnh trên thiết bị. Vui lòng chọn lại ảnh.',
+          });
+        }
+        const nativePart = {
+          uri: file.uri,
+          name: file.name,
+          type: file.mimeType,
+          bytes: async () => rawBytes,
+        };
+        form.append(key, nativePart as unknown as Blob);
       }
     }
   }

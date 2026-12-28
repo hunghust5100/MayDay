@@ -69,6 +69,8 @@ Module._load = function (request, ...args) {
       session: {
         getToken: () => currentAuth.token,
         getRefreshToken: () => currentAuth.refreshToken,
+        getSessionId: () => 1,
+        isAccessTokenExpiringSoon: () => false,
         getState: () =>
           currentAuth.status === 'signedIn'
             ? { status: 'signedIn', token: currentAuth.token, user: currentAuth.user }
@@ -110,7 +112,7 @@ function setSessionFromLogin(loginRes) {
   currentAuth = {
     status: 'signedIn',
     token: loginRes.token,
-    refreshToken: loginRes.refresh_token ?? null,
+    refreshToken: loginRes.refreshToken ?? null,
     user: loginRes.user_info,
   };
 }

@@ -6,7 +6,7 @@ import { Pressable, View } from 'react-native';
 import { getErrorMessage } from '@/core/api';
 import { useLayoutMode } from '@/shared/hooks';
 import { AppHeader, Badge, Card, ErrorState, Icon, IconButton, Screen, Spinner, Text } from '@/shared/ui';
-import { formatDate } from '@/shared/utils';
+import { formatDateTime } from '@/shared/utils';
 
 import { ContentDeleteDialog, type DeleteTarget } from '../components/ContentDeleteDialog';
 import { TemplateContentEditor, type EditTarget } from '../components/TemplateContentEditor';
@@ -121,7 +121,7 @@ export function TemplateDetailScreen() {
         <ErrorState title="Chưa làm mới được mẫu phiếu" description={getErrorMessage(query.error)} onRetry={() => query.refetch()} />
       )}
 
-      <Card padding="sm" className="gap-2.5">
+      <Card padding="md" className="gap-2.5">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Sửa thông tin ${template.name}`}
@@ -130,28 +130,22 @@ export function TemplateDetailScreen() {
           <View className="h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft">
             <Icon as={FileText} size={20} color="primary-strong" />
           </View>
-          <View className="min-w-0 flex-1 gap-0.5">
-            <Text variant="h3" numberOfLines={1}>
+          <View className="min-w-0 flex-1">
+            <Text variant="h3" numberOfLines={2}>
               {template.name}
             </Text>
-            {Boolean(template.description) && (
-              <Text variant="caption" tone="muted" numberOfLines={1}>
-                {template.description}
-              </Text>
-            )}
           </View>
           <Icon as={ChevronRight} size={20} color="subtle" />
         </Pressable>
 
-        <View className="flex-row items-center justify-between gap-2 border-t border-border pt-2">
-          <View className="min-w-0 flex-1 flex-row flex-wrap items-center gap-1.5">
+        <View className="flex-row items-center justify-between gap-2">
+          <View className="min-w-0 flex-1 flex-row flex-wrap items-center gap-2">
             <Badge
-              label={template.is_active === 1 ? 'Hoạt động' : 'Ngừng'}
+              label={template.is_active === 1 ? 'Đang hoạt động' : 'Ngừng hoạt động'}
               tone={template.is_active === 1 ? 'success' : 'neutral'}
             />
-            <Badge label={`v${template.version}`} tone="primary" dot={false} />
-            <Text variant="tiny" tone="subtle">
-              {formatDate(template.updated_at)}
+            <Text variant="caption" tone="subtle">
+              {formatDateTime(template.updated_at)}
             </Text>
           </View>
           <Pressable
@@ -163,9 +157,18 @@ export function TemplateDetailScreen() {
             <Text className="font-sans-semibold text-xs text-primary-strong">Xem thử</Text>
           </Pressable>
         </View>
+
+        {Boolean(template.description) && (
+          <View className="border-t border-border pt-2">
+            <Text variant="caption" tone="muted" numberOfLines={3}>
+              {template.description}
+            </Text>
+          </View>
+        )}
       </Card>
 
       <TemplateTree
+        key={template.code_template}
         template={template}
         onSection={(section) => setEditing({ kind: 'section', section })}
         onQuestion={(section, question) => setEditing({ kind: 'question', section, question })}

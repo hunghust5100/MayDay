@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
-import type { z } from 'zod';
+import { useFormState } from 'react-hook-form';
 import { View } from 'react-native';
+import type { z } from 'zod';
 
 import { FormField, NumberField, SelectField, SwitchField, TextField, useZodForm } from '@/shared/form';
 import { Button, Card, Text } from '@/shared/ui';
@@ -18,16 +19,31 @@ export function SectionForm({ initial, nextOrder, loading, errorMessage, onDirty
     title: initial?.title ?? '', order: initial?.order ?? nextOrder,
     is_required: initial?.is_required ?? 0, filled_by: initial?.filled_by ?? 'patient',
   } });
+  const { isDirty } = useFormState({ control: form.control });
   useEffect(() => {
-    onDirtyChange?.(form.formState.isDirty);
-  }, [form.formState.isDirty, onDirtyChange]);
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
   return (
     <View className="flex-1 justify-between gap-4">
       <View className="gap-4">
         <Card className="gap-4">
-          <FormField control={form.control} name="title" render={(field) => <TextField {...field} label="Tiêu đề phần" required disabled={loading} />} />
+          <FormField
+            control={form.control}
+            name="title"
+            render={(field) => (
+              <TextField
+                {...field}
+                label="Tiêu đề phần"
+                required
+                multiline
+                containerClassName="min-h-[54px] py-2"
+                inputClassName="min-h-[36px]"
+                disabled={loading}
+              />
+            )}
+          />
           <FormField control={form.control} name="order" render={(field) => <NumberField {...field} onChange={(v) => field.onChange(v ?? 0)} label="Thứ tự phần" required disabled={loading} />} />
-          <FormField control={form.control} name="filled_by" render={(field) => <SelectField {...field} presentation="dialog" label="Người điền" disabled={loading}
+          <FormField control={form.control} name="filled_by" render={(field) => <SelectField {...field} label="Người điền" disabled={loading}
             options={Object.entries(FILLED_BY_LABELS).map(([value, label]) => ({ value: value as TemplateSection['filled_by'], label }))} />} />
           <FormField control={form.control} name="is_required" render={({ value, onChange }) => <SwitchField label="Phần bắt buộc" value={value === 1} onChange={(v) => onChange(v ? 1 : 0)} disabled={loading} />} />
         </Card>

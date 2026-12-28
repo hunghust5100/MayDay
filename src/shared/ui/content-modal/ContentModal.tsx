@@ -22,19 +22,29 @@ export function ContentModal({ visible, onClose, title, children }: ContentModal
   const { keyboardHeight } = useKeyboardHeight();
   const bottomPad = Platform.OS === 'android' && keyboardHeight > 0 ? keyboardHeight + 12 : Math.max(insets.bottom, 12);
 
+  const sidePadLeft = Math.max(insets.left + 16, 20);
+  const sidePadRight = Math.max(insets.right + 16, 20);
+
   return (
-    <Modal visible={visible} transparent animationType="none" statusBarTranslucent onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="none"
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={onClose}
+    >
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1">
         <View
-          className="flex-1 items-center justify-center px-3 roomy:px-5"
+          className="flex-1 items-center justify-center"
           style={{
-            paddingTop: Math.max(insets.top, 12),
+            paddingTop: Math.max(insets.top, 16),
             paddingBottom: bottomPad,
-            paddingLeft: insets.left ? insets.left + 12 : undefined,
-            paddingRight: insets.right ? insets.right + 12 : undefined,
+            paddingLeft: sidePadLeft,
+            paddingRight: sidePadRight,
           }}>
           <Pressable accessibilityLabel="Đóng" onPress={onClose} className="absolute inset-0 bg-text/50" />
-          <View testID="content-modal-panel" accessibilityViewIsModal className="w-full shrink rounded-card bg-surface p-3 roomy:p-5" style={[{ maxWidth: 480, maxHeight: '85%' }, shadowStyle.overlay]}>
+          <View testID="content-modal-panel" accessibilityViewIsModal className="w-full shrink rounded-card bg-surface p-4 roomy:p-5" style={[{ maxWidth: 480, maxHeight: '85%' }, shadowStyle.overlay]}>
             <View className="mb-2 flex-row items-center gap-2">
               <Text variant="h2" accessibilityRole="header" className="flex-1">{title}</Text>
               <IconButton icon={X} variant="ghost" accessibilityLabel="Đóng" onPress={onClose} />

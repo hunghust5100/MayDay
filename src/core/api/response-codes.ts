@@ -104,3 +104,6 @@ export const SUCCESS_CODES = new Set([SUCCESS_CODE]);
 
 /** Mã khiến phiên đăng nhập bị hủy (token sai/hết hạn/thiếu). */
 export const SESSION_EXPIRED_CODES = new Set(['1002', '3001', '3002', '3003']);
+
+/** Mã lỗi sai thông tin xác thực (sai mật khẩu hiện tại / đăng nhập) — KHÔNG phải JWT hết hạn. */
+export const CREDENTIAL_MISMATCH_CODES = new Set(['1007', '3008', '3009']);

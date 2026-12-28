@@ -1,4 +1,5 @@
 import { api, ApiError } from '@/core/api';
+import { getRoleGroup } from '@/core/auth';
 import { normalizeGender } from '@/shared/constants';
 import type { PatientProfile } from '@/features/profile';
 
@@ -114,18 +115,19 @@ export const adminApi = {
     const raw = await api.get<Record<string, unknown>>(`/admin/users/${id}`, { signal });
     const base = normalizeUserItem(raw);
     const personId = base.person_id ?? base.user_id;
-    const gender = normalizeGender(raw.gender ? String(raw.gender) : null) ?? null;
+    const rawGender = normalizeGender(raw.gender ? String(raw.gender) : null) ?? null;
 
     let profile: Staff | PatientProfile | null = null;
     let personRaw: Record<string, unknown> | null = null;
     const personFetch =
-      personId > 0 && !base.avatar_url
+      personId > 0
         ? api.get<Record<string, unknown>>(`/admin/persons/${personId}`, { signal }).catch(() => null)
         : Promise.resolve(null);
 
+    const roleGroup = getRoleGroup(base.role_id, base.role_name);
+
     if (personId > 0) {
-      const isPatientRole = base.role_name === 'benh_nhan' || base.role_name === 'patient';
-      if (isPatientRole) {
+      if (roleGroup === 'patient') {
         const [pat, fetchedPerson] = await Promise.all([
           api.get<Record<string, unknown>>(`/admin/patients/${personId}`, { signal }).catch(() => null),
           personFetch,
@@ -133,43 +135,55 @@ export const adminApi = {
         personRaw = fetchedPerson;
         const resolvedAvatarUrl =
           base.avatar_url ?? (personRaw?.avatar_url ? String(personRaw.avatar_url) : null);
-        if (pat) {
-          profile = {
-            user_id: base.user_id,
-            person_id: personId,
-            full_name: String(pat.full_name ?? base.full_name),
-            phone: String(pat.phone_number ?? base.phone),
-            role_id: base.role_id,
-            avatar_url: resolvedAvatarUrl,
-            is_active: base.is_active,
-            gender: normalizeGender(pat.gender ? String(pat.gender) : null) ?? gender,
-            year_of_birth: pat.date_of_birth === undefined || pat.date_of_birth === null ? null : Number(pat.date_of_birth),
-            career: pat.occupation ? String(pat.occupation) : null,
-            ethnic: pat.ethnicity ? String(pat.ethnicity) : null,
-            hamlet_address: pat.street_address ? String(pat.street_address) : null,
-            commune_address: pat.ward_commune ? String(pat.ward_commune) : null,
-            city_address: pat.province_city ? String(pat.province_city) : null,
-            work_place: null,
-            health_insurance_number: pat.health_insurance_number ? String(pat.health_insurance_number) : null,
-            health_insurance_validate: pat.health_insurance_valid_until ? String(pat.health_insurance_valid_until) : null,
-            next_of_kin_name: pat.emergency_contact_name_and_address ? String(pat.emergency_contact_name_and_address) : null,
-            next_of_kin_phone: pat.emergency_contact_phone_number ? String(pat.emergency_contact_phone_number) : null,
-            first_visit: null,
-            created_at: base.created_at,
-          };
-        }
+        const resolvedGender =
+          normalizeGender(pat?.gender ? String(pat.gender) : null) ??
+          normalizeGender(personRaw?.gender ? String(personRaw.gender) : null) ??
+          rawGender;
+        const rawDob = pat?.date_of_birth ?? personRaw?.date_of_birth ?? raw.date_of_birth;
+        const resolvedDob = rawDob === undefined || rawDob === null ? null : Number(rawDob);
+        const street = pat?.street_address ?? personRaw?.street_address;
+        const ward = pat?.ward_commune ?? personRaw?.ward_commune;
+        const province = pat?.province_city ?? personRaw?.province_city;
+
+        profile = {
+          user_id: base.user_id,
+          person_id: personId,
+          full_name: String(pat?.full_name ?? personRaw?.full_name ?? base.full_name),
+          phone: String(pat?.phone_number ?? personRaw?.phone_number ?? base.phone),
+          role_id: base.role_id,
+          avatar_url: resolvedAvatarUrl,
+          is_active: base.is_active,
+          gender: resolvedGender,
+          year_of_birth: Number.isFinite(resolvedDob) ? resolvedDob : null,
+          career: pat?.occupation ? String(pat.occupation) : null,
+          ethnic: pat?.ethnicity ? String(pat.ethnicity) : null,
+          hamlet_address: street ? String(street) : null,
+          commune_address: ward ? String(ward) : null,
+          city_address: province ? String(province) : null,
+          work_place: null,
+          health_insurance_number: pat?.health_insurance_number ? String(pat.health_insurance_number) : null,
+          health_insurance_validate: pat?.health_insurance_valid_until ? String(pat.health_insurance_valid_until) : null,
+          next_of_kin_name: pat?.emergency_contact_name_and_address ? String(pat.emergency_contact_name_and_address) : null,
+          next_of_kin_phone: pat?.emergency_contact_phone_number ? String(pat.emergency_contact_phone_number) : null,
+          first_visit: null,
+          created_at: base.created_at,
+        };
       } else {
         const [st, fetchedPerson] = await Promise.all([
-          api.get<Record<string, unknown>>(`/admin/staff/${personId}`, { signal }).catch(() => null),
+          roleGroup === 'staff'
+            ? api.get<Record<string, unknown>>(`/admin/staff/${personId}`, { signal }).catch(() => null)
+            : Promise.resolve(null),
           personFetch,
         ]);
         personRaw = fetchedPerson;
+        const resolvedGender =
+          normalizeGender(personRaw?.gender ? String(personRaw.gender) : null) ?? rawGender;
         if (st) {
           profile = {
             user_id: base.user_id,
             person_id: personId,
-            full_name: String(st.full_name ?? base.full_name),
-            gender,
+            full_name: String(st.full_name ?? personRaw?.full_name ?? base.full_name),
+            gender: resolvedGender,
             branch_id: st.branch_id === undefined || st.branch_id === null ? null : Number(st.branch_id),
             branch_name: st.branch_name ? String(st.branch_name) : null,
             created_at: base.created_at,
@@ -179,12 +193,19 @@ export const adminApi = {
     }
 
     const avatarUrl = base.avatar_url ?? (personRaw?.avatar_url ? String(personRaw.avatar_url) : null);
+    const resolvedGender =
+      normalizeGender(personRaw?.gender ? String(personRaw.gender) : null) ?? rawGender;
+    const rawDob = personRaw?.date_of_birth ?? raw.date_of_birth;
+    const resolvedDob = rawDob === undefined || rawDob === null ? null : Number(rawDob);
 
     return {
       ...base,
       avatar_url: avatarUrl,
-      date_of_birth: raw.date_of_birth === undefined || raw.date_of_birth === null ? null : Number(raw.date_of_birth),
-      gender,
+      date_of_birth: Number.isFinite(resolvedDob) ? resolvedDob : null,
+      gender: resolvedGender,
+      street_address: personRaw?.street_address ? String(personRaw.street_address) : null,
+      ward_commune: personRaw?.ward_commune ? String(personRaw.ward_commune) : null,
+      province_city: personRaw?.province_city ? String(personRaw.province_city) : null,
       profile,
     };
   },
@@ -337,7 +358,7 @@ export const adminApi = {
   deleteRole: (id: number) => api.delete<Record<string, never>>(`/roles/${id}`),
 
   permissions: async (signal?: AbortSignal): Promise<Permission[]> => {
-    const query = { page: 1, page_size: 100 };
+    const query = { page: 1, page_size: 200 };
     try {
       const page = await api.getPage<Record<string, unknown>>('/permissions', { query, signal });
       return page.items.map(normalizePermission);

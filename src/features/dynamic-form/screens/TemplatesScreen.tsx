@@ -36,27 +36,28 @@ function TemplateCard({ template, onPress }: { template: TemplateSummary; onPres
         <View className="h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft">
           <Icon as={FileText} size={20} color="primary-strong" />
         </View>
-        <View className="min-w-0 flex-1 gap-1">
+        <View className="min-w-0 flex-1">
           <Text variant="h3" numberOfLines={2}>
             {template.name}
           </Text>
-          {Boolean(template.description) && (
-            <Text variant="caption" tone="muted" numberOfLines={2}>
-              {template.description}
-            </Text>
-          )}
         </View>
         <Icon as={ChevronRight} size={20} color="subtle" />
       </View>
-      <View className="flex-row flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5">
-        <View className="flex-row items-center gap-2">
-          <Badge label={active ? 'Đang hoạt động' : 'Ngừng hoạt động'} tone={active ? 'success' : 'neutral'} />
-          <Badge label={`Phiên bản ${template.version}`} tone="primary" />
-        </View>
+
+      <View className="flex-row items-center justify-between gap-2">
+        <Badge label={active ? 'Đang hoạt động' : 'Ngừng hoạt động'} tone={active ? 'success' : 'neutral'} />
         <Text variant="caption" tone="subtle">
           {formatDateTime(template.updated_at)}
         </Text>
       </View>
+
+      {Boolean(template.description) && (
+        <View className="border-t border-border pt-2">
+          <Text variant="caption" tone="muted" numberOfLines={2}>
+            {template.description}
+          </Text>
+        </View>
+      )}
     </Card>
   );
 }

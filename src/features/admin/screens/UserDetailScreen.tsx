@@ -4,7 +4,6 @@ import {
   ArrowRight,
   Building2,
   ChevronLeft,
-  ChevronRight,
   CircleUserRound,
   Hospital,
   Lock,
@@ -15,7 +14,6 @@ import {
   Shield,
   Trash2,
   UserRound,
-  Users,
   type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
@@ -51,7 +49,7 @@ import { UserDetailWebView } from '../components/web/UserDetailWebView';
 import { useWorkplaceText } from '../components/WorkplaceText';
 import { useRoleLabel } from '../hooks/useRbac';
 import { useDeleteUser, useEditUser, useUser } from '../hooks/useUsers';
-import { isPatientDetail, type Staff } from '../types';
+import { isPatientDetail, type Staff, type UserDetail } from '../types';
 
 function SectionHeading({ icon, title }: { icon: LucideIcon; title: string }) {
   return (
@@ -62,41 +60,84 @@ function SectionHeading({ icon, title }: { icon: LucideIcon; title: string }) {
   );
 }
 
-function PatientInfo({ profile }: { profile: PatientProfile }) {
+function PatientInfo({ profile, username }: { profile: PatientProfile; username?: string }) {
   const address = [profile.hamlet_address, profile.commune_address, profile.city_address].filter(Boolean).join(', ');
+  const nextOfKin =
+    profile.next_of_kin_name || profile.next_of_kin_phone
+      ? [profile.next_of_kin_name, profile.next_of_kin_phone ? formatPhone(profile.next_of_kin_phone) : null]
+          .filter(Boolean)
+          .join(' · ')
+      : null;
+
   return (
     <>
       <SectionHeading icon={CircleUserRound} title="Thông tin cá nhân" />
       <Card className="gap-1 py-2">
+        {username ? (
+          <>
+            <InfoRow label="Tên đăng nhập" value={username} />
+            <Divider />
+          </>
+        ) : null}
         <InfoRow label="Giới tính" value={genderLabel(profile.gender)} />
         <Divider />
         <InfoRow label="Năm sinh" value={profile.year_of_birth} />
         <Divider />
+        <InfoRow label="Dân tộc" value={profile.ethnic} />
+        <Divider />
         <InfoRow label="Nghề nghiệp" value={profile.career} />
         <Divider />
-        <InfoRow label="Địa chỉ" value={address} layout="stacked" />
+        <InfoRow label="Địa chỉ" value={address || null} layout="stacked" />
         <Divider />
         <InfoRow label="Số thẻ BHYT" value={profile.health_insurance_number} />
         <Divider />
         <InfoRow
-          label="Người nhà"
-          value={profile.next_of_kin_name && `${profile.next_of_kin_name} · ${formatPhone(profile.next_of_kin_phone)}`}
+          label="Hạn thẻ BHYT"
+          value={profile.health_insurance_validate ? formatDate(profile.health_insurance_validate) : null}
         />
         <Divider />
-        <InfoRow label="Khám lần đầu" value={profile.first_visit && formatDateTime(profile.first_visit)} />
+        <InfoRow label="Người nhà" value={nextOfKin} layout="stacked" />
+        {profile.first_visit ? (
+          <>
+            <Divider />
+            <InfoRow label="Khám lần đầu" value={formatDateTime(profile.first_visit)} />
+          </>
+        ) : null}
+      </Card>
+    </>
+  );
+}
+
+function CorePersonInfo({ user }: { user: UserDetail }) {
+  const address = [user.street_address, user.ward_commune, user.province_city].filter(Boolean).join(', ');
+  return (
+    <>
+      <SectionHeading icon={CircleUserRound} title="Thông tin cá nhân" />
+      <Card className="gap-1 py-2">
+        {user.username ? (
+          <>
+            <InfoRow label="Tên đăng nhập" value={user.username} />
+            <Divider />
+          </>
+        ) : null}
+        <InfoRow label="Giới tính" value={genderLabel(user.gender)} />
+        <Divider />
+        <InfoRow label="Năm sinh" value={user.date_of_birth ?? null} />
+        <Divider />
+        <InfoRow label="Địa chỉ" value={address || null} layout="stacked" />
       </Card>
     </>
   );
 }
 
 function StaffInfo({
+  user,
   staff,
   onAssign,
-  onEdit,
 }: {
+  user: UserDetail;
   staff: Staff;
   onAssign: () => void;
-  onEdit: () => void;
 }) {
   const workplace = useWorkplaceText(staff.branch_id);
   const branchText = staff.branch_name || workplace?.branch;
@@ -132,17 +173,7 @@ function StaffInfo({
         </Pressable>
       </Card>
 
-      <SectionHeading icon={CircleUserRound} title="Thông tin cá nhân" />
-      <Card onPress={onEdit} padding="md" className="flex-row items-center justify-between gap-3">
-        <View className="flex-row items-center gap-2.5">
-          <Icon as={Users} size={18} color="muted" />
-          <Text>Giới tính</Text>
-        </View>
-        <View className="flex-row items-center gap-1.5">
-          <Text tone="muted">{genderLabel(staff.gender) ?? '—'}</Text>
-          <Icon as={ChevronRight} size={18} color="subtle" />
-        </View>
-      </Card>
+      <CorePersonInfo user={user} />
     </>
   );
 }
@@ -236,11 +267,54 @@ export function UserDetailScreen() {
   }
 
   return (
-    <Screen padded={false} safeTop={false}>
+    <Screen
+      padded={false}
+      safeTop={false}
+      header={
+        <View className="relative overflow-hidden">
+          <View pointerEvents="none" className="absolute inset-0">
+            <Svg width="100%" height="100%" viewBox="0 0 400 100" preserveAspectRatio="none">
+              <Defs>
+                <LinearGradient id="userStickyHeaderGrad" x1="0" y1="0" x2="1" y2="0.4">
+                  <Stop offset="0" stopColor="#064E47" />
+                  <Stop offset="0.6" stopColor="#08665D" />
+                  <Stop offset="1" stopColor="#128071" />
+                </LinearGradient>
+              </Defs>
+              <Rect x="0" y="0" width="400" height="100" fill="url(#userStickyHeaderGrad)" />
+            </Svg>
+          </View>
+          <View
+            className="flex-row items-center justify-between px-3 pb-3 roomy:px-5"
+            style={{ paddingTop: Math.max(insets.top, 12) + 8 }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Quay lại"
+              onPress={() => (router.canGoBack() ? router.back() : router.replace('/admin/users'))}
+              className="h-[44px] w-[44px] items-center justify-center rounded-btn border border-white/25 bg-white/15 active:opacity-75">
+              <Icon as={ChevronLeft} size={22} color="on-primary" />
+            </Pressable>
+            <Text variant="h2" accessibilityRole="header" className="flex-1 text-center text-on-primary">
+              Chi tiết người dùng
+            </Text>
+            {user ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Sửa"
+                onPress={() => router.push(`/admin/users/${id}/edit`)}
+                className="h-[44px] w-[44px] items-center justify-center rounded-btn border border-white/25 bg-white/15 active:opacity-75">
+                <Icon as={Pencil} size={20} color="on-primary" />
+              </Pressable>
+            ) : (
+              <View className="h-[44px] w-[44px]" />
+            )}
+          </View>
+        </View>
+      }>
       <StatusBar style="light" />
-      <View className="relative overflow-hidden" style={{ minHeight: 176 + insets.top }}>
+      <View className="relative overflow-hidden" style={{ height: 84 }}>
         <View pointerEvents="none" className="absolute inset-0">
-          <Svg width="100%" height="100%" viewBox="0 0 400 220" preserveAspectRatio="none">
+          <Svg width="100%" height="100%" viewBox="0 0 400 110" preserveAspectRatio="none">
             <Defs>
               <LinearGradient id="userHeroGrad" x1="0" y1="0" x2="1" y2="1">
                 <Stop offset="0" stopColor="#064E47" />
@@ -248,36 +322,10 @@ export function UserDetailScreen() {
                 <Stop offset="1" stopColor="#1E9B87" />
               </LinearGradient>
             </Defs>
-            <Rect x="0" y="0" width="400" height="220" fill="url(#userHeroGrad)" />
-            <Path d="M220,0 Q290,95 400,70 L400,0 Z" fill="rgba(255,255,255,0.06)" />
-            <Path d="M0,120 Q120,70 240,125 T400,105 L400,220 L0,220 Z" fill="rgba(255,255,255,0.08)" />
-            <Path d="M0,155 Q110,120 230,165 T400,145 L400,220 L0,220 Z" fill="rgba(255,255,255,0.06)" />
+            <Rect x="0" y="0" width="400" height="110" fill="url(#userHeroGrad)" />
+            <Path d="M0,45 Q120,5 240,55 T400,35 L400,110 L0,110 Z" fill="rgba(255,255,255,0.08)" />
+            <Path d="M0,70 Q110,40 230,80 T400,60 L400,110 L0,110 Z" fill="rgba(255,255,255,0.06)" />
           </Svg>
-        </View>
-        <View
-          className="flex-row items-center justify-between px-3 roomy:px-5"
-          style={{ paddingTop: Math.max(insets.top, 12) + 8 }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Quay lại"
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/admin/users'))}
-            className="h-[44px] w-[44px] items-center justify-center rounded-btn border border-white/25 bg-white/15 active:opacity-75">
-            <Icon as={ChevronLeft} size={22} color="on-primary" />
-          </Pressable>
-          <Text variant="h2" accessibilityRole="header" className="flex-1 text-center text-on-primary">
-            Chi tiết người dùng
-          </Text>
-          {user ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Sửa"
-              onPress={() => router.push(`/admin/users/${id}/edit`)}
-              className="h-[44px] w-[44px] items-center justify-center rounded-btn border border-white/25 bg-white/15 active:opacity-75">
-              <Icon as={Pencil} size={20} color="on-primary" />
-            </Pressable>
-          ) : (
-            <View className="h-[44px] w-[44px]" />
-          )}
         </View>
       </View>
 
@@ -329,41 +377,21 @@ export function UserDetailScreen() {
 
             {userGroup === 'patient' ? (
               isPatientDetail(user) ? (
-                <PatientInfo profile={user.profile} />
+                <PatientInfo profile={user.profile} username={user.username} />
               ) : (
-                <>
-                  <SectionHeading icon={CircleUserRound} title="Thông tin cá nhân" />
-                  <Card className="gap-1 py-2">
-                    <InfoRow label="Giới tính" value={genderLabel(user.gender)} />
-                    <Divider />
-                    <InfoRow label="Năm sinh" value={user.date_of_birth ?? null} />
-                  </Card>
-                </>
+                <CorePersonInfo user={user} />
               )
             ) : userGroup === 'admin' ? (
-              <>
-                <SectionHeading icon={CircleUserRound} title="Thông tin cá nhân" />
-                <Card
-                  onPress={() => router.push(`/admin/users/${id}/edit`)}
-                  padding="md"
-                  className="flex-row items-center justify-between gap-3">
-                  <View className="flex-row items-center gap-2.5">
-                    <Icon as={Users} size={18} color="muted" />
-                    <Text>Giới tính</Text>
-                  </View>
-                  <View className="flex-row items-center gap-1.5">
-                    <Text tone="muted">{genderLabel(user.gender) ?? '—'}</Text>
-                    <Icon as={ChevronRight} size={18} color="subtle" />
-                  </View>
-                </Card>
-              </>
+              <CorePersonInfo user={user} />
             ) : staffProfile ? (
               <StaffInfo
+                user={user}
                 staff={staffProfile}
                 onAssign={() => setAssignOpen(true)}
-                onEdit={() => router.push(`/admin/users/${id}/edit`)}
               />
-            ) : null}
+            ) : (
+              <CorePersonInfo user={user} />
+            )}
 
             {isSelf ? (
               <View className="mt-6 flex-row items-center gap-3 rounded-card border border-primary/20 bg-primary-soft/50 px-4 py-3.5">

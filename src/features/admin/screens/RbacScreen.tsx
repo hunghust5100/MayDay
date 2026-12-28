@@ -1,10 +1,10 @@
 import { useRouter } from 'expo-router';
-import { KeyRound, ShieldCheck, ShieldPlus } from 'lucide-react-native';
+import { Info, KeyRound, ShieldCheck, ShieldPlus } from 'lucide-react-native';
 import { Fragment, useState } from 'react';
 import { View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
-import { useLayoutMode } from '@/shared/hooks';
+import { useLayoutMode, useLazyTabEnabled } from '@/shared/hooks';
 import {
   Button,
   Card,
@@ -17,6 +17,7 @@ import {
   ScreenTitle,
   SegmentedControl,
   Spinner,
+  Text,
 } from '@/shared/ui';
 
 import { RbacWebView } from '../components/web/RbacWebView';
@@ -38,10 +39,10 @@ function Leading({ icon, tone }: { icon: typeof ShieldCheck; tone: 'primary' | '
   );
 }
 
-function RolesList() {
+function RolesList({ enabled }: { enabled: boolean }) {
   const router = useRouter();
-  const { data: roles, isLoading, error, refetch } = useRoles();
-  if (isLoading) return <Spinner className="mt-10" />;
+  const { data: roles, isLoading, error, refetch } = useRoles(enabled);
+  if (!enabled || isLoading) return <Spinner className="mt-10" />;
   if (!roles) return <ErrorState description={getErrorMessage(error)} onRetry={() => refetch()} />;
   if (roles.length === 0) return <EmptyState icon={ShieldCheck} title="Chưa có vai trò nào" />;
 
@@ -62,31 +63,39 @@ function RolesList() {
   );
 }
 
-function PermissionsList() {
+function PermissionsList({ enabled }: { enabled: boolean }) {
   const router = useRouter();
-  const { data: permissions, isLoading, error, refetch } = usePermissions();
-  if (isLoading) return <Spinner className="mt-10" />;
+  const { data: permissions, isLoading, error, refetch } = usePermissions(enabled);
+  if (!enabled || isLoading) return <Spinner className="mt-10" />;
   if (!permissions) return <ErrorState description={getErrorMessage(error)} onRetry={() => refetch()} />;
   if (permissions.length === 0) return <EmptyState icon={KeyRound} title="Chưa có quyền nào" />;
 
   return (
-    <Card padding="none" className="px-4">
-      {permissions.map((permission, index) => (
-        <Fragment key={permission.id}>
-          {index > 0 && <Divider />}
-          <ListItem
-            title={permission.description || permission.name}
-            description={
-              permission.permission_group
-                ? `${permission.name} · ${permission.permission_group}`
-                : permission.name
-            }
-            leading={<Leading icon={KeyRound} tone="info" />}
-            onPress={() => router.push(`/admin/permissions/${permission.id}`)}
-          />
-        </Fragment>
-      ))}
-    </Card>
+    <View className="gap-3">
+      <Card padding="sm" className="flex-row items-start gap-2.5 border-info/25 bg-info-soft/70">
+        <Icon as={Info} size={18} color="info" />
+        <Text variant="caption" className="flex-1 text-info-strong">
+          Danh mục quyền do hệ thống định nghĩa sẵn. Chạm vào từng quyền để cập nhật nhóm quyền và mô tả.
+        </Text>
+      </Card>
+      <Card padding="none" className="px-4">
+        {permissions.map((permission, index) => (
+          <Fragment key={permission.id}>
+            {index > 0 && <Divider />}
+            <ListItem
+              title={permission.description || permission.name}
+              description={
+                permission.permission_group
+                  ? `${permission.name} · ${permission.permission_group}`
+                  : permission.name
+              }
+              leading={<Leading icon={KeyRound} tone="info" />}
+              onPress={() => router.push(`/admin/permissions/${permission.id}`)}
+            />
+          </Fragment>
+        ))}
+      </Card>
+    </View>
   );
 }
 
@@ -94,6 +103,7 @@ function PermissionsList() {
 export function RbacScreen() {
   const router = useRouter();
   const { isDesktopWeb } = useLayoutMode();
+  const lazyEnabled = useLazyTabEnabled();
   const [tab, setTab] = useState<Tab>('roles');
 
   if (isDesktopWeb) {
@@ -136,7 +146,7 @@ export function RbacScreen() {
         onChange={setTab}
         className="mb-4"
       />
-      {tab === 'roles' ? <RolesList /> : <PermissionsList />}
+      {tab === 'roles' ? <RolesList enabled={lazyEnabled} /> : <PermissionsList enabled={lazyEnabled} />}
     </Screen>
   );
 }

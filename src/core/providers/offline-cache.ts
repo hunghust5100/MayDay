@@ -18,14 +18,15 @@ function currentOwner() {
   const auth = session.getState();
   if (auth.status !== 'signedIn' || !session.isRemembered()) return null;
   return {
-    token: auth.token,
+    sessionId: session.getSessionId(),
+    userId: auth.user.user_id,
     id: auth.user.person_id ?? auth.user.user_id,
     patient: isPatientUser(auth.user),
   };
 }
 
-async function scope(token: string) {
-  return digestStringAsync(CryptoDigestAlgorithm.SHA256, JSON.stringify([env.apiUrl, token]));
+async function scope(userId: number) {
+  return digestStringAsync(CryptoDigestAlgorithm.SHA256, JSON.stringify([env.apiUrl, userId]));
 }
 
 async function clearSnapshot() {
@@ -52,8 +53,8 @@ export async function restoreOfflineCache() {
     const plaintext = await aesDecryptAsync(data, key);
     if (typeof plaintext === 'string') throw new Error('Unexpected snapshot encoding');
     const saved = JSON.parse(new TextDecoder().decode(plaintext)) as Snapshot;
-    if (saved.scope !== await scope(owner.token)) throw new Error('Offline scope changed');
-    if (session.getToken() !== owner.token) return;
+    if (saved.scope !== await scope(owner.userId)) throw new Error('Offline scope changed');
+    if (session.getSessionId() !== owner.sessionId) return;
     for (const entry of selectOfflineEntries(saved.entries, owner)) {
       queryClient.setQueryData(entry.key, entry.data, { updatedAt: entry.updatedAt });
     }
@@ -63,7 +64,11 @@ export async function restoreOfflineCache() {
 }
 
 export function startOfflineCache() {
-  let previousToken = session.getToken();
+  const readActiveSession = () => {
+    const auth = session.getState();
+    return auth.status === 'signedIn' ? { sessionId: session.getSessionId(), userId: auth.user.user_id } : null;
+  };
+  let previousSession = readActiveSession();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let work = Promise.resolve();
   const enqueue = (job: () => Promise<void>) => {
@@ -76,7 +81,7 @@ export function startOfflineCache() {
     const owner = currentOwner();
     if (!owner) return;
     enqueue(async () => {
-      if (session.getToken() !== owner.token) return;
+      if (session.getSessionId() !== owner.sessionId) return;
       const entries = selectOfflineEntries(queryClient.getQueryCache().getAll().map(({ queryKey, state }) => ({
         key: queryKey,
         data: state.data,
@@ -84,10 +89,10 @@ export function startOfflineCache() {
       })), owner);
       const rawKey = await secureStorage.get(keyName);
       const key = rawKey ? await AESEncryptionKey.import(rawKey, 'hex') : await AESEncryptionKey.generate();
-      const snapshot: Snapshot = { scope: await scope(owner.token), entries };
+      const snapshot: Snapshot = { scope: await scope(owner.userId), entries };
       const sealed = await aesEncryptAsync(new TextEncoder().encode(JSON.stringify(snapshot)), key);
       const bytes = await sealed.combined();
-      if (session.getToken() !== owner.token) return;
+      if (session.getSessionId() !== owner.sessionId) return;
       if (!rawKey) await secureStorage.set(keyName, await key.encoded('hex'));
       const file = cacheFile();
       if (!file.exists) file.create();
@@ -95,16 +100,22 @@ export function startOfflineCache() {
     });
   };
 
+  // Chỉ xóa cache khi đăng xuất hoặc đổi tài khoản/phiên mới — KHÔNG xóa khi refresh access token cùng phiên.
   const unsubscribeSession = session.subscribe(() => {
-    const token = session.getToken();
-    if (token === previousToken) return;
-    if (previousToken) {
+    const nextSession = readActiveSession();
+    const sameSession =
+      previousSession !== null &&
+      nextSession !== null &&
+      previousSession.sessionId === nextSession.sessionId &&
+      previousSession.userId === nextSession.userId;
+    if (sameSession || (previousSession === null && nextSession === null)) return;
+    if (previousSession) {
       clearTimeout(timer);
       timer = undefined;
       queryClient.clear();
       if (isNative) enqueue(clearSnapshot);
     }
-    previousToken = token;
+    previousSession = nextSession;
   });
   // Preserve selected inactive queries for the same interval as their snapshot.
   for (const key of [['profile'], ['notifications', 'list'], ['medical-records', 'list']]) {

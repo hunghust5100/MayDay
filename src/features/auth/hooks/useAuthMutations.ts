@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { api } from '@/core/api';
 import { isPatientUser, session } from '@/core/auth';
 import { initialTriage, secureStorage, STORAGE_KEYS } from '@/core/storage';
+import { toast } from '@/shared/ui';
 
 import { authApi } from '../api/auth-api';
 import { logout } from '../api/logout';
@@ -14,8 +15,8 @@ import type { ChangePasswordRequest, LoginRequest, ResetPasswordRequest, SignupR
 export function useLogin() {
   return useMutation({
     mutationFn: async ({ remember, ...body }: LoginRequest & { remember: boolean }) => {
-      const { token, refreshToken, user_info } = await authApi.login(body);
-      await session.signIn(token, user_info, { remember, refreshToken });
+      const { token, refreshToken, expiresIn, user_info } = await authApi.login(body);
+      await session.signIn(token, user_info, { remember, refreshToken, expiresIn });
       // Đánh dấu máy đã từng đăng nhập thành công & đã qua kiểm tra lần đầu (áp dụng cho mọi vai trò, không xóa khi đăng xuất).
       void initialTriage.markSeen();
       void secureStorage.set(STORAGE_KEYS.deviceHasLoggedIn, '1').catch(() => {});
@@ -59,11 +60,14 @@ export function useResetPassword() {
   return useMutation({ mutationFn: (body: ResetPasswordRequest) => authApi.resetPassword(body), meta: { silent: true } });
 }
 
-/** Đổi mật khẩu thành công → server đã thu hồi token → xóa phiên để đăng nhập lại. */
+/** Đổi mật khẩu thành công → báo toast trước rồi mới xóa phiên để thông báo còn hiển thị trên màn Đăng nhập. */
 export function useChangePassword() {
   return useMutation({
     mutationFn: async (body: ChangePasswordRequest) => {
       await authApi.changePassword(body);
+    },
+    onSuccess: async () => {
+      toast.success('Đổi mật khẩu thành công. Vui lòng đăng nhập lại.', 4500);
       await session.signOut();
     },
     meta: { silent: true },

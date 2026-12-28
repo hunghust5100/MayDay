@@ -37,6 +37,7 @@ export type LoginRequest = { login_identifier: string; password: string };
 export type LoginResponse = {
   token: string;
   refreshToken: string | null;
+  expiresIn?: number | null;
   user_info: SessionUser;
 };
 

@@ -1,12 +1,11 @@
 import { TopTabs } from 'expo-router/js-top-tabs';
 import { Activity, Bell, ClipboardList, House, UserRound } from 'lucide-react-native';
-import { Platform } from 'react-native';
 
 import { useLayoutMode } from '@/shared/hooks';
 import { colors } from '@/shared/theme';
 import { AppTabsLayout, TabBar, TabScene } from '@/shared/ui';
 
-/** Thanh tab dưới đáy (vuốt mượt native theo tay) — Bệnh nhân (ẩn trên Desktop Web vì đã có Sidebar trái). */
+/** Thanh tab dưới đáy — vuốt chuyển tab có khóa góc nghiêng bằng RNGH + Reanimated (ẩn trên Desktop Web). */
 export default function PatientTabsLayout() {
   const { isDesktopWeb } = useLayoutMode();
 
@@ -17,7 +16,7 @@ export default function PatientTabsLayout() {
       tabBar={isDesktopWeb ? () => null : (props) => <TabBar {...props} />}
       screenLayout={({ children }) => <TabScene>{children}</TabScene>}
       screenOptions={{
-        swipeEnabled: Platform.OS !== 'web',
+        swipeEnabled: false,
         animationEnabled: !isDesktopWeb,
         lazy: isDesktopWeb,
         sceneStyle: { backgroundColor: colors.bg },

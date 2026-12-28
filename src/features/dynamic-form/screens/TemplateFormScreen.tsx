@@ -27,7 +27,8 @@ export function TemplateFormScreen({ mode }: { mode: 'create' | 'edit' }) {
   const [errorMessage, setErrorMessage] = useState<string>();
   const [duplicateCode, setDuplicateCode] = useState(false);
   const [dirty, setDirty] = useState(false);
-  const { confirmDialog, allowExit } = useUnsavedChangesGuard(dirty);
+  const { confirmDialog, allowExit, guardAction } = useUnsavedChangesGuard(dirty);
+  const guardedBack = () => guardAction(back);
 
   const submit = (values: TemplateFormValues) => {
     setErrorMessage(undefined);
@@ -109,12 +110,12 @@ export function TemplateFormScreen({ mode }: { mode: 'create' | 'edit' }) {
         duplicateCode={duplicateCode}
         onDirtyChange={setDirty}
         onSubmit={submit}
-        onBack={back}
-        onNavigateHome={() => router.navigate('/admin')}
-        onNavigateTemplates={() => router.navigate('/admin/templates')}
+        onBack={guardedBack}
+        onNavigateHome={() => guardAction(() => router.navigate('/admin'))}
+        onNavigateTemplates={() => guardAction(() => router.navigate('/admin/templates'))}
         onNavigateDetail={
           mode === 'edit' && code
-            ? () => router.push({ pathname: '/admin/templates/[id]', params: { id: code } })
+            ? () => guardAction(() => router.push({ pathname: '/admin/templates/[id]', params: { id: code } }))
             : undefined
         }
         confirmDialog={confirmDialog}
@@ -123,7 +124,7 @@ export function TemplateFormScreen({ mode }: { mode: 'create' | 'edit' }) {
   }
 
   return (
-    <Screen header={<AppHeader title={mode === 'create' ? 'Tạo mẫu phiếu' : 'Sửa mẫu phiếu'} onBack={back} />}>
+    <Screen header={<AppHeader title={mode === 'create' ? 'Tạo mẫu phiếu' : 'Sửa mẫu phiếu'} onBack={guardedBack} />}>
       <TemplateForm key={mode === 'edit' ? code : 'new'} initial={mode === 'edit' ? detail.data : undefined} loading={mutation.isPending} errorMessage={errorMessage} duplicateCode={duplicateCode} onDirtyChange={setDirty} onSubmit={submit} />
       {confirmDialog}
     </Screen>

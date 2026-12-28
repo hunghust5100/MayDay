@@ -7,7 +7,7 @@ import { applyFieldErrors } from '@/core/api';
 import { getRoleGroup, useSession, type RoleGroup } from '@/core/auth';
 import { FormField, PasswordField, useZodForm } from '@/shared/form';
 import { useLayoutMode, useUnsavedChangesGuard } from '@/shared/hooks';
-import { AppHeader, Button, Card, Icon, Screen, Text, toast } from '@/shared/ui';
+import { AppHeader, Button, Card, Icon, Screen, Text } from '@/shared/ui';
 
 import { ChangePasswordWebView } from '../components/web/ChangePasswordWebView';
 import { useChangePassword } from '../hooks/useAuthMutations';
@@ -64,11 +64,11 @@ export function ChangePasswordScreen() {
     change.mutate(values, {
       onSuccess: () => {
         allowExit();
-        toast.success('Đổi mật khẩu thành công. Vui lòng đăng nhập lại.');
       },
       onError: (error) =>
         applyFieldErrors(error, form.setError, {
           '1007': ['current_password', 'Mật khẩu hiện tại không đúng'],
+          '3008': ['current_password', 'Mật khẩu hiện tại không đúng'],
           '3009': ['current_password', 'Mật khẩu hiện tại không đúng'],
         }),
     });

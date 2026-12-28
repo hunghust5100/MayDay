@@ -51,11 +51,16 @@ export function useDeleteRole() {
   return useMutation({
     mutationFn: adminApi.deleteRole,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ROLES }),
+    meta: { silent: true },
   });
 }
 
-export function usePermissions() {
-  return useQuery({ queryKey: PERMISSIONS, queryFn: ({ signal }) => adminApi.permissions(signal) });
+export function usePermissions(enabled = true) {
+  return useQuery({
+    queryKey: PERMISSIONS,
+    queryFn: ({ signal }) => adminApi.permissions(signal),
+    enabled,
+  });
 }
 
 export function useEditPermission(id: number) {
@@ -84,6 +89,7 @@ export function useAssignPermissions(roleId: number) {
   return useMutation({
     mutationFn: (permissionIds: number[]) => adminApi.assignPermissions(roleId, permissionIds),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [...ROLES, roleId, 'permissions'] }),
+    meta: { silent: true },
   });
 }
 

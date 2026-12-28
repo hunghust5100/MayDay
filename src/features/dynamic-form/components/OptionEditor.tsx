@@ -59,7 +59,7 @@ export function OptionEditor({
         <View className="min-w-0 flex-1">
           <Text variant="h3">Các lựa chọn</Text>
           <Text variant="caption" tone="muted">
-            Nhập nội dung từng đáp án; nhấn Enter ở dòng cuối để thêm nhanh.
+            Nhập nội dung từng đáp án và bật Yêu cầu ảnh nếu cần.
           </Text>
         </View>
       </View>
@@ -82,12 +82,9 @@ export function OptionEditor({
                     placeholder={`Nhập lựa chọn ${i + 1}…`}
                     value={option.option_text}
                     onChange={(option_text) => patch(i, { option_text })}
-                    returnKeyType={i === value.length - 1 ? 'done' : 'next'}
-                    onSubmitEditing={() => {
-                      if (!disabled && i === value.length - 1 && option.option_text.trim()) {
-                        addOption();
-                      }
-                    }}
+                    multiline
+                    containerClassName="min-h-[48px] py-2"
+                    inputClassName="min-h-[30px]"
                     disabled={disabled}
                   />
                 </View>

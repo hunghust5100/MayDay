@@ -38,16 +38,25 @@ export function Dialog({
   const insets = useSafeAreaInsets();
   const { keyboardHeight } = useKeyboardHeight();
   const bottomPad = Platform.OS === 'android' && keyboardHeight > 0 ? keyboardHeight : insets.bottom;
+  const sidePadLeft = Math.max(insets.left + 16, 20);
+  const sidePadRight = Math.max(insets.right + 16, 20);
   return (
-    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={onClose}
+    >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        className="flex-1 items-center justify-center px-3 roomy:px-4"
+        className="flex-1 items-center justify-center"
         style={{
           paddingTop: insets.top + 8,
           paddingBottom: bottomPad + 8,
-          paddingLeft: insets.left ? insets.left + 12 : undefined,
-          paddingRight: insets.right ? insets.right + 12 : undefined,
+          paddingLeft: sidePadLeft,
+          paddingRight: sidePadRight,
         }}
       >
         <Pressable

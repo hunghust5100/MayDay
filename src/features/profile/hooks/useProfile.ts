@@ -13,13 +13,13 @@ export function useProfile() {
   return useQuery({ queryKey: PROFILE_KEY, queryFn: ({ signal }) => profileApi.get(signal) });
 }
 
-export function useEmployeeProfile() {
+export function useEmployeeProfile(enabled = true) {
   const auth = useSession();
   const isStaffOrAdmin = auth.status === 'signedIn' && !isPatientUser(auth.user);
   return useQuery({
     queryKey: EMPLOYEE_PROFILE_KEY,
     queryFn: ({ signal }) => profileApi.getEmployee(signal),
-    enabled: isStaffOrAdmin,
+    enabled: enabled && isStaffOrAdmin,
   });
 }
 

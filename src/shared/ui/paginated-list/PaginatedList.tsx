@@ -49,6 +49,10 @@ export type PaginatedListProps<T> = Omit<
   gapClassName?: string;
 };
 
+function DefaultSeparator() {
+  return <View className="h-2.5 roomy:h-3" />;
+}
+
 /**
  * Danh sách phân trang: kéo để làm mới, cuộn tới cuối tự tải trang sau,
  * có sẵn trạng thái đang tải / rỗng / lỗi. Dùng cùng `usePaginatedQuery` ở core/api.
@@ -71,15 +75,17 @@ export function PaginatedList<T>({
   emptyDescription,
   emptyIcon,
   padded = true,
-  gapClassName = 'gap-2 roomy:gap-3',
+  gapClassName,
   contentContainerClassName,
   contentContainerStyle,
+  ItemSeparatorComponent,
   onScroll,
   ...props
 }: PaginatedListProps<T> & { contentContainerClassName?: string }) {
   const aboveTabBar = useContext(ScreenAboveTabBarContext);
   const tabBarVisibility = useContext(TabBarVisibilityContext);
   const isEmpty = !data || data.length === 0;
+  const resolvedSeparator = ItemSeparatorComponent ?? (gapClassName === undefined ? DefaultSeparator : undefined);
 
   let emptyComponent: ReactElement;
   if (isLoading) emptyComponent = loadingComponent ?? <Spinner fill className="py-16" />;
@@ -97,7 +103,13 @@ export function PaginatedList<T>({
   return (
     <FlatList
       data={data}
-      contentContainerClassName={cn('grow pb-4 roomy:pb-6', padded && 'px-3 roomy:px-5', !isEmpty && gapClassName, contentContainerClassName)}
+      ItemSeparatorComponent={resolvedSeparator}
+      contentContainerClassName={cn(
+        'grow pb-4 roomy:pb-6',
+        padded && 'px-3 roomy:px-5',
+        !isEmpty && gapClassName,
+        contentContainerClassName,
+      )}
       contentContainerStyle={[
         aboveTabBar && tabBarVisibility ? { paddingBottom: tabBarVisibility.tabBarHeight + 16 } : undefined,
         contentContainerStyle,

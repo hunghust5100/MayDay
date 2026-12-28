@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { useWatch } from 'react-hook-form';
+import { useFormState, useWatch } from 'react-hook-form';
 import { Pressable, View } from 'react-native';
 import type { z } from 'zod';
 
@@ -65,9 +65,11 @@ export function QuestionForm({
     },
   });
 
+  const { isDirty, errors } = useFormState({ control: form.control });
+
   useEffect(() => {
-    onDirtyChange?.(form.formState.isDirty || rulesDirty);
-  }, [form.formState.isDirty, rulesDirty, onDirtyChange]);
+    onDirtyChange?.(isDirty || rulesDirty);
+  }, [isDirty, rulesDirty, onDirtyChange]);
 
   const typeQuestion = useWatch({ control: form.control, name: 'type_question' });
   const parentQuestionId = useWatch({ control: form.control, name: 'parent_question_id' });
@@ -97,8 +99,6 @@ export function QuestionForm({
       else onSubmit(data);
     })();
   };
-
-  const errors = form.formState.errors;
 
   return (
     <View className="flex-1 justify-between gap-4">
@@ -209,7 +209,16 @@ export function QuestionForm({
           <FormField
             control={form.control}
             name="placeholder"
-            render={(field) => <TextField {...field} label="Gợi ý nhập liệu" disabled={loading} />}
+            render={(field) => (
+              <TextField
+                {...field}
+                label="Gợi ý nhập liệu"
+                multiline
+                containerClassName="min-h-[54px] py-2"
+                inputClassName="min-h-[36px]"
+                disabled={loading}
+              />
+            )}
           />
           <FormField
             control={form.control}

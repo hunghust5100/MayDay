@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useRef, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -11,6 +12,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useKeyboardHeight } from '@/shared/hooks/useKeyboardHeight';
 import { cn } from '@/shared/utils';
 
 import { TabBarVisibilityContext } from '../tab-bar/tab-bar-context';
@@ -55,39 +57,89 @@ export function Screen({
   onScroll,
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
+  const { keyboardVisible, keyboardScreenY } = useKeyboardHeight();
   const notice = useContext(ScreenNoticeContext);
   const aboveTabBar = useContext(ScreenAboveTabBarContext);
   const tabBarVisibility = useContext(TabBarVisibilityContext);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const scrollOffsetRef = useRef(0);
+  const focusedNodeRef = useRef<MeasurableNode | null>(null);
+  const scrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const keyboardScreenYRef = useRef(keyboardScreenY);
+  useEffect(() => {
+    keyboardScreenYRef.current = keyboardScreenY;
+  }, [keyboardScreenY]);
 
-  const bottomInset = aboveTabBar ? 0 : insets.bottom;
-  const tabBarPadding = Platform.OS !== 'web' && aboveTabBar && tabBarVisibility && !footer ? tabBarVisibility.tabBarHeight : 0;
+  const bottomInset = aboveTabBar || keyboardVisible ? 0 : insets.bottom;
+  const tabBarPadding =
+    Platform.OS !== 'web' && aboveTabBar && tabBarVisibility && !footer && !keyboardVisible
+      ? tabBarVisibility.tabBarHeight
+      : 0;
   const padX = padded ? 'px-3 roomy:px-5' : '';
   const contentWidth = Platform.OS === 'web' ? 'w-full max-w-[1100px] self-center' : '';
 
-  const scrollToNode = useCallback((node: MeasurableNode | null) => {
-    if (!scroll || !node || !scrollRef.current || Platform.OS === 'web') return;
-    setTimeout(() => {
-      const sv = scrollRef.current;
-      const svMeasurable = sv as unknown as MeasurableNode | null;
-      if (!sv || typeof node.measureInWindow !== 'function' || typeof svMeasurable?.measureInWindow !== 'function') return;
-      node.measureInWindow((_nx, nodeY, _nw, nodeH) => {
-        svMeasurable.measureInWindow?.((_sx, scrollY, _sw, scrollH) => {
-          if (!scrollH) return;
-          const bottomLimit = scrollY + scrollH - 24;
-          const topLimit = scrollY + 12;
-          if (nodeY + nodeH > bottomLimit) {
-            const delta = nodeY + nodeH - bottomLimit;
-            sv.scrollTo({ y: Math.max(0, scrollOffsetRef.current + delta), animated: true });
-          } else if (nodeY < topLimit) {
-            const delta = topLimit - nodeY;
-            sv.scrollTo({ y: Math.max(0, scrollOffsetRef.current - delta), animated: true });
-          }
+  const performScrollToNode = useCallback(
+    (node: MeasurableNode | null, delayMs = 120) => {
+      if (!scroll || !node || !scrollRef.current || Platform.OS === 'web') return;
+      if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
+      scrollTimerRef.current = setTimeout(() => {
+        scrollTimerRef.current = null;
+        const sv = scrollRef.current;
+        const svMeasurable = sv as unknown as MeasurableNode | null;
+        if (!sv || typeof node.measureInWindow !== 'function' || typeof svMeasurable?.measureInWindow !== 'function') return;
+        node.measureInWindow((_nx, nodeY, _nw, nodeH) => {
+          svMeasurable.measureInWindow?.((_sx, scrollY, _sw, scrollH) => {
+            if (!scrollH) return;
+            const visibleBottom =
+              keyboardScreenYRef.current > 0
+                ? Math.min(scrollY + scrollH, keyboardScreenYRef.current)
+                : scrollY + scrollH;
+            const bottomLimit = visibleBottom - 24;
+            const topLimit = scrollY + 12;
+            if (nodeY + nodeH > bottomLimit) {
+              const delta = nodeY + nodeH - bottomLimit;
+              sv.scrollTo({ y: Math.max(0, scrollOffsetRef.current + delta), animated: true });
+            } else if (nodeY < topLimit) {
+              const delta = topLimit - nodeY;
+              sv.scrollTo({ y: Math.max(0, scrollOffsetRef.current - delta), animated: true });
+            }
+          });
         });
-      });
-    }, 120);
-  }, [scroll]);
+      }, delayMs);
+    },
+    [scroll],
+  );
+
+  const scrollToNode = useCallback(
+    (node: MeasurableNode | null) => {
+      focusedNodeRef.current = node;
+      performScrollToNode(node, 140);
+    },
+    [performScrollToNode],
+  );
+
+  useEffect(() => {
+    if (!scroll || Platform.OS === 'web') return;
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, (event) => {
+      if (event.endCoordinates?.screenY) {
+        keyboardScreenYRef.current = event.endCoordinates.screenY;
+      }
+      if (focusedNodeRef.current) {
+        performScrollToNode(focusedNodeRef.current, 90);
+      }
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      keyboardScreenYRef.current = 0;
+      focusedNodeRef.current = null;
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+      if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
+    };
+  }, [scroll, performScrollToNode]);
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
@@ -101,7 +153,7 @@ export function Screen({
   return (
     <ScreenScrollContext.Provider value={scroll ? { scrollToNode } : null}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
         className={cn('flex-1 bg-bg', className)}
         style={{ paddingTop: safeTop ? insets.top : 0, paddingLeft: insets.left, paddingRight: insets.right }}>
         {notice}

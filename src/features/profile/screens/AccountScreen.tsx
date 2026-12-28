@@ -22,9 +22,9 @@ import { getRoleGroup, ROLE_GROUP_LABELS, useSession } from '@/core/auth';
 import { useLogout } from '@/features/auth';
 import { useBranches } from '@/features/facilities';
 import { APP_NAME } from '@/shared/constants';
-import { useLayoutMode } from '@/shared/hooks';
+import { useLayoutMode, useLazyTabEnabled } from '@/shared/hooks';
 import { shadowStyle } from '@/shared/theme';
-import { Avatar, Badge, Button, Card, ConfirmDialog, Divider, Icon, Screen, Text } from '@/shared/ui';
+import { Avatar, Badge, Button, Card, ConfirmDialog, Divider, Icon, Screen, Spinner, Text } from '@/shared/ui';
 import { formatPhone } from '@/shared/utils';
 
 import { AvatarPickerSheet } from '../components/AvatarPickerSheet';
@@ -49,11 +49,12 @@ export function AccountScreen() {
   const insets = useSafeAreaInsets();
   const auth = useSession();
   const logout = useLogout();
+  const lazyEnabled = useLazyTabEnabled();
   const updateAvatar = useUpdateAvatar();
-  const employee = useEmployeeProfile();
+  const employee = useEmployeeProfile(lazyEnabled);
   const isSignedIn = auth.status === 'signedIn';
   const group = isSignedIn ? getRoleGroup(auth.user.role_id, auth.user.role_name) : 'patient';
-  const branches = useBranches(isSignedIn && group === 'staff');
+  const branches = useBranches(lazyEnabled && isSignedIn && group === 'staff');
   const [confirming, setConfirming] = useState(false);
   const [avatarSheet, setAvatarSheet] = useState(false);
 
@@ -148,6 +149,11 @@ export function AccountScreen() {
               onPress={() => setAvatarSheet(true)}
               className="relative shrink-0 active:opacity-80">
               <Avatar uri={user.avatar_url} name={user.full_name} size="xl" />
+              {updateAvatar.isPending && (
+                <View className="absolute inset-0 items-center justify-center rounded-full bg-text/35">
+                  <Spinner size="small" />
+                </View>
+              )}
               <View className="absolute -bottom-0.5 -right-0.5 h-7 w-7 items-center justify-center rounded-full border-2 border-surface bg-primary">
                 <Icon as={Camera} size={13} color="on-primary" />
               </View>

@@ -6,7 +6,7 @@ import { RefreshControl, ScrollView, View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
 import { SearchBar } from '@/shared/form';
-import { useLayoutMode } from '@/shared/hooks';
+import { useLayoutMode, useLazyTabEnabled } from '@/shared/hooks';
 import {
   BottomSheet,
   Button,
@@ -54,7 +54,8 @@ export function FacilitiesScreen() {
   const [draftStatus, setDraftStatus] = useState<StatusFilter>('all');
   const [clinicModal, setClinicModal] = useState<{ branch: Branch; clinic: Clinic | null } | null>(null);
 
-  const branches = useBranches(true, {
+  const lazyEnabled = useLazyTabEnabled();
+  const branches = useBranches(lazyEnabled, {
     keyword: keyword || undefined,
     is_active: isActiveFilter,
   });
@@ -144,7 +145,7 @@ export function FacilitiesScreen() {
           </View>
         )}
 
-        {branches.isLoading ? (
+        {!lazyEnabled || branches.isLoading ? (
           <View className="py-10">
             <Spinner />
           </View>

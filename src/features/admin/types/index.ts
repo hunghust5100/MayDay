@@ -44,6 +44,9 @@ export type UserListQuery = PaginationQuery & UserFilters;
 export type UserDetail = UserListItem & {
   date_of_birth?: number | null;
   gender?: Gender | null;
+  street_address?: string | null;
+  ward_commune?: string | null;
+  province_city?: string | null;
   profile: Staff | PatientProfile | null;
 };
 

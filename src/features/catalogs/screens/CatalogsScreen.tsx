@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { FlaskConical, Pill, Sparkles, Trash2 } from 'lucide-react-native';
+import { AlertCircle, FlaskConical, Pill, Plus, Save, Sparkles, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 
@@ -8,10 +8,10 @@ import { TextField } from '@/shared/form';
 import { useLayoutMode } from '@/shared/hooks';
 import {
   AppHeader,
+  BottomSheet,
   Button,
   Card,
   ConfirmDialog,
-  ContentModal,
   Divider,
   EmptyState,
   ErrorState,
@@ -49,6 +49,8 @@ export function CatalogsScreen() {
   const [name, setName] = useState('');
   const [extra1, setExtra1] = useState('');
   const [extra2, setExtra2] = useState('');
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<
     | { kind: 'medicine'; id: string; label: string }
     | { kind: 'test-type'; id: number; label: string }
@@ -78,11 +80,42 @@ export function CatalogsScreen() {
     setName('');
     setExtra1('');
     setExtra2('');
+    setSubmitError(null);
+    setConfirmDiscard(false);
     setModalOpen(true);
   };
 
+  const isSheetDirty = (() => {
+    if (!modalOpen) return false;
+    if (tab === 'medicines') {
+      if (editingMed) {
+        return (
+          name !== editingMed.medicine_name ||
+          extra1 !== (editingMed.active_ingredient ?? '') ||
+          extra2 !== (editingMed.treatment_group ?? '')
+        );
+      }
+      return Boolean(code.trim() || name.trim() || extra1.trim() || extra2.trim());
+    }
+    if (tab === 'test-types') {
+      if (editingTest) {
+        return (
+          name !== editingTest.test_type_name ||
+          extra1 !== (editingTest.procedure_method ?? '') ||
+          extra2 !== (editingTest.standard_duration != null ? String(editingTest.standard_duration) : '')
+        );
+      }
+      return Boolean(name.trim() || extra1.trim() || extra2.trim());
+    }
+    if (editingWheal) {
+      return name !== editingWheal.characteristic_name || extra1 !== (editingWheal.description ?? '');
+    }
+    return Boolean(name.trim() || extra1.trim());
+  })();
+
   const handleSave = () => {
     if (!name.trim()) return;
+    setSubmitError(null);
     if (tab === 'medicines') {
       const medId = editingMed?.medicine_id ?? (code.trim() || `MED_${Date.now()}`);
       saveMedicine.mutate(
@@ -100,7 +133,11 @@ export function CatalogsScreen() {
             toast.success('Đã lưu thuốc.');
             setModalOpen(false);
           },
-          onError: (e) => toast.error(getErrorMessage(e)),
+          onError: (e) => {
+            const msg = getErrorMessage(e);
+            setSubmitError(msg);
+            if (isDesktopWeb) toast.error(msg);
+          },
         },
       );
     } else if (tab === 'test-types') {
@@ -119,7 +156,11 @@ export function CatalogsScreen() {
             toast.success('Đã lưu loại test.');
             setModalOpen(false);
           },
-          onError: (e) => toast.error(getErrorMessage(e)),
+          onError: (e) => {
+            const msg = getErrorMessage(e);
+            setSubmitError(msg);
+            if (isDesktopWeb) toast.error(msg);
+          },
         },
       );
     } else {
@@ -136,7 +177,11 @@ export function CatalogsScreen() {
             toast.success('Đã lưu đặc điểm sẩn phù.');
             setModalOpen(false);
           },
-          onError: (e) => toast.error(getErrorMessage(e)),
+          onError: (e) => {
+            const msg = getErrorMessage(e);
+            setSubmitError(msg);
+            if (isDesktopWeb) toast.error(msg);
+          },
         },
       );
     }
@@ -144,6 +189,16 @@ export function CatalogsScreen() {
 
   const saving = saveMedicine.isPending || saveTestType.isPending || saveWheal.isPending;
   const deleting = deleteMedicine.isPending || deleteTestType.isPending || deleteWheal.isPending;
+
+  const requestCloseSheet = () => {
+    if (saving) return;
+    if (isSheetDirty) {
+      setConfirmDiscard(true);
+      return;
+    }
+    setSubmitError(null);
+    setModalOpen(false);
+  };
 
   const openEditMedicine = (item: MedicineItem) => {
     setEditingMed(item);
@@ -153,6 +208,8 @@ export function CatalogsScreen() {
     setName(item.medicine_name);
     setExtra1(item.active_ingredient ?? '');
     setExtra2(item.treatment_group ?? '');
+    setSubmitError(null);
+    setConfirmDiscard(false);
     setModalOpen(true);
   };
 
@@ -163,6 +220,8 @@ export function CatalogsScreen() {
     setName(item.test_type_name);
     setExtra1(item.procedure_method ?? '');
     setExtra2(item.standard_duration != null ? String(item.standard_duration) : '');
+    setSubmitError(null);
+    setConfirmDiscard(false);
     setModalOpen(true);
   };
 
@@ -172,6 +231,8 @@ export function CatalogsScreen() {
     setEditingWheal(item);
     setName(item.characteristic_name);
     setExtra1(item.description ?? '');
+    setSubmitError(null);
+    setConfirmDiscard(false);
     setModalOpen(true);
   };
 
@@ -238,9 +299,9 @@ export function CatalogsScreen() {
           onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin'))}
           right={
             <Button
-              title={tab === 'medicines' ? 'Thêm thuốc' : tab === 'test-types' ? 'Thêm test' : 'Thêm sẩn phù'}
+              title="Thêm"
               size="sm"
-              leftIcon={tab === 'medicines' ? Pill : tab === 'test-types' ? FlaskConical : Sparkles}
+              leftIcon={Plus}
               onPress={openCreate}
             />
           }
@@ -305,14 +366,7 @@ export function CatalogsScreen() {
                       />
                     }
                     chevron={false}
-                    onPress={() => {
-                      setEditingMed(item);
-                      setCode(item.medicine_id);
-                      setName(item.medicine_name);
-                      setExtra1(item.active_ingredient ?? '');
-                      setExtra2(item.treatment_group ?? '');
-                      setModalOpen(true);
-                    }}
+                    onPress={() => openEditMedicine(item)}
                   />
                 </View>
               ))}
@@ -348,13 +402,7 @@ export function CatalogsScreen() {
                       />
                     }
                     chevron={false}
-                    onPress={() => {
-                      setEditingTest(item);
-                      setName(item.test_type_name);
-                      setExtra1(item.procedure_method ?? '');
-                      setExtra2(item.standard_duration != null ? String(item.standard_duration) : '');
-                      setModalOpen(true);
-                    }}
+                    onPress={() => openEditTestType(item)}
                   />
                 </View>
               ))}
@@ -383,12 +431,7 @@ export function CatalogsScreen() {
                       />
                     }
                     chevron={false}
-                    onPress={() => {
-                      setEditingWheal(item);
-                      setName(item.characteristic_name);
-                      setExtra1(item.description ?? '');
-                      setModalOpen(true);
-                    }}
+                    onPress={() => openEditWheal(item)}
                   />
                 </View>
               ))}
@@ -396,7 +439,7 @@ export function CatalogsScreen() {
         )}
       </View>
 
-      <ContentModal
+      <BottomSheet
         visible={modalOpen}
         title={
           tab === 'medicines'
@@ -411,12 +454,49 @@ export function CatalogsScreen() {
                 ? 'Sửa đặc điểm sẩn phù'
                 : 'Thêm đặc điểm sẩn phù'
         }
-        onClose={() => setModalOpen(false)}
+        onClose={requestCloseSheet}
+        footer={
+          <View className="flex-row items-stretch gap-2">
+            <Button
+              title="Hủy"
+              size="sm"
+              variant="ghost"
+              className="min-w-0 flex-1 self-stretch"
+              disabled={saving}
+              onPress={requestCloseSheet}
+            />
+            <Button
+              title="Lưu"
+              size="sm"
+              leftIcon={Save}
+              className="min-w-0 flex-1 self-stretch"
+              disabled={!name.trim() || saving}
+              loading={saving}
+              onPress={handleSave}
+            />
+          </View>
+        }
       >
-        <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          <View className="gap-3 pb-1">
+        <ScrollView className="min-h-0" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <View className="gap-3 pb-2">
+            {submitError && (
+              <View className="flex-row items-start gap-2 rounded-input border border-danger/30 bg-danger-soft px-3 py-2">
+                <Icon as={AlertCircle} size={16} color="danger" />
+                <Text variant="caption" tone="danger" className="flex-1">
+                  {submitError}
+                </Text>
+              </View>
+            )}
             {tab === 'medicines' && !editingMed && (
-              <TextField label="Mã thuốc (tùy chọn)" placeholder="VD: MED_CETI" value={code} onChange={setCode} />
+              <TextField
+                label="Mã thuốc (tùy chọn)"
+                placeholder="VD: MED_CETI"
+                value={code}
+                onChange={(v) => {
+                  setCode(v);
+                  setSubmitError(null);
+                }}
+              />
             )}
             <TextField
               label={
@@ -428,7 +508,10 @@ export function CatalogsScreen() {
               }
               required
               value={name}
-              onChange={setName}
+              onChange={(v) => {
+                setName(v);
+                setSubmitError(null);
+              }}
             />
             <TextField
               label={
@@ -438,8 +521,12 @@ export function CatalogsScreen() {
                     ? 'Quy trình thực hiện'
                     : 'Mô tả'
               }
+              multiline={tab !== 'medicines'}
               value={extra1}
-              onChange={setExtra1}
+              onChange={(v) => {
+                setExtra1(v);
+                setSubmitError(null);
+              }}
             />
             {tab === 'medicines' && (
               <View className="gap-1.5">
@@ -477,13 +564,30 @@ export function CatalogsScreen() {
                 label="Thời gian chuẩn (phút)"
                 keyboardType="decimal-pad"
                 value={extra2}
-                onChange={setExtra2}
+                onChange={(v) => {
+                  setExtra2(v);
+                  setSubmitError(null);
+                }}
               />
             )}
-            <Button title="Lưu" fullWidth disabled={!name.trim()} loading={saving} onPress={handleSave} className="mt-2" />
           </View>
         </ScrollView>
-      </ContentModal>
+      </BottomSheet>
+
+      <ConfirmDialog
+        visible={confirmDiscard}
+        title="Chưa lưu thay đổi?"
+        description="Thông tin bạn đang nhập sẽ bị mất nếu đóng lúc này."
+        confirmLabel="Đóng không lưu"
+        cancelLabel="Tiếp tục nhập"
+        destructive
+        onCancel={() => setConfirmDiscard(false)}
+        onConfirm={() => {
+          setConfirmDiscard(false);
+          setSubmitError(null);
+          setModalOpen(false);
+        }}
+      />
 
       <ConfirmDialog
         visible={deleteTarget !== null}
