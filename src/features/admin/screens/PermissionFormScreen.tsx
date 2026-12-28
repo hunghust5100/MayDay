@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { KeyRound, Layers } from 'lucide-react-native';
+import { useFormState } from 'react-hook-form';
 import { View } from 'react-native';
 
 import { applyFieldErrors, getErrorMessage } from '@/core/api';
@@ -27,7 +28,8 @@ function PermissionForm({ permission }: { permission: Permission }) {
     },
   });
   const { control } = form;
-  const { confirmDialog, allowExit } = useUnsavedChangesGuard(form.formState.isDirty);
+  const { isDirty } = useFormState({ control });
+  const { confirmDialog, allowExit, guardAction } = useUnsavedChangesGuard(isDirty);
 
   const submit = form.handleSubmit((values) =>
     edit.mutate(
@@ -52,11 +54,13 @@ function PermissionForm({ permission }: { permission: Permission }) {
       <PermissionFormWebView
         permission={permission}
         control={control}
-        isDirty={form.formState.isDirty}
+        isDirty={isDirty}
         isPending={edit.isPending}
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/rbac'))}
-        onNavigateHome={() => router.navigate('/admin')}
-        onNavigateRbac={() => router.navigate('/admin/rbac')}
+        onBack={() =>
+          guardAction(() => (router.canGoBack() ? router.back() : router.replace('/admin/rbac')))
+        }
+        onNavigateHome={() => guardAction(() => router.navigate('/admin'))}
+        onNavigateRbac={() => guardAction(() => router.navigate('/admin/rbac'))}
         onSubmit={() => void submit()}
         confirmDialog={confirmDialog}
       />

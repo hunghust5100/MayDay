@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
+import { useClientPagination } from '@/shared/hooks';
 import {
   Badge,
   Button,
@@ -138,30 +139,33 @@ function BranchDetailPanel({
   onEditClinic: (branch: Branch, clinic: Clinic) => void;
 }) {
   const clinicsQuery = useClinics(branch.id);
-  const clinics = clinicsQuery.data ?? [];
+  const clinics = useMemo(() => clinicsQuery.data ?? [], [clinicsQuery.data]);
+  const clinicsPagination = useClientPagination(clinics, 10);
   const [deleteTarget, setDeleteTarget] = useState<Clinic | null>(null);
+  const [confirmDeleteBranch, setConfirmDeleteBranch] = useState(false);
   const { remove } = useFacilityMutation('clinics', deleteTarget?.id);
+  const branchMutation = useFacilityMutation('branches', branch.id);
 
   const clinicColumns = useMemo<readonly WebTableColumn<Clinic>[]>(
     () => [
       {
         key: 'index',
         header: 'STT',
-        width: 64,
+        width: 52,
         align: 'center',
         render: (_item, index) => (
           <Text variant="caption" weight="semibold" tone="muted">
-            {index + 1}
+            {(clinicsPagination.page - 1) * clinicsPagination.pageSize + index + 1}
           </Text>
         ),
       },
       {
         key: 'name',
         header: 'Tên phòng khám',
-        flex: 1.6,
-        minWidth: 220,
+        flex: 1,
+        minWidth: 160,
         render: (item) => (
-          <View className="flex-row items-center gap-2.5">
+          <View className="w-full min-w-0 flex-row items-center gap-2.5">
             <View className="h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft">
               <Icon as={Stethoscope} size={15} color="primary-strong" />
             </View>
@@ -172,20 +176,9 @@ function BranchDetailPanel({
         ),
       },
       {
-        key: 'branch',
-        header: 'Chi nhánh',
-        flex: 1.1,
-        minWidth: 160,
-        render: () => (
-          <Text variant="caption" tone="muted" numberOfLines={1}>
-            {branch.name}
-          </Text>
-        ),
-      },
-      {
         key: 'actions',
         header: 'Thao tác',
-        width: 170,
+        width: 152,
         align: 'right',
         render: (item) => (
           <View className="flex-row items-center justify-end gap-1.5">
@@ -215,7 +208,7 @@ function BranchDetailPanel({
         ),
       },
     ],
-    [branch, onEditClinic],
+    [branch, clinicsPagination.page, clinicsPagination.pageSize, onEditClinic],
   );
 
   const handleConfirmDelete = () => {
@@ -227,6 +220,19 @@ function BranchDetailPanel({
       },
       onError: (err) => {
         setDeleteTarget(null);
+        toast.error(getErrorMessage(err));
+      },
+    });
+  };
+
+  const handleConfirmDeleteBranch = () => {
+    branchMutation.remove.mutate(undefined, {
+      onSuccess: () => {
+        toast.success('Đã xóa chi nhánh.');
+        setConfirmDeleteBranch(false);
+      },
+      onError: (err) => {
+        setConfirmDeleteBranch(false);
         toast.error(getErrorMessage(err));
       },
     });
@@ -261,13 +267,22 @@ function BranchDetailPanel({
             </View>
           </View>
 
-          <Button
-            title="Chỉnh sửa chi nhánh"
-            size="sm"
-            variant="outline"
-            leftIcon={Pencil}
-            onPress={() => onEditBranch(branch.id)}
-          />
+          <View className="shrink-0 flex-row items-center gap-2">
+            <Button
+              title="Chỉnh sửa"
+              size="sm"
+              variant="outline"
+              leftIcon={Pencil}
+              onPress={() => onEditBranch(branch.id)}
+            />
+            <Button
+              title="Xóa"
+              size="sm"
+              variant="danger-soft"
+              leftIcon={Trash2}
+              onPress={() => setConfirmDeleteBranch(true)}
+            />
+          </View>
         </View>
 
         <Divider />
@@ -306,7 +321,7 @@ function BranchDetailPanel({
 
         <WebDataTable
           columns={clinicColumns}
-          data={clinics}
+          data={clinicsPagination.pageItems}
           keyExtractor={(item) => String(item.id)}
           onRowPress={(item) => onEditClinic(branch, item)}
           loading={clinicsQuery.isLoading}
@@ -316,13 +331,25 @@ function BranchDetailPanel({
           onRetry={() => void clinicsQuery.refetch()}
           emptyIcon={Stethoscope}
           emptyTitle="Chi nhánh chưa có phòng khám"
-          emptyDescription="Thêm phòng khám trực thuộc để phân công bác sĩ và điều phối khám bệnh."
           emptyActionLabel="Thêm phòng khám"
           onEmptyAction={() => onAddClinic(branch)}
-          totalCount={clinics.length}
-          minTableWidth={620}
+          pagination={clinicsPagination.pagination}
+          totalCount={clinicsPagination.totalCount}
         />
       </View>
+
+      <ConfirmDialog
+        visible={confirmDeleteBranch}
+        title="Xóa chi nhánh?"
+        description={`Xóa "${branch.name}"? Thao tác không thể hoàn tác nếu chi nhánh vẫn còn dữ liệu liên kết.`}
+        confirmLabel="Xóa"
+        destructive
+        loading={branchMutation.remove.isPending}
+        onCancel={() => {
+          if (!branchMutation.remove.isPending) setConfirmDeleteBranch(false);
+        }}
+        onConfirm={handleConfirmDeleteBranch}
+      />
 
       <ConfirmDialog
         visible={deleteTarget !== null}
@@ -385,7 +412,6 @@ export function FacilitiesWebView({
               { label: 'Cơ sở vật chất' },
             ]}
             title="Cơ sở vật chất"
-            subtitle="Quản lý danh sách chi nhánh và các phòng khám chuyên khoa trực thuộc theo từng cơ sở."
             actions={
               <Button
                 title="Thêm chi nhánh"
@@ -458,7 +484,7 @@ export function FacilitiesWebView({
           ) : (
             <WebDetailLayout
               asidePosition="left"
-              asideWidth={390}
+              asideWidth={330}
               stickyAside
               aside={
                 <Card padding="md" className="gap-3">

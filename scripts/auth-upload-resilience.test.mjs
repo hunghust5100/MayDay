@@ -362,4 +362,68 @@ const mockUser = {
   assert.equal(session.getToken(), s2New, 'stale Session 1 refresh must not overwrite Session 2 token');
 }
 
-console.log('ALL 7 auth/token/upload resilience checks PASSED!');
+// 8. Web HTTPS media proxy URL resolution & MinIO presigned URL safety
+{
+  const { resolveMediaUrl } = cjsRequire('../src/core/api/media-url.ts');
+  const origWindow = globalThis.window;
+
+  // Native Android keeps direct HTTP MinIO URL untouched
+  platformOS = 'android';
+  const minioUrl = 'http://160.191.46.107:9000/mayday/avatars/u1.jpg';
+  assert.equal(resolveMediaUrl(minioUrl), minioUrl);
+
+  // Web HTTPS routes plain-HTTP MinIO URL through /api/media?url=...
+  platformOS = 'web';
+  globalThis.window = { location: { protocol: 'https:' } };
+  try {
+    const proxied = resolveMediaUrl(minioUrl, { cacheBust: 12345 });
+    assert.equal(proxied, `/api/media?url=${encodeURIComponent(minioUrl)}&_v=12345`);
+    // Idempotent when already proxied
+    assert.equal(resolveMediaUrl(proxied), proxied);
+
+    // Presigned S3 URL must NOT have its signed inner query mutated
+    const signedUrl = 'http://160.191.46.107:9000/mayday/a.jpg?X-Amz-Signature=abc123';
+    const proxiedSigned = resolveMediaUrl(signedUrl, { cacheBust: 999 });
+    assert.equal(proxiedSigned, `/api/media?url=${encodeURIComponent(signedUrl)}&_v=999`);
+
+    // Blob / data URLs stay untouched
+    assert.equal(resolveMediaUrl('blob:https://app.example/123'), 'blob:https://app.example/123');
+    assert.equal(resolveMediaUrl('data:image/png;base64,AAA'), 'data:image/png;base64,AAA');
+
+    // Relative /uploads path resolves to backend origin and proxies on HTTPS
+    const rel = resolveMediaUrl('/uploads/avatars/u1.jpg');
+    assert.ok(rel.startsWith('/api/media?url='), 'relative upload path should proxy on HTTPS web');
+  } finally {
+    globalThis.window = origWindow;
+    platformOS = 'android';
+  }
+}
+
+// 9. api/media.ts allowlist rejects SSRF hosts and forwards allowed MinIO origin
+{
+  const mediaProxy = cjsRequire('../api/media.ts');
+  const ssrfResp = await mediaProxy.GET(
+    new Request('https://drmayday.vercel.app/api/media?url=http://169.254.169.254/latest/meta-data/'),
+  );
+  assert.equal(ssrfResp.status, 403, 'disallowed host must return 403');
+
+  const missingResp = await mediaProxy.GET(new Request('https://drmayday.vercel.app/api/media'));
+  assert.equal(missingResp.status, 400, 'missing url must return 400');
+
+  globalThis.fetch = async (url) => {
+    assert.equal(String(url), 'http://160.191.46.107:9000/mayday/avatars/u1.jpg');
+    return new Response(new Uint8Array([1, 2, 3]), {
+      status: 200,
+      headers: { 'content-type': 'image/jpeg' },
+    });
+  };
+  const okResp = await mediaProxy.GET(
+    new Request(
+      `https://drmayday.vercel.app/api/media?url=${encodeURIComponent('http://160.191.46.107:9000/mayday/avatars/u1.jpg')}&_v=123`,
+    ),
+  );
+  assert.equal(okResp.status, 200);
+  assert.equal(okResp.headers.get('content-type'), 'image/jpeg');
+}
+
+console.log('ALL 9 auth/token/upload/media-proxy resilience checks PASSED!');

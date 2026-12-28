@@ -67,7 +67,6 @@ export function UserEditWebView({
               { label: 'Chỉnh sửa' },
             ]}
             title={`Chỉnh sửa: ${user.full_name}`}
-            subtitle="Cập nhật thông tin cá nhân, vai trò và trạng thái hoạt động của tài khoản."
             actions={
               <Button
                 title="Quay lại"
@@ -148,11 +147,7 @@ export function UserEditWebView({
                       onChange={onChange}
                       error={error}
                       disabled={isSelf}
-                      hint={
-                        isSelf
-                          ? 'Không thể tự đổi vai trò của chính mình'
-                          : 'Có hiệu lực từ lần thao tác kế tiếp của người dùng'
-                      }
+                      hint={isSelf ? 'Không thể tự đổi vai trò của chính mình' : undefined}
                     />
                   )}
                 />

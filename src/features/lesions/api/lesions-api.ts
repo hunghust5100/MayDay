@@ -1,4 +1,4 @@
-import { api } from '@/core/api';
+import { api, resolveMediaUrl } from '@/core/api';
 
 import type {
   EpisodeInput,
@@ -68,7 +68,10 @@ function normalizeLocation(raw: Record<string, unknown>): LesionLocation {
 function normalizePhoto(raw: Record<string, unknown>): LesionPhoto {
   const attRaw = (raw.attachment as Record<string, unknown> | undefined) ?? undefined;
   const attachmentId = String(raw.attachment_id ?? attRaw?.attachment_id ?? '');
-  const fileUrl = String(attRaw?.file_url ?? raw.photo_url ?? raw.annotated_url ?? '');
+  const rawFileUrl = String(attRaw?.file_url ?? raw.photo_url ?? raw.annotated_url ?? '');
+  const fileUrl = resolveMediaUrl(rawFileUrl) ?? rawFileUrl;
+  const rawAnnotatedUrl = (raw.photo_url ?? raw.annotated_url ?? null) as string | null;
+  const annotatedUrl = resolveMediaUrl(rawAnnotatedUrl) ?? rawAnnotatedUrl;
   return {
     photo_id: String(raw.photo_id ?? ''),
     episode_id: String(raw.episode_id ?? ''),
@@ -81,7 +84,7 @@ function normalizePhoto(raw: Record<string, unknown>): LesionPhoto {
     burn_score: toNumOrNull(raw.diem_bong_rat_nrs ?? raw.burn_score),
     hives_count: toNumOrNull(raw.wheal_count ?? raw.hives_count),
     local_auas: toNumOrNull(raw.local_auas_index ?? raw.local_auas),
-    annotated_url: (raw.photo_url ?? raw.annotated_url ?? null) as string | null,
+    annotated_url: annotatedUrl,
     created_at: String(raw.created_at ?? ''),
     updated_at: String(raw.updated_at ?? raw.created_at ?? ''),
     attachment: {

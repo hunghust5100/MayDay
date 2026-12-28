@@ -21,6 +21,7 @@ import {
   Divider,
   Icon,
   InfoGrid,
+  Spinner,
   Text,
   WebDetailLayout,
   WebPageHeader,
@@ -84,7 +85,6 @@ export function AdminAccountWebView({
               { label: 'Tài khoản' },
             ]}
             title="Tài khoản quản trị"
-            subtitle="Quản lý thông tin hồ sơ cá nhân, ảnh đại diện và thiết lập bảo mật đăng nhập."
           />
 
           <WebDetailLayout
@@ -108,6 +108,11 @@ export function AdminAccountWebView({
                     className="relative shrink-0 active:opacity-80"
                   >
                     <Avatar uri={user.avatar_url} name={user.full_name} size="xl" />
+                    {avatarPending && (
+                      <View className="absolute inset-0 items-center justify-center rounded-full bg-text/35">
+                        <Spinner size="small" />
+                      </View>
+                    )}
                     <View className="absolute -bottom-0.5 -right-0.5 h-8 w-8 items-center justify-center rounded-full border-2 border-surface bg-primary">
                       <Icon as={Camera} size={14} color="on-primary" />
                     </View>
@@ -178,10 +183,6 @@ export function AdminAccountWebView({
                     <Text variant="h3">Bảo mật & Phiên đăng nhập</Text>
                   </View>
                   <Divider />
-
-                  <Text variant="caption" tone="muted" className="leading-[20px]">
-                    Nên đổi mật khẩu định kỳ để đảm bảo an toàn cho tài khoản quản trị hệ thống.
-                  </Text>
 
                   <Button
                     title="Đổi mật khẩu"

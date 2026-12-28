@@ -1,4 +1,5 @@
 // Public API: custom hook dùng chung
+export { useClientPagination } from './useClientPagination';
 export { useDebounce } from './useDebounce';
 export { useDisclosure } from './useDisclosure';
 export { useKeyboardHeight } from './useKeyboardHeight';

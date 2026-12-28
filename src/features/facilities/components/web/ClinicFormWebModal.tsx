@@ -50,11 +50,6 @@ export function ClinicFormWebModal({
         visible={visible}
         onClose={onClose}
         title={isNew ? 'Thêm phòng khám' : 'Chỉnh sửa phòng khám'}
-        subtitle={
-          isNew
-            ? 'Tạo phòng khám mới trực thuộc chi nhánh đã chọn.'
-            : `Cập nhật thông tin phòng khám ${clinic?.name ?? ''}.`
-        }
         size="sm"
         closeOnEsc={!busy}
         closeOnBackdrop={!busy}

@@ -81,14 +81,9 @@ export function AvatarPickerWebModal({
           className="flex-row items-center gap-3.5 rounded-card border border-border bg-surface p-3.5 hover:border-primary/50 hover:bg-primary-soft/25 active:opacity-80"
         >
           <IconTile icon={Images} tone="indigo" />
-          <View className="min-w-0 flex-1 gap-0.5">
-            <Text variant="label" className="text-sm">
-              Chọn ảnh từ máy tính
-            </Text>
-            <Text variant="caption" tone="muted">
-              Tải lên ảnh chân dung hoặc biểu trưng mới
-            </Text>
-          </View>
+          <Text variant="label" className="min-w-0 flex-1 text-sm">
+            Chọn ảnh từ máy tính
+          </Text>
         </Pressable>
 
         {hasAvatar ? (
@@ -102,14 +97,9 @@ export function AvatarPickerWebModal({
             className="flex-row items-center gap-3.5 rounded-card border border-border bg-surface p-3.5 hover:border-danger/40 hover:bg-danger-soft/30 active:opacity-80"
           >
             <IconTile icon={Trash2} tone="rose" />
-            <View className="min-w-0 flex-1 gap-0.5">
-              <Text variant="label" className="text-sm text-danger-strong">
-                Xóa ảnh đại diện
-              </Text>
-              <Text variant="caption" tone="muted">
-                Quay về hiển thị chữ cái đầu theo tên
-              </Text>
-            </View>
+            <Text variant="label" className="min-w-0 flex-1 text-sm text-danger-strong">
+              Xóa ảnh đại diện
+            </Text>
           </Pressable>
         ) : null}
       </View>

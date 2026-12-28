@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { usePaginatedQuery } from '@/core/api';
+import { usePageQuery, usePaginatedQuery, WEB_DEFAULT_PAGE_SIZE } from '@/core/api';
 
 import { adminApi } from '../api/admin-api';
 import type { AssignWorkplaceRequest, EditUserRequest, UserFilters } from '../types';
@@ -14,6 +14,19 @@ export function useUsers(filters: UserFilters, options?: { enabled?: boolean; li
     enabled: options?.enabled,
     limit: options?.limit,
     pageErrorFeedback: true,
+  });
+}
+
+export function useUsersPage(
+  filters: UserFilters,
+  options: { page: number; limit?: number; enabled?: boolean },
+) {
+  return usePageQuery({
+    queryKey: [...USERS, 'page', filters],
+    queryFn: ({ page, limit, signal }) => adminApi.users({ ...filters, page, limit }, signal),
+    page: options.page,
+    limit: options.limit ?? WEB_DEFAULT_PAGE_SIZE,
+    enabled: options.enabled,
   });
 }
 

@@ -30,6 +30,7 @@ export type WebTableColumn<T> = {
 export type WebTablePagination = {
   page: number;
   totalPages: number;
+  pageSize?: number;
   onPageChange: (page: number) => void;
 };
 
@@ -67,7 +68,7 @@ export type WebDataTableProps<T> = {
 };
 
 const ALIGN_CELL_CLASS: Record<WebTableAlign, string> = {
-  left: 'items-start',
+  left: '',
   center: 'items-center',
   right: 'items-end',
 };
@@ -77,6 +78,20 @@ const ALIGN_TEXT_CLASS: Record<WebTableAlign, string> = {
   center: 'text-center',
   right: 'text-right',
 };
+
+function buildPageRange(current: number, total: number): (number | 'ellipsis')[] {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, idx) => idx + 1);
+  }
+  const pages: (number | 'ellipsis')[] = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  if (start > 2) pages.push('ellipsis');
+  for (let p = start; p <= end; p += 1) pages.push(p);
+  if (end < total - 1) pages.push('ellipsis');
+  pages.push(total);
+  return pages;
+}
 
 function getColumnStyle<T>(col: WebTableColumn<T>): ViewStyle {
   if (col.width !== undefined) {
@@ -88,7 +103,7 @@ function getColumnStyle<T>(col: WebTableColumn<T>): ViewStyle {
   }
   return {
     flex: col.flex ?? 1,
-    minWidth: col.minWidth ?? 120,
+    minWidth: col.minWidth ?? 96,
   };
 }
 
@@ -138,7 +153,7 @@ export function WebDataTable<T>({
           return (
             <View
               key={col.key}
-              className={cn('min-w-0 justify-center', ALIGN_CELL_CLASS[align], col.headerClassName)}
+              className={cn('min-w-0 justify-center overflow-hidden', ALIGN_CELL_CLASS[align], col.headerClassName)}
               style={getColumnStyle(col)}
             >
               {typeof col.header === 'string' ? (
@@ -213,7 +228,7 @@ export function WebDataTable<T>({
               return (
                 <View
                   key={col.key}
-                  className={cn('min-w-0 justify-center', ALIGN_CELL_CLASS[align], col.cellClassName)}
+                  className={cn('min-w-0 justify-center overflow-hidden', ALIGN_CELL_CLASS[align], col.cellClassName)}
                   style={getColumnStyle(col)}
                 >
                   {col.render(item, index)}
@@ -256,6 +271,27 @@ export function WebDataTable<T>({
     </View>
   );
 
+  const rangeLabel = (() => {
+    if (totalCount === undefined) {
+      return `Hiển thị ${data.length} mục`;
+    }
+    if (data.length === 0) {
+      return `0 / ${totalCount}`;
+    }
+    if (pagination) {
+      const size = pagination.pageSize ?? Math.max(data.length, 1);
+      const start = (pagination.page - 1) * size + 1;
+      const end = Math.min(start + data.length - 1, totalCount);
+      return `Hiển thị ${start}–${end} / ${totalCount}`;
+    }
+    return `Hiển thị ${data.length} / ${totalCount}`;
+  })();
+
+  const pageNumbers =
+    pagination && pagination.totalPages > 1
+      ? buildPageRange(pagination.page, pagination.totalPages)
+      : [];
+
   return (
     <View
       className={cn('w-full overflow-hidden rounded-card border border-border bg-surface', className)}
@@ -264,7 +300,7 @@ export function WebDataTable<T>({
       {minTableWidth ? (
         <ScrollView
           horizontal
-          showsHorizontalScrollIndicator={false}
+          showsHorizontalScrollIndicator
           contentContainerStyle={{ flexGrow: 1 }}
         >
           {tableContent}
@@ -277,16 +313,14 @@ export function WebDataTable<T>({
         <View className="flex-row flex-wrap items-center justify-between gap-3 border-t border-border bg-bg/50 px-4 py-3">
           <View className="flex-row items-center gap-3">
             <Text variant="caption" tone="muted">
-              {totalCount !== undefined
-                ? `Hiển thị ${data.length} / ${totalCount} kết quả`
-                : `Đang hiển thị ${data.length} mục`}
+              {rangeLabel}
             </Text>
             {footer}
           </View>
 
           <View className="flex-row items-center gap-2">
             {pagination && pagination.totalPages > 1 ? (
-              <View className="flex-row items-center gap-1.5">
+              <View className="flex-row items-center gap-1">
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Trang trước"
@@ -297,11 +331,43 @@ export function WebDataTable<T>({
                     pagination.page <= 1 && 'opacity-40',
                   )}
                 >
-                  <Icon as={ChevronLeft} size={16} color="text" />
+                  <Icon as={ChevronLeft} size={15} color="text" />
                 </Pressable>
-                <Text variant="caption" weight="semibold" tone="muted" className="px-2">
-                  Trang {pagination.page} / {pagination.totalPages}
-                </Text>
+
+                {pageNumbers.map((entry, idx) =>
+                  entry === 'ellipsis' ? (
+                    <View key={`ellipsis-${idx}`} className="h-8 w-7 items-center justify-center">
+                      <Text variant="caption" tone="subtle">
+                        …
+                      </Text>
+                    </View>
+                  ) : (
+                    <Pressable
+                      key={entry}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Trang ${entry}`}
+                      accessibilityState={{ selected: entry === pagination.page }}
+                      onPress={() => {
+                        if (entry !== pagination.page) pagination.onPageChange(entry);
+                      }}
+                      className={cn(
+                        'h-8 min-w-[32px] items-center justify-center rounded-lg border px-2',
+                        entry === pagination.page
+                          ? 'border-primary bg-primary'
+                          : 'border-border bg-surface hover:border-primary/40 hover:bg-surface-2',
+                      )}
+                    >
+                      <Text
+                        variant="caption"
+                        weight="semibold"
+                        className={entry === pagination.page ? 'text-on-primary' : 'text-text'}
+                      >
+                        {entry}
+                      </Text>
+                    </Pressable>
+                  ),
+                )}
+
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Trang sau"
@@ -312,7 +378,7 @@ export function WebDataTable<T>({
                     pagination.page >= pagination.totalPages && 'opacity-40',
                   )}
                 >
-                  <Icon as={ChevronRight} size={16} color="text" />
+                  <Icon as={ChevronRight} size={15} color="text" />
                 </Pressable>
               </View>
             ) : null}

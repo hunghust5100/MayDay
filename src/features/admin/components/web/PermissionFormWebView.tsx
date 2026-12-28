@@ -61,7 +61,6 @@ export function PermissionFormWebView({
               { label: permission.name },
             ]}
             title="Chỉnh sửa quyền hạn"
-            subtitle="Cập nhật nhóm quyền và mô tả hiển thị để dễ tìm kiếm trong ma trận phân quyền."
             actions={
               <Button
                 title="Quay lại"

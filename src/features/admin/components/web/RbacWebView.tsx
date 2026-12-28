@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { ApiError, getErrorMessage } from '@/core/api';
+import { useClientPagination } from '@/shared/hooks';
 import {
   Badge,
   Button,
@@ -93,15 +94,18 @@ export function RbacWebView({
     });
   }, [permissions, permSearch, selectedGroup]);
 
+  const rolesPagination = useClientPagination(filteredRoles, 10);
+  const permsPagination = useClientPagination(filteredPermissions, 10);
+
   const roleColumns = useMemo<readonly WebTableColumn<Role>[]>(
     () => [
       {
         key: 'display_name',
         header: 'Vai trò',
         flex: 1.2,
-        minWidth: 200,
+        minWidth: 165,
         render: (item) => (
-          <View className="flex-row items-center gap-3">
+          <View className="w-full min-w-0 flex-row items-center gap-2.5">
             <View className="h-9 w-9 shrink-0 items-center justify-center rounded-tile bg-primary-soft">
               <Icon as={ShieldCheck} size={18} color="primary-strong" />
             </View>
@@ -114,9 +118,9 @@ export function RbacWebView({
       {
         key: 'name',
         header: 'Mã định danh',
-        width: 190,
+        width: 155,
         render: (item) => (
-          <View className="self-start rounded-md bg-surface-2 px-2.5 py-1">
+          <View className="max-w-full self-start rounded-md bg-surface-2 px-2.5 py-1">
             <Text variant="tiny" weight="semibold" tone="muted" numberOfLines={1}>
               {item.name}
             </Text>
@@ -126,22 +130,22 @@ export function RbacWebView({
       {
         key: 'description',
         header: 'Mô tả',
-        flex: 1.6,
-        minWidth: 240,
+        flex: 1.5,
+        minWidth: 180,
         render: (item) => (
           <Text variant="caption" tone="muted" numberOfLines={2}>
-            {item.role_description || 'Chưa có mô tả'}
+            {item.role_description || '—'}
           </Text>
         ),
       },
       {
         key: 'actions',
         header: 'Thao tác',
-        width: 170,
+        width: 146,
         align: 'right',
         render: (item) => (
           <Button
-            title="Quản lý quyền"
+            title="Phân quyền"
             variant="soft"
             size="sm"
             leftIcon={SlidersHorizontal}
@@ -149,7 +153,7 @@ export function RbacWebView({
               e.stopPropagation();
               onOpenRole(item.id);
             }}
-            className="min-h-[34px] px-3"
+            className="min-h-[32px] px-3"
           />
         ),
       },
@@ -162,10 +166,10 @@ export function RbacWebView({
       {
         key: 'description',
         header: 'Mô tả quyền',
-        flex: 1.5,
-        minWidth: 240,
+        flex: 1.4,
+        minWidth: 190,
         render: (item) => (
-          <View className="flex-row items-center gap-3">
+          <View className="w-full min-w-0 flex-row items-center gap-2.5">
             <View className="h-9 w-9 shrink-0 items-center justify-center rounded-tile bg-info-soft">
               <Icon as={KeyRound} size={17} color="info" />
             </View>
@@ -179,9 +183,9 @@ export function RbacWebView({
         key: 'name',
         header: 'Mã quyền',
         flex: 1.1,
-        minWidth: 180,
+        minWidth: 150,
         render: (item) => (
-          <View className="self-start rounded-md bg-surface-2 px-2.5 py-1">
+          <View className="max-w-full self-start rounded-md bg-surface-2 px-2.5 py-1">
             <Text variant="tiny" weight="semibold" tone="muted" numberOfLines={1}>
               {item.name}
             </Text>
@@ -191,7 +195,7 @@ export function RbacWebView({
       {
         key: 'group',
         header: 'Nhóm quyền',
-        width: 180,
+        width: 155,
         render: (item) =>
           item.permission_group ? (
             <WebStatusPill label={item.permission_group} tone="info" />
@@ -202,7 +206,7 @@ export function RbacWebView({
       {
         key: 'actions',
         header: 'Thao tác',
-        width: 120,
+        width: 96,
         align: 'right',
         render: (item) => (
           <Button
@@ -214,7 +218,7 @@ export function RbacWebView({
               e.stopPropagation();
               onOpenPermission(item.id);
             }}
-            className="min-h-[34px] px-3"
+            className="min-h-[32px] px-3"
           />
         ),
       },
@@ -241,7 +245,6 @@ export function RbacWebView({
           <WebPageHeader
             breadcrumbs={[{ label: 'Tổng quan', onPress: onNavigateHome }, { label: 'Phân quyền' }]}
             title="Phân quyền (RBAC)"
-            subtitle="Quản lý vai trò người dùng, thiết lập ma trận quyền hạn và chuẩn hóa nhóm quyền hệ thống."
             actions={
               tab === 'roles' ? (
                 <Button
@@ -301,15 +304,21 @@ export function RbacWebView({
             <>
               <WebFilterBar
                 searchValue={roleSearch}
-                onSearchChange={setRoleSearch}
+                onSearchChange={(v) => {
+                  setRoleSearch(v);
+                  rolesPagination.setPage(1);
+                }}
                 searchPlaceholder="Tìm theo tên vai trò, mã định danh hoặc mô tả..."
                 showReset={Boolean(roleSearch.trim())}
-                onReset={() => setRoleSearch('')}
+                onReset={() => {
+                  setRoleSearch('');
+                  rolesPagination.setPage(1);
+                }}
               />
 
               <WebDataTable
                 columns={roleColumns}
-                data={filteredRoles}
+                data={rolesPagination.pageItems}
                 keyExtractor={(item) => String(item.id)}
                 onRowPress={(item) => onOpenRole(item.id)}
                 loading={rolesQuery.isLoading}
@@ -318,55 +327,64 @@ export function RbacWebView({
                 onRetry={() => void rolesQuery.refetch()}
                 emptyIcon={ShieldCheck}
                 emptyTitle={roleSearch.trim() ? 'Không tìm thấy vai trò' : 'Chưa có vai trò nào'}
-                emptyDescription={
-                  roleSearch.trim()
-                    ? 'Thử thay đổi từ khóa tìm kiếm.'
-                    : 'Bắt đầu bằng cách tạo vai trò đầu tiên.'
-                }
                 emptyActionLabel={roleSearch.trim() ? 'Xóa tìm kiếm' : 'Thêm vai trò'}
                 onEmptyAction={roleSearch.trim() ? () => setRoleSearch('') : onCreateRole}
-                totalCount={filteredRoles.length}
-                minTableWidth={760}
+                pagination={rolesPagination.pagination}
+                totalCount={rolesPagination.totalCount}
+                minTableWidth={700}
               />
             </>
           ) : (
             <>
               <WebFilterBar
                 searchValue={permSearch}
-                onSearchChange={setPermSearch}
+                onSearchChange={(v) => {
+                  setPermSearch(v);
+                  permsPagination.setPage(1);
+                }}
                 searchPlaceholder="Tìm theo mã quyền, mô tả hoặc nhóm quyền..."
                 showReset={Boolean(permSearch.trim()) || selectedGroup !== 'all'}
                 onReset={() => {
                   setPermSearch('');
                   setSelectedGroup('all');
+                  permsPagination.setPage(1);
                 }}
               >
                 <WebFilterPill
                   label="Tất cả"
                   active={selectedGroup === 'all'}
                   count={permissions.length}
-                  onPress={() => setSelectedGroup('all')}
+                  onPress={() => {
+                    setSelectedGroup('all');
+                    permsPagination.setPage(1);
+                  }}
                 />
                 {permissionGroups.sorted.map((group) => (
                   <WebFilterPill
                     key={group}
                     label={group}
                     active={selectedGroup === group}
-                    onPress={() => setSelectedGroup(group)}
+                    onPress={() => {
+                      setSelectedGroup(group);
+                      permsPagination.setPage(1);
+                    }}
                   />
                 ))}
                 {permissionGroups.hasUngrouped && (
                   <WebFilterPill
                     label="Chưa phân nhóm"
                     active={selectedGroup === UNGROUPED_KEY}
-                    onPress={() => setSelectedGroup(UNGROUPED_KEY)}
+                    onPress={() => {
+                      setSelectedGroup(UNGROUPED_KEY);
+                      permsPagination.setPage(1);
+                    }}
                   />
                 )}
               </WebFilterBar>
 
               <WebDataTable
                 columns={permissionColumns}
-                data={filteredPermissions}
+                data={permsPagination.pageItems}
                 keyExtractor={(item) => String(item.id)}
                 onRowPress={(item) => onOpenPermission(item.id)}
                 loading={permissionsQuery.isLoading}
@@ -386,9 +404,11 @@ export function RbacWebView({
                 onEmptyAction={() => {
                   setPermSearch('');
                   setSelectedGroup('all');
+                  permsPagination.setPage(1);
                 }}
-                totalCount={filteredPermissions.length}
-                minTableWidth={760}
+                pagination={permsPagination.pagination}
+                totalCount={permsPagination.totalCount}
+                minTableWidth={700}
               />
             </>
           )}

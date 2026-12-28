@@ -142,6 +142,18 @@ export function UserDetailWebView({
         .filter(Boolean)
         .join(', ')
     : '';
+  const personAddress = user
+    ? [user.street_address, user.ward_commune, user.province_city].filter(Boolean).join(', ')
+    : '';
+  const nextOfKinText =
+    patientProfile && (patientProfile.next_of_kin_name || patientProfile.next_of_kin_phone)
+      ? [
+          patientProfile.next_of_kin_name,
+          patientProfile.next_of_kin_phone ? formatPhone(patientProfile.next_of_kin_phone) : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : null;
 
   return (
     <View className="flex-1 bg-bg">
@@ -158,7 +170,6 @@ export function UserDetailWebView({
               { label: user?.full_name || 'Chi tiết người dùng' },
             ]}
             title={user?.full_name || 'Chi tiết người dùng'}
-            subtitle={user ? `${formatPhone(user.phone)} · ${roleName}` : undefined}
             badge={
               user ? (
                 <WebStatusPill
@@ -168,23 +179,13 @@ export function UserDetailWebView({
               ) : undefined
             }
             actions={
-              <>
-                <Button
-                  title="Quay lại"
-                  variant="outline"
-                  size="sm"
-                  leftIcon={ArrowLeft}
-                  onPress={onBack}
-                />
-                {user ? (
-                  <Button
-                    title="Chỉnh sửa"
-                    size="sm"
-                    leftIcon={Pencil}
-                    onPress={onEdit}
-                  />
-                ) : null}
-              </>
+              <Button
+                title="Quay lại"
+                variant="outline"
+                size="sm"
+                leftIcon={ArrowLeft}
+                onPress={onBack}
+              />
             }
           />
 
@@ -212,13 +213,18 @@ export function UserDetailWebView({
                       columns={2}
                       items={[
                         { label: 'Họ và tên', value: user.full_name },
-                        { label: 'Số điện thoại', value: formatPhone(user.phone) },
                         { label: 'Tên đăng nhập', value: user.username || formatPhone(user.phone) },
                         { label: 'Vai trò', value: roleName },
                         {
                           label: 'Giới tính',
                           value: genderLabel(patientProfile?.gender ?? user.gender) ?? '—',
                         },
+                        ...(userGroup !== 'patient'
+                          ? [
+                              { label: 'Năm sinh', value: user.date_of_birth ?? null },
+                              { label: 'Địa chỉ', value: personAddress || null },
+                            ]
+                          : []),
                         { label: 'Ngày tạo tài khoản', value: formatDate(user.created_at) },
                       ]}
                     />
@@ -238,18 +244,15 @@ export function UserDetailWebView({
                             { label: 'Năm sinh', value: patientProfile.year_of_birth },
                             { label: 'Nghề nghiệp', value: patientProfile.career },
                             { label: 'Dân tộc', value: patientProfile.ethnic },
-                            { label: 'Địa chỉ', value: patientAddress },
+                            { label: 'Địa chỉ', value: patientAddress || null },
                             { label: 'Số thẻ BHYT', value: patientProfile.health_insurance_number },
                             {
                               label: 'Hiệu lực BHYT',
-                              value: patientProfile.health_insurance_validate,
-                            },
-                            {
-                              label: 'Người nhà liên hệ',
-                              value: patientProfile.next_of_kin_name
-                                ? `${patientProfile.next_of_kin_name} · ${formatPhone(patientProfile.next_of_kin_phone)}`
+                              value: patientProfile.health_insurance_validate
+                                ? formatDate(patientProfile.health_insurance_validate)
                                 : null,
                             },
+                            { label: 'Người nhà liên hệ', value: nextOfKinText },
                             {
                               label: 'Khám lần đầu',
                               value: patientProfile.first_visit

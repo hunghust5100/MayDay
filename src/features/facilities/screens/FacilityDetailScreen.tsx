@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Building2, Save, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
+import { useFormState } from 'react-hook-form';
 import { View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
@@ -53,7 +54,8 @@ function FacilityForm({
     },
   });
 
-  const { confirmDialog, allowExit } = useUnsavedChangesGuard(form.formState.isDirty && !remove.isPending);
+  const { isDirty } = useFormState({ control: form.control });
+  const { confirmDialog, allowExit, guardAction } = useUnsavedChangesGuard(isDirty && !remove.isPending);
   const busy = save.isPending || remove.isPending;
 
   const submit = form.handleSubmit((values) => {
@@ -101,17 +103,14 @@ function FacilityForm({
         isNew={isNew}
         control={form.control}
         branches={branches.data ?? []}
-        isDirty={form.formState.isDirty}
+        isDirty={isDirty}
         busy={busy}
         savePending={save.isPending}
-        removePending={remove.isPending}
-        confirmDelete={confirmDelete}
-        onOpenDelete={() => setConfirmDelete(true)}
-        onCloseDelete={() => setConfirmDelete(false)}
-        onConfirmDelete={handleDelete}
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/facilities'))}
-        onNavigateHome={() => router.navigate('/admin')}
-        onNavigateFacilities={() => router.navigate('/admin/facilities')}
+        onBack={() =>
+          guardAction(() => (router.canGoBack() ? router.back() : router.replace('/admin/facilities')))
+        }
+        onNavigateHome={() => guardAction(() => router.navigate('/admin'))}
+        onNavigateFacilities={() => guardAction(() => router.navigate('/admin/facilities'))}
         onSubmit={() => void submit()}
         confirmDialog={confirmDialog}
       />

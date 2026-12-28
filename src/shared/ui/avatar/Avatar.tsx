@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { resolveMediaUrl } from '@/core/api';
 import { colors } from '@/shared/theme';
 import { cn, getInitials, hashString } from '@/shared/utils';
 
@@ -28,22 +29,23 @@ export type AvatarProps = {
 /** Ảnh đại diện tròn; màu nền chữ cái đầu cố định theo tên. */
 export function Avatar({ name, uri, size = 'md', className }: AvatarProps) {
   const [failedUri, setFailedUri] = useState<string | null>(null);
+  const resolvedUri = resolveMediaUrl(uri);
   const dimension = SIZES[size];
   const palette = PALETTE[hashString(name) % PALETTE.length];
-  const showImage = Boolean(uri) && failedUri !== uri;
+  const showImage = Boolean(resolvedUri) && failedUri !== resolvedUri;
 
   return (
     <View
       accessibilityLabel={name}
       className={cn('items-center justify-center overflow-hidden rounded-full', className)}
       style={{ width: dimension, height: dimension, backgroundColor: palette.bg }}>
-      {showImage && uri ? (
+      {showImage && resolvedUri ? (
         <Image
-          source={{ uri }}
+          source={{ uri: resolvedUri }}
           style={{ width: dimension, height: dimension }}
           contentFit="cover"
           transition={150}
-          onError={() => setFailedUri(uri)}
+          onError={() => setFailedUri(resolvedUri)}
         />
       ) : (
         <Text className={cn('font-sans-bold', TEXT_SIZE[size])} style={{ color: palette.fg }}>

@@ -5,7 +5,7 @@ import { ScrollView, View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
 import { SearchBar } from '@/shared/form';
-import { useLayoutMode } from '@/shared/hooks';
+import { useClientPagination, useLayoutMode } from '@/shared/hooks';
 import {
   AppHeader,
   Badge,
@@ -23,8 +23,8 @@ import {
 import { formatDateTime } from '@/shared/utils';
 
 import { TemplatesWebView } from '../components/web/TemplatesWebView';
-import { useTemplates } from '../hooks/useTemplates';
-import type { TemplateSummary } from '../types';
+import { useTemplates, useTemplatesPage } from '../hooks/useTemplates';
+import type { TemplateFilters, TemplateSummary } from '../types';
 
 type FilterValue = 'all' | 'active' | 'inactive';
 
@@ -68,21 +68,40 @@ export function TemplatesScreen() {
   const [search, setSearch] = useState('');
   const [keyword, setKeyword] = useState('');
   const [filter, setFilter] = useState<FilterValue>('all');
+  const [webPage, setWebPage] = useState(1);
   const [filterOpen, setFilterOpen] = useState(false);
   const [draftFilter, setDraftFilter] = useState<FilterValue>('all');
 
-  const query = useTemplates(filter === 'all' ? {} : { is_active: filter === 'active' ? 1 : 0 });
+  const queryFilters: TemplateFilters =
+    filter === 'all' ? {} : { is_active: filter === 'active' ? 1 : 0 };
+  const isWebSearching = isDesktopWeb && Boolean(keyword.trim());
+
+  const query = useTemplates(queryFilters, { enabled: !isDesktopWeb });
+  const webPageQuery = useTemplatesPage(queryFilters, {
+    page: webPage,
+    limit: 10,
+    enabled: isDesktopWeb && !isWebSearching,
+  });
+  const webSearchQuery = useTemplatesPage(queryFilters, {
+    page: 1,
+    limit: 200,
+    enabled: isWebSearching,
+  });
+
   const activeFilterCount = Number(filter !== 'all');
 
   const filteredItems = useMemo(() => {
     const term = keyword.trim().toLowerCase();
-    if (!term) return query.items;
-    return query.items.filter(
+    const source = isWebSearching ? webSearchQuery.items : query.items;
+    if (!term) return source;
+    return source.filter(
       (item) =>
         item.name.toLowerCase().includes(term) ||
         (item.description ?? '').toLowerCase().includes(term),
     );
-  }, [query.items, keyword]);
+  }, [isWebSearching, webSearchQuery.items, query.items, keyword]);
+
+  const webSearchPagination = useClientPagination(filteredItems, 10);
 
   const openFilters = () => {
     setDraftFilter(filter);
@@ -95,32 +114,52 @@ export function TemplatesScreen() {
   };
 
   if (isDesktopWeb) {
+    const activeWebQuery = isWebSearching ? webSearchQuery : webPageQuery;
+    const rows = isWebSearching ? webSearchPagination.pageItems : webPageQuery.items;
+    const totalCount = isWebSearching ? webSearchPagination.totalCount : webPageQuery.total;
+    const pagination = isWebSearching
+      ? webSearchPagination.pagination
+      : {
+          page: webPageQuery.page,
+          totalPages: webPageQuery.totalPages,
+          pageSize: webPageQuery.pageSize,
+          onPageChange: setWebPage,
+        };
+
     return (
       <TemplatesWebView
-        items={filteredItems}
-        totalCount={keyword.trim() ? filteredItems.length : query.total}
-        isLoading={query.listProps.isLoading}
-        isError={query.listProps.isError}
-        errorDescription={query.listProps.errorDescription}
-        hasMore={query.listProps.hasNextPage}
-        loadingMore={query.listProps.isFetchingNextPage}
-        onLoadMore={query.listProps.fetchNextPage}
-        onRetry={query.listProps.onRetry}
+        items={rows}
+        totalCount={totalCount}
+        isLoading={activeWebQuery.isInitialLoading}
+        isError={activeWebQuery.isErrorOnly}
+        errorDescription={activeWebQuery.errorDescription}
+        pagination={pagination}
+        onRetry={() => void activeWebQuery.refetch()}
         refreshErrorMessage={
-          query.error && query.items.length > 0 && !query.isFetchNextPageError
-            ? getErrorMessage(query.error)
+          activeWebQuery.error && activeWebQuery.items.length > 0
+            ? getErrorMessage(activeWebQuery.error)
             : undefined
         }
-        isRefetching={query.isRefetching}
+        isRefetching={activeWebQuery.isRefetching}
         search={search}
         onSearchChange={setSearch}
-        onSearch={setKeyword}
+        onSearch={(term) => {
+          setKeyword(term);
+          setWebPage(1);
+          webSearchPagination.setPage(1);
+        }}
         filter={filter}
-        onFilterChange={setFilter}
+        onFilterChange={(next) => {
+          setFilter(next);
+          setWebPage(1);
+          webSearchPagination.setPage(1);
+        }}
         onReset={() => {
           setSearch('');
           setKeyword('');
           setFilter('all');
+          setWebPage(1);
+          webSearchPagination.setPage(1);
         }}
         onNavigateHome={() => router.navigate('/admin')}
         onCreate={() => router.push('/admin/templates/new')}

@@ -51,7 +51,6 @@ export function AssignWorkplaceWebModal({
       visible={visible}
       onClose={onClose}
       title="Phân công công tác"
-      subtitle={`Chọn chi nhánh công tác cho nhân viên ${staff.full_name}`}
       size="md"
       closeOnEsc={!isPending}
       closeOnBackdrop={!isPending}

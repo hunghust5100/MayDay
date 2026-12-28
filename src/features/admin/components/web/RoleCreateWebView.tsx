@@ -47,7 +47,6 @@ export function RoleCreateWebView({
               { label: 'Thêm vai trò' },
             ]}
             title="Thêm vai trò mới"
-            subtitle="Khởi tạo vai trò và sau đó gán bộ quyền hạn chi tiết cho vai trò."
             actions={
               <Button
                 title="Quay lại"

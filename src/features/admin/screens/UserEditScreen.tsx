@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { UserRound } from 'lucide-react-native';
+import { useFormState } from 'react-hook-form';
 import { View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
@@ -28,7 +29,8 @@ function EditForm({ user, isSelf }: { user: UserDetail; isSelf: boolean }) {
     },
   });
   const { control } = form;
-  const { confirmDialog, allowExit } = useUnsavedChangesGuard(form.formState.isDirty);
+  const { isDirty } = useFormState({ control });
+  const { confirmDialog, allowExit, guardAction } = useUnsavedChangesGuard(isDirty);
 
   const submit = form.handleSubmit(({ is_active, ...values }) =>
     edit.mutate(
@@ -53,12 +55,14 @@ function EditForm({ user, isSelf }: { user: UserDetail; isSelf: boolean }) {
         user={user}
         isSelf={isSelf}
         control={control}
-        isDirty={form.formState.isDirty}
+        isDirty={isDirty}
         isPending={edit.isPending}
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/users'))}
-        onNavigateHome={() => router.navigate('/admin')}
-        onNavigateUsers={() => router.navigate('/admin/users')}
-        onNavigateUserDetail={() => router.replace(`/admin/users/${user.user_id}`)}
+        onBack={() =>
+          guardAction(() => (router.canGoBack() ? router.back() : router.replace('/admin/users')))
+        }
+        onNavigateHome={() => guardAction(() => router.navigate('/admin'))}
+        onNavigateUsers={() => guardAction(() => router.navigate('/admin/users'))}
+        onNavigateUserDetail={() => guardAction(() => router.replace(`/admin/users/${user.user_id}`))}
         onSubmit={() => void submit()}
         confirmDialog={confirmDialog}
       />

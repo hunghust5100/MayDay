@@ -1,4 +1,4 @@
-import { ArrowLeft, Building2, Save, Stethoscope, Trash2 } from 'lucide-react-native';
+import { ArrowLeft, Building2, Save, Stethoscope } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import type { Control } from 'react-hook-form';
 import { ScrollView, View } from 'react-native';
@@ -8,7 +8,6 @@ import { FormField, SelectField, SwitchField, TextField } from '@/shared/form';
 import {
   Button,
   Card,
-  ConfirmDialog,
   Divider,
   ErrorState,
   Icon,
@@ -33,11 +32,6 @@ export type FacilityDetailWebViewProps = {
   isDirty: boolean;
   busy: boolean;
   savePending: boolean;
-  removePending: boolean;
-  confirmDelete: boolean;
-  onOpenDelete: () => void;
-  onCloseDelete: () => void;
-  onConfirmDelete: () => void;
   onBack: () => void;
   onNavigateHome: () => void;
   onNavigateFacilities: () => void;
@@ -55,11 +49,6 @@ export function FacilityDetailWebView({
   isDirty,
   busy,
   savePending,
-  removePending,
-  confirmDelete,
-  onOpenDelete,
-  onCloseDelete,
-  onConfirmDelete,
   onBack,
   onNavigateHome,
   onNavigateFacilities,
@@ -85,11 +74,6 @@ export function FacilityDetailWebView({
               { label: isNew ? `Thêm ${label.toLowerCase()}` : (row?.name ?? label) },
             ]}
             title={title}
-            subtitle={
-              kind === 'branches'
-                ? 'Khai báo thông tin chi nhánh, địa chỉ, số điện thoại liên hệ và trạng thái hoạt động.'
-                : 'Khai báo tên phòng khám và chi nhánh trực thuộc.'
-            }
             actions={
               <Button
                 title="Quay lại"
@@ -161,7 +145,6 @@ export function FacilityDetailWebView({
                     render={({ value, onChange }) => (
                       <SwitchField
                         label="Đang hoạt động"
-                        description="Tắt nếu chi nhánh tạm ngừng tiếp nhận khám chữa bệnh."
                         value={value}
                         onChange={onChange}
                       />
@@ -220,18 +203,6 @@ export function FacilityDetailWebView({
         maxWidth={1040}
         statusText={isDirty ? 'Có thay đổi chưa lưu' : isNew ? 'Nhập thông tin để tạo mới' : 'Chưa có thay đổi'}
         statusTone={isDirty ? 'warning' : 'neutral'}
-        left={
-          !isNew ? (
-            <Button
-              title={`Xóa ${label.toLowerCase()}`}
-              variant="danger-soft"
-              size="sm"
-              leftIcon={Trash2}
-              disabled={busy}
-              onPress={onOpenDelete}
-            />
-          ) : undefined
-        }
       >
         <Button title="Hủy" variant="outline" size="sm" disabled={busy} onPress={onBack} />
         <Button
@@ -244,16 +215,6 @@ export function FacilityDetailWebView({
         />
       </WebStickyActionBar>
 
-      <ConfirmDialog
-        visible={confirmDelete}
-        title={`Xóa ${label.toLowerCase()}?`}
-        description="Thao tác này không thể hoàn tác nếu cơ sở vẫn còn dữ liệu liên kết."
-        confirmLabel="Xóa"
-        destructive
-        loading={removePending}
-        onCancel={onCloseDelete}
-        onConfirm={onConfirmDelete}
-      />
       {confirmDialog}
     </View>
   );

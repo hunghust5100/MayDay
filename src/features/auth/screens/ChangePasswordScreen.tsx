@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { Info, Lock } from 'lucide-react-native';
 import { useRef } from 'react';
+import { useFormState } from 'react-hook-form';
 import { View, type TextInputInstance } from 'react-native';
 
 import { applyFieldErrors } from '@/core/api';
@@ -53,7 +54,8 @@ export function ChangePasswordScreen() {
   const form = useZodForm(changePasswordSchema, {
     defaultValues: { current_password: '', new_password: '', confirm_password: '' },
   });
-  const { confirmDialog, allowExit, guardAction } = useUnsavedChangesGuard(form.formState.isDirty);
+  const { isDirty } = useFormState({ control: form.control });
+  const { confirmDialog, allowExit, guardAction } = useUnsavedChangesGuard(isDirty);
 
   const group: RoleGroup =
     auth.status === 'signedIn' ? getRoleGroup(auth.user.role_id, auth.user.role_name) : 'patient';
@@ -94,7 +96,12 @@ export function ChangePasswordScreen() {
 
   return (
     <Screen
-      header={<AppHeader title="Đổi mật khẩu" onBack={() => router.canGoBack() ? router.back() : router.replace('/')} />}
+      header={
+        <AppHeader
+          title="Đổi mật khẩu"
+          onBack={() => guardAction(() => (router.canGoBack() ? router.back() : router.replace('/')))}
+        />
+      }
       footer={<Button title="Cập nhật mật khẩu" fullWidth loading={change.isPending} onPress={() => submit()} />}>
       <Card className="flex-row gap-3 border-info-soft bg-info-soft">
         <Icon as={Info} size={20} color="info" />

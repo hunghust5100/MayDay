@@ -1,4 +1,4 @@
-import { api, ApiError, createFormData, type UploadFile } from '@/core/api';
+import { api, ApiError, createFormData, resolveMediaUrl, type UploadFile } from '@/core/api';
 import { IMAGE_UPLOAD } from '@/shared/constants';
 
 import type { AnswerImage, MediaAttachment, UploadContext } from '../types';
@@ -9,6 +9,7 @@ export function normalizeAttachment(raw: MediaAttachment & Record<string, unknow
   return {
     ...raw,
     id,
+    file_url: resolveMediaUrl(raw.file_url) ?? raw.file_url,
     user_id: raw.user_id == null ? undefined : Number(raw.user_id),
     medical_record_id: recordIdRaw == null ? null : Number(recordIdRaw),
     question_id: raw.question_id ?? null,
@@ -65,6 +66,7 @@ export const mediaApi = {
       attachment: {
         ...row.attachment,
         attachment_id: String(row.attachment.attachment_id),
+        file_url: resolveMediaUrl(row.attachment.file_url) ?? row.attachment.file_url,
       },
     }));
   },

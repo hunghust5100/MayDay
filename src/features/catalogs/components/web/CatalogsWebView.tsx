@@ -4,6 +4,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
 import { TextField } from '@/shared/form';
+import { useClientPagination } from '@/shared/hooks';
 import {
   Badge,
   Button,
@@ -181,15 +182,25 @@ export function CatalogsWebView({
     );
   }, [whealList, search]);
 
+  const medPagination = useClientPagination(filteredMedicines, 10);
+  const testPagination = useClientPagination(filteredTestTypes, 10);
+  const whealPagination = useClientPagination(filteredWheals, 10);
+
+  const resetPages = () => {
+    medPagination.setPage(1);
+    testPagination.setPage(1);
+    whealPagination.setPage(1);
+  };
+
   const medicineColumns = useMemo<readonly WebTableColumn<MedicineItem>[]>(
     () => [
       {
         key: 'name',
         header: 'Tên thuốc',
-        flex: 1.4,
-        minWidth: 210,
+        flex: 1.35,
+        minWidth: 165,
         render: (item) => (
-          <View className="flex-row items-center gap-3">
+          <View className="w-full min-w-0 flex-row items-center gap-2.5">
             <View className="h-9 w-9 shrink-0 items-center justify-center rounded-tile bg-primary-soft">
               <Icon as={Pill} size={17} color="primary-strong" />
             </View>
@@ -202,9 +213,9 @@ export function CatalogsWebView({
       {
         key: 'code',
         header: 'Mã thuốc',
-        width: 170,
+        width: 135,
         render: (item) => (
-          <View className="self-start rounded-md bg-surface-2 px-2.5 py-1">
+          <View className="max-w-full self-start rounded-md bg-surface-2 px-2 py-1">
             <Text variant="tiny" weight="semibold" tone="muted" numberOfLines={1}>
               {item.medicine_id}
             </Text>
@@ -214,18 +225,18 @@ export function CatalogsWebView({
       {
         key: 'active_ingredient',
         header: 'Hoạt chất',
-        flex: 1.2,
-        minWidth: 180,
+        flex: 1.15,
+        minWidth: 140,
         render: (item) => (
           <Text variant="caption" tone={item.active_ingredient ? 'default' : 'subtle'} numberOfLines={2}>
-            {item.active_ingredient || 'Chưa cập nhật'}
+            {item.active_ingredient || '—'}
           </Text>
         ),
       },
       {
         key: 'treatment_group',
         header: 'Nhóm điều trị',
-        width: 190,
+        width: 150,
         render: (item) => {
           const label = treatmentGroupLabel(item.treatment_group);
           return label ? (
@@ -238,7 +249,7 @@ export function CatalogsWebView({
       {
         key: 'actions',
         header: 'Thao tác',
-        width: 170,
+        width: 152,
         align: 'right',
         render: (item) => (
           <View className="flex-row items-center justify-end gap-1.5">
@@ -280,10 +291,10 @@ export function CatalogsWebView({
       {
         key: 'name',
         header: 'Tên loại xét nghiệm',
-        flex: 1.4,
-        minWidth: 220,
+        flex: 1.3,
+        minWidth: 175,
         render: (item) => (
-          <View className="flex-row items-center gap-3">
+          <View className="w-full min-w-0 flex-row items-center gap-2.5">
             <View className="h-9 w-9 shrink-0 items-center justify-center rounded-tile bg-info-soft">
               <Icon as={FlaskConical} size={17} color="info" />
             </View>
@@ -297,17 +308,17 @@ export function CatalogsWebView({
         key: 'procedure',
         header: 'Quy trình thực hiện',
         flex: 1.5,
-        minWidth: 220,
+        minWidth: 175,
         render: (item) => (
           <Text variant="caption" tone={item.procedure_method ? 'default' : 'subtle'} numberOfLines={2}>
-            {item.procedure_method || 'Chưa có mô tả quy trình'}
+            {item.procedure_method || '—'}
           </Text>
         ),
       },
       {
         key: 'duration',
         header: 'Thời gian chuẩn',
-        width: 160,
+        width: 132,
         render: (item) =>
           item.standard_duration != null ? (
             <WebStatusPill label={`${item.standard_duration} phút`} tone="primary" />
@@ -320,7 +331,7 @@ export function CatalogsWebView({
       {
         key: 'actions',
         header: 'Thao tác',
-        width: 170,
+        width: 152,
         align: 'right',
         render: (item) => (
           <View className="flex-row items-center justify-end gap-1.5">
@@ -362,10 +373,10 @@ export function CatalogsWebView({
       {
         key: 'name',
         header: 'Tên đặc điểm',
-        flex: 1.3,
-        minWidth: 220,
+        flex: 1.25,
+        minWidth: 175,
         render: (item) => (
-          <View className="flex-row items-center gap-3">
+          <View className="w-full min-w-0 flex-row items-center gap-2.5">
             <View className="h-9 w-9 shrink-0 items-center justify-center rounded-tile bg-warning-soft">
               <Icon as={Sparkles} size={17} color="warning" />
             </View>
@@ -378,18 +389,18 @@ export function CatalogsWebView({
       {
         key: 'description',
         header: 'Mô tả chi tiết',
-        flex: 1.8,
-        minWidth: 260,
+        flex: 1.75,
+        minWidth: 200,
         render: (item) => (
           <Text variant="caption" tone={item.description ? 'default' : 'subtle'} numberOfLines={2}>
-            {item.description || 'Chưa có mô tả'}
+            {item.description || '—'}
           </Text>
         ),
       },
       {
         key: 'actions',
         header: 'Thao tác',
-        width: 170,
+        width: 152,
         align: 'right',
         render: (item) => (
           <View className="flex-row items-center justify-end gap-1.5">
@@ -457,7 +468,6 @@ export function CatalogsWebView({
               { label: 'Danh mục y khoa' },
             ]}
             title="Danh mục y khoa"
-            subtitle="Quản lý danh mục thuốc điều trị, loại xét nghiệm cận lâm sàng và đặc điểm sẩn phù dùng trong khám bệnh."
             actions={
               <Button
                 title={activeTabConfig.addLabel}
@@ -505,7 +515,10 @@ export function CatalogsWebView({
 
           <WebFilterBar
             searchValue={search}
-            onSearchChange={setSearch}
+            onSearchChange={(v) => {
+              setSearch(v);
+              resetPages();
+            }}
             searchPlaceholder={
               tab === 'medicines'
                 ? 'Tìm theo tên thuốc, mã thuốc hoặc hoạt chất…'
@@ -517,6 +530,7 @@ export function CatalogsWebView({
             onReset={() => {
               setSearch('');
               setTreatmentGroupFilter('all');
+              resetPages();
             }}
           >
             {tab === 'medicines' ? (
@@ -524,14 +538,20 @@ export function CatalogsWebView({
                 <WebFilterPill
                   label="Tất cả nhóm"
                   active={treatmentGroupFilter === 'all'}
-                  onPress={() => setTreatmentGroupFilter('all')}
+                  onPress={() => {
+                    setTreatmentGroupFilter('all');
+                    medPagination.setPage(1);
+                  }}
                 />
                 {NON_EMPTY_GROUPS.map((grp) => (
                   <WebFilterPill
                     key={grp.value}
                     label={grp.label}
                     active={treatmentGroupFilter === grp.value}
-                    onPress={() => setTreatmentGroupFilter(grp.value)}
+                    onPress={() => {
+                      setTreatmentGroupFilter(grp.value);
+                      medPagination.setPage(1);
+                    }}
                   />
                 ))}
               </>
@@ -541,7 +561,7 @@ export function CatalogsWebView({
           {tab === 'medicines' ? (
             <WebDataTable
               columns={medicineColumns}
-              data={filteredMedicines}
+              data={medPagination.pageItems}
               keyExtractor={(item) => item.medicine_id}
               onRowPress={onEditMedicine}
               loading={medicines.isLoading}
@@ -550,27 +570,24 @@ export function CatalogsWebView({
               onRetry={() => void medicines.refetch()}
               emptyIcon={Pill}
               emptyTitle={hasFilter ? 'Không tìm thấy thuốc phù hợp' : 'Danh mục thuốc trống'}
-              emptyDescription={
-                hasFilter
-                  ? 'Thử thay đổi từ khóa hoặc nhóm điều trị.'
-                  : 'Nhấn Thêm thuốc để khai báo danh mục đầu tiên.'
-              }
               emptyActionLabel={hasFilter ? 'Xóa bộ lọc' : 'Thêm thuốc'}
               onEmptyAction={
                 hasFilter
                   ? () => {
                       setSearch('');
                       setTreatmentGroupFilter('all');
+                      resetPages();
                     }
                   : onOpenCreate
               }
-              totalCount={filteredMedicines.length}
-              minTableWidth={780}
+              pagination={medPagination.pagination}
+              totalCount={medPagination.totalCount}
+              minTableWidth={760}
             />
           ) : tab === 'test-types' ? (
             <WebDataTable
               columns={testTypeColumns}
-              data={filteredTestTypes}
+              data={testPagination.pageItems}
               keyExtractor={(item) => String(item.test_type_id)}
               onRowPress={onEditTestType}
               loading={testTypes.isLoading}
@@ -579,20 +596,16 @@ export function CatalogsWebView({
               onRetry={() => void testTypes.refetch()}
               emptyIcon={FlaskConical}
               emptyTitle={hasFilter ? 'Không tìm thấy loại xét nghiệm' : 'Chưa có loại xét nghiệm'}
-              emptyDescription={
-                hasFilter
-                  ? 'Thử thay đổi từ khóa tìm kiếm.'
-                  : 'Nhấn Thêm loại xét nghiệm để khai báo mới.'
-              }
               emptyActionLabel={hasFilter ? 'Xóa bộ lọc' : 'Thêm loại xét nghiệm'}
-              onEmptyAction={hasFilter ? () => setSearch('') : onOpenCreate}
-              totalCount={filteredTestTypes.length}
-              minTableWidth={720}
+              onEmptyAction={hasFilter ? () => { setSearch(''); resetPages(); } : onOpenCreate}
+              pagination={testPagination.pagination}
+              totalCount={testPagination.totalCount}
+              minTableWidth={680}
             />
           ) : (
             <WebDataTable
               columns={whealColumns}
-              data={filteredWheals}
+              data={whealPagination.pageItems}
               keyExtractor={(item) => String(item.wheal_characteristic_id)}
               onRowPress={onEditWheal}
               loading={wheals.isLoading}
@@ -601,15 +614,11 @@ export function CatalogsWebView({
               onRetry={() => void wheals.refetch()}
               emptyIcon={Sparkles}
               emptyTitle={hasFilter ? 'Không tìm thấy đặc điểm sẩn phù' : 'Chưa có đặc điểm sẩn phù'}
-              emptyDescription={
-                hasFilter
-                  ? 'Thử thay đổi từ khóa tìm kiếm.'
-                  : 'Nhấn Thêm đặc điểm sẩn phù để khai báo mới.'
-              }
               emptyActionLabel={hasFilter ? 'Xóa bộ lọc' : 'Thêm đặc điểm sẩn phù'}
-              onEmptyAction={hasFilter ? () => setSearch('') : onOpenCreate}
-              totalCount={filteredWheals.length}
-              minTableWidth={680}
+              onEmptyAction={hasFilter ? () => { setSearch(''); resetPages(); } : onOpenCreate}
+              pagination={whealPagination.pagination}
+              totalCount={whealPagination.totalCount}
+              minTableWidth={620}
             />
           )}
         </View>

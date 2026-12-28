@@ -72,7 +72,6 @@ export function ChangePasswordWebView({
               { label: 'Đổi mật khẩu' },
             ]}
             title="Đổi mật khẩu"
-            subtitle="Cập nhật mật khẩu định kỳ để tăng cường bảo mật cho tài khoản của bạn."
             actions={
               <Button
                 title="Quay lại"

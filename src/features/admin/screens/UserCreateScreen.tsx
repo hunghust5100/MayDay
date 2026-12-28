@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { Lock, UserRound } from 'lucide-react-native';
-import { useWatch } from 'react-hook-form';
+import { useFormState, useWatch } from 'react-hook-form';
 import { View } from 'react-native';
 
 import { applyFieldErrors } from '@/core/api';
@@ -34,8 +34,9 @@ export function UserCreateScreen() {
       is_active: true,
     },
   });
-  const { control, formState } = form;
-  const { confirmDialog, allowExit } = useUnsavedChangesGuard(formState.isDirty);
+  const { control } = form;
+  const { isDirty, isSubmitted, errors } = useFormState({ control });
+  const { confirmDialog, allowExit, guardAction } = useUnsavedChangesGuard(isDirty);
 
   const roleId = useWatch({ control, name: 'role_id' });
   const branchId = useWatch({ control, name: 'branch_id' });
@@ -77,9 +78,9 @@ export function UserCreateScreen() {
         roles={roles}
         needsBranch={needsBranch}
         branchId={branchId}
-        branchError={formState.errors.branch_id?.message}
-        isDirty={formState.isDirty}
-        isSubmitted={formState.isSubmitted}
+        branchError={errors.branch_id?.message}
+        isDirty={isDirty}
+        isSubmitted={isSubmitted}
         isPending={create.isPending}
         onRoleClearBranch={() => {
           form.setValue('branch_id', null);
@@ -87,14 +88,16 @@ export function UserCreateScreen() {
         }}
         onBranchChange={(nextBranchId) => {
           form.setValue('branch_id', nextBranchId, {
-            shouldValidate: formState.isSubmitted,
+            shouldValidate: isSubmitted,
             shouldDirty: true,
           });
           if (nextBranchId) form.clearErrors('branch_id');
         }}
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/users'))}
-        onNavigateHome={() => router.navigate('/admin')}
-        onNavigateUsers={() => router.navigate('/admin/users')}
+        onBack={() =>
+          guardAction(() => (router.canGoBack() ? router.back() : router.replace('/admin/users')))
+        }
+        onNavigateHome={() => guardAction(() => router.navigate('/admin'))}
+        onNavigateUsers={() => guardAction(() => router.navigate('/admin/users'))}
         onSubmit={() => void submit()}
         confirmDialog={confirmDialog}
       />
@@ -149,12 +152,12 @@ export function UserCreateScreen() {
               value={{ branch_id: branchId }}
               onChange={(next) => {
                 form.setValue('branch_id', next.branch_id, {
-                  shouldValidate: formState.isSubmitted,
+                  shouldValidate: isSubmitted,
                   shouldDirty: true,
                 });
                 if (next.branch_id) form.clearErrors('branch_id');
               }}
-              errors={{ branch_id: formState.errors.branch_id?.message }}
+              errors={{ branch_id: errors.branch_id?.message }}
             />
           </View>
         )}

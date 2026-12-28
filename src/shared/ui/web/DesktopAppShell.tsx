@@ -10,6 +10,7 @@ import {
 import { useContext, useMemo, useState, type ReactNode } from 'react';
 import { Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 
+import { resolveMediaUrl } from '@/core/api';
 import { APP_NAME } from '@/shared/constants';
 import { colors, shadowStyle } from '@/shared/theme';
 import { cn, getInitials } from '@/shared/utils';
@@ -65,8 +66,8 @@ export type DesktopShellUser = {
 };
 
 export type DesktopAppShellProps = {
-  /** Nhãn phân hệ cạnh logo (VD: "Quản trị hệ thống", "Cổng bệnh nhân"). */
-  portalLabel: string;
+  /** Nhãn phân hệ cạnh logo (tùy chọn — VD: "Cổng bệnh nhân"). */
+  portalLabel?: string;
   /** Pathname hiện tại (từ `usePathname()`) để đánh dấu mục đang chọn kể cả sub-route. */
   pathname: string;
   /** Danh sách nhóm điều hướng trên Sidebar trái. */
@@ -131,17 +132,18 @@ function persistCollapsedState(storageKey: string | undefined, collapsed: boolea
 
 function TopbarAvatar({ name, uri }: { name: string; uri?: string | null }) {
   const [failedUri, setFailedUri] = useState<string | null>(null);
-  const showImage = Boolean(uri) && failedUri !== uri;
+  const resolvedUri = resolveMediaUrl(uri);
+  const showImage = Boolean(resolvedUri) && failedUri !== resolvedUri;
 
   return (
     <View className="h-[30px] w-[30px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-soft">
-      {showImage && uri ? (
+      {showImage && resolvedUri ? (
         <Image
-          source={{ uri }}
+          source={{ uri: resolvedUri }}
           style={{ width: 30, height: 30 }}
           contentFit="cover"
           transition={120}
-          onError={() => setFailedUri(uri)}
+          onError={() => setFailedUri(resolvedUri)}
         />
       ) : (
         <Text className="font-sans-bold text-xs text-primary">
@@ -223,7 +225,7 @@ export function DesktopAppShell({
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${APP_NAME} · ${portalLabel}`}
+            accessibilityLabel={portalLabel ? `${APP_NAME} · ${portalLabel}` : APP_NAME}
             onPress={onBrandPress}
             disabled={!onBrandPress}
             className="flex-row items-center gap-2.5 rounded-btn py-1 pr-2 hover:opacity-95 active:opacity-80"
@@ -235,10 +237,14 @@ export function DesktopAppShell({
               <Text className="font-sans-bold text-[15.5px] tracking-[-0.2px] text-on-primary">
                 {APP_NAME}
               </Text>
-              <View className="h-1 w-1 rounded-full bg-white/45" />
-              <Text className="font-sans-medium text-sm text-on-primary/90">
-                {portalLabel}
-              </Text>
+              {portalLabel ? (
+                <>
+                  <View className="h-1 w-1 rounded-full bg-white/45" />
+                  <Text className="font-sans-medium text-sm text-on-primary/90">
+                    {portalLabel}
+                  </Text>
+                </>
+              ) : null}
             </View>
           </Pressable>
 

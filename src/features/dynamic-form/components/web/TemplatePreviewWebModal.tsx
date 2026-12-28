@@ -180,7 +180,7 @@ export function TemplatePreviewWebModal({
       visible={visible}
       onClose={onClose}
       title="Xem thử mẫu phiếu"
-      subtitle={`${template.name} · Phiên bản ${template.version}`}
+      subtitle={template.name}
       size="xl"
       footer={
         <View className="w-full flex-row flex-wrap items-center justify-between gap-3">
@@ -196,11 +196,7 @@ export function TemplatePreviewWebModal({
                   ? `Còn ${Object.keys(errors).length} câu cần trả lời hoặc bổ sung ảnh.`
                   : 'Các câu đang hiển thị đã đủ thông tin bắt buộc.'}
               </Text>
-            ) : (
-              <Text variant="caption" tone="muted">
-                Thử chọn đáp án để kiểm tra điều kiện rẽ nhánh và bắt buộc ảnh.
-              </Text>
-            )}
+            ) : null}
           </View>
 
           <View className="flex-row items-center gap-2">

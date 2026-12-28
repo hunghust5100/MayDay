@@ -22,7 +22,7 @@ import {
 import { UserCard } from '../components/UserCard';
 import { AdminUsersWebView } from '../components/web/AdminUsersWebView';
 import { roleTitle, useRoleLabel, useRoles } from '../hooks/useRbac';
-import { useStaffList, useToggleUserActive, useUsers } from '../hooks/useUsers';
+import { useStaffList, useToggleUserActive, useUsers, useUsersPage } from '../hooks/useUsers';
 import type { Staff, UserFilters, UserListItem } from '../types';
 
 type StatusFilter = 'all' | 'active' | 'locked';
@@ -49,6 +49,7 @@ export function AdminUsersScreen() {
   const [search, setSearch] = useState('');
   const [keyword, setKeyword] = useState('');
   const [filters, setFilters] = useState<Pick<UserFilters, 'role_id' | 'is_active'>>({});
+  const [webPage, setWebPage] = useState(1);
   const [filterOpen, setFilterOpen] = useState(false);
   const [draftStatus, setDraftStatus] = useState<StatusFilter>('all');
   const [draftRoleId, setDraftRoleId] = useState('');
@@ -58,48 +59,59 @@ export function AdminUsersScreen() {
   const lazyEnabled = useLazyTabEnabled();
   const { data: roles = [] } = useRoles(lazyEnabled);
   const roleLabel = useRoleLabel(lazyEnabled);
-  const { listProps, total } = useUsers(
-    {
-      keyword: keyword || undefined,
-      role_id: filters.role_id,
-      is_active: filters.is_active,
-    },
-    { enabled: lazyEnabled },
-  );
+  const queryFilters = {
+    keyword: keyword || undefined,
+    role_id: filters.role_id,
+    is_active: filters.is_active,
+  };
+  const { listProps } = useUsers(queryFilters, { enabled: lazyEnabled && !isDesktopWeb });
+  const webQuery = useUsersPage(queryFilters, {
+    page: webPage,
+    enabled: lazyEnabled && isDesktopWeb,
+  });
   const staffListQuery = useStaffList(lazyEnabled && isDesktopWeb);
   const toggleLock = useToggleUserActive();
 
   if (isDesktopWeb) {
     return (
       <AdminUsersWebView
-        users={listProps.data}
-        totalCount={total}
-        isLoading={listProps.isLoading}
-        isError={listProps.isError}
-        errorDescription={listProps.errorDescription}
-        hasMore={listProps.hasNextPage}
-        loadingMore={listProps.isFetchingNextPage}
-        onLoadMore={listProps.fetchNextPage}
-        onRetry={listProps.onRetry}
+        users={webQuery.items}
+        totalCount={webQuery.total}
+        isLoading={webQuery.isInitialLoading}
+        isError={webQuery.isErrorOnly}
+        errorDescription={webQuery.errorDescription}
+        pagination={{
+          page: webQuery.page,
+          totalPages: webQuery.totalPages,
+          pageSize: webQuery.pageSize,
+          onPageChange: setWebPage,
+        }}
+        onRetry={() => void webQuery.refetch()}
         currentUser={currentUser}
         roles={roles}
         roleLabel={roleLabel}
         staffList={staffListQuery.data ?? []}
         search={search}
         onSearchChange={setSearch}
-        onSearch={setKeyword}
+        onSearch={(term) => {
+          setKeyword(term);
+          setWebPage(1);
+        }}
         filters={filters}
-        onChangeFilters={setFilters}
+        onChangeFilters={(next) => {
+          setFilters(next);
+          setWebPage(1);
+        }}
         onResetAll={() => {
           setSearch('');
           setKeyword('');
           setFilters({});
+          setWebPage(1);
         }}
         onNavigateHome={() => router.navigate('/admin')}
         onOpenUser={(userId) => router.push(`/admin/users/${userId}`)}
         onEditUser={(userId) => router.push(`/admin/users/${userId}/edit`)}
         onCreateUser={() => router.push('/admin/users/new')}
-        onCreateStaff={() => router.push('/admin/users/new-staff')}
         lockTarget={lockTarget}
         lockPending={toggleLock.isPending}
         onRequestToggleLock={setLockTarget}

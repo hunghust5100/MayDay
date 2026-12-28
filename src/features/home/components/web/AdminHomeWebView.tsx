@@ -38,7 +38,7 @@ import {
   type IconTileTone,
   type WebTableColumn,
 } from '@/shared/ui';
-import { cn, formatDate, formatPhone } from '@/shared/utils';
+import { cn, formatPhone } from '@/shared/utils';
 
 type AdminStats = {
   total: number;
@@ -50,7 +50,6 @@ type AdminStats = {
 type QuickActionItem = {
   key: string;
   label: string;
-  description: string;
   icon: LucideIcon;
   tone: IconTileTone;
   onPress: () => void;
@@ -105,7 +104,6 @@ export function AdminHomeWebView({
       {
         key: 'new-user',
         label: 'Thêm người dùng',
-        description: 'Tạo tài khoản bệnh nhân hoặc nhân viên mới',
         icon: UserPlus,
         tone: 'teal',
         onPress: onNavigateNewUser,
@@ -113,7 +111,6 @@ export function AdminHomeWebView({
       {
         key: 'rbac',
         label: 'Vai trò & quyền hạn',
-        description: 'Thiết lập ma trận phân quyền RBAC hệ thống',
         icon: ShieldCheck,
         tone: 'indigo',
         onPress: onNavigateRbac,
@@ -121,7 +118,6 @@ export function AdminHomeWebView({
       {
         key: 'facilities',
         label: 'Cơ sở vật chất',
-        description: 'Quản lý chi nhánh và phòng khám trực thuộc',
         icon: Building2,
         tone: 'amber',
         onPress: onNavigateFacilities,
@@ -129,7 +125,6 @@ export function AdminHomeWebView({
       {
         key: 'templates',
         label: 'Mẫu phiếu khám',
-        description: 'Thiết kế biểu mẫu khai báo & khám động',
         icon: FileSpreadsheet,
         tone: 'teal',
         onPress: onNavigateTemplates,
@@ -137,7 +132,6 @@ export function AdminHomeWebView({
       {
         key: 'catalogs',
         label: 'Danh mục y khoa',
-        description: 'Thuốc điều trị, loại xét nghiệm & đặc điểm sẩn phù',
         icon: Pill,
         tone: 'rose',
         onPress: onNavigateCatalogs,
@@ -145,7 +139,6 @@ export function AdminHomeWebView({
       {
         key: 'records',
         label: 'Hồ sơ bệnh án',
-        description: 'Tra cứu và theo dõi toàn bộ hồ sơ bệnh án',
         icon: ClipboardList,
         tone: 'indigo',
         onPress: onNavigateRecords,
@@ -166,10 +159,10 @@ export function AdminHomeWebView({
       {
         key: 'user',
         header: 'Người dùng',
-        flex: 1.4,
-        minWidth: 190,
+        flex: 1.5,
+        minWidth: 145,
         render: (item) => (
-          <View className="min-w-0 flex-row items-center gap-3">
+          <View className="w-full min-w-0 flex-row items-center gap-2.5">
             <Avatar uri={item.avatar_url} name={item.full_name} size="sm" />
             <View className="min-w-0 flex-1">
               <Text variant="caption" weight="semibold" numberOfLines={1}>
@@ -187,7 +180,7 @@ export function AdminHomeWebView({
       {
         key: 'phone',
         header: 'Số điện thoại',
-        width: 135,
+        width: 112,
         render: (item) => (
           <Text variant="caption" tone="muted" numberOfLines={1}>
             {formatPhone(item.phone) || '—'}
@@ -197,7 +190,7 @@ export function AdminHomeWebView({
       {
         key: 'role',
         header: 'Vai trò',
-        width: 145,
+        width: 112,
         render: (item) => (
           <View className="self-start rounded-full bg-primary-soft px-2.5 py-1">
             <Text className="font-sans-semibold text-xs text-primary-strong" numberOfLines={1}>
@@ -209,24 +202,13 @@ export function AdminHomeWebView({
       {
         key: 'status',
         header: 'Trạng thái',
-        width: 140,
+        width: 124,
         render: (item) =>
           item.is_active === 1 ? (
             <WebStatusPill label="Đang hoạt động" tone="success" />
           ) : (
             <WebStatusPill label="Đã khóa" tone="danger" />
           ),
-      },
-      {
-        key: 'created_at',
-        header: 'Ngày tạo',
-        width: 110,
-        align: 'right',
-        render: (item) => (
-          <Text variant="caption" tone="muted" numberOfLines={1}>
-            {formatDate(item.created_at) || '—'}
-          </Text>
-        ),
       },
     ],
     [roleLabel],
@@ -244,7 +226,6 @@ export function AdminHomeWebView({
         <View className="mx-auto w-full max-w-[1360px] gap-6">
           <WebPageHeader
             title="Tổng quan hệ thống"
-            subtitle="Theo dõi nhanh số liệu tài khoản, thao tác quản trị và cơ sở hoạt động trong hệ thống MayDay."
             actions={
               <>
                 <Button
@@ -294,32 +275,22 @@ export function AdminHomeWebView({
 
           {/* Lưới thao tác nhanh 3 cột */}
           <View className="gap-3">
-            <View className="flex-row items-center justify-between">
-              <Text variant="h2">Thao tác nhanh</Text>
-              <Text variant="caption" tone="muted">
-                Truy cập nhanh các phân hệ quản trị
-              </Text>
-            </View>
+            <Text variant="h2">Thao tác nhanh</Text>
 
             <View className="-mx-2 flex-row flex-wrap">
               {quickActions.map((action) => (
-                <View key={action.key} className="mb-4 w-1/3 px-2">
+                <View key={action.key} className="mb-3 w-1/3 px-2">
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={action.label}
                     onPress={action.onPress}
-                    className="h-full flex-row items-center gap-3.5 rounded-card border border-border bg-surface p-4 hover:border-primary/45 hover:bg-primary-soft/15 active:opacity-85"
+                    className="h-full flex-row items-center gap-3 rounded-card border border-border bg-surface p-3.5 hover:border-primary/45 hover:bg-primary-soft/15 active:opacity-85"
                     style={shadowStyle.card}
                   >
                     <IconTile icon={action.icon} tone={action.tone} size="md" />
-                    <View className="min-w-0 flex-1 gap-0.5">
-                      <Text variant="label" className="text-[14.5px]" numberOfLines={1}>
-                        {action.label}
-                      </Text>
-                      <Text variant="caption" tone="muted" numberOfLines={1}>
-                        {action.description}
-                      </Text>
-                    </View>
+                    <Text variant="label" className="min-w-0 flex-1 text-[14.5px]" numberOfLines={1}>
+                      {action.label}
+                    </Text>
                     <Icon as={ChevronRight} size={18} color="subtle" />
                   </Pressable>
                 </View>
@@ -329,7 +300,7 @@ export function AdminHomeWebView({
 
           {/* Khối xem nhanh 2 cột: Người dùng gần đây + Cơ sở hoạt động */}
           <WebDetailLayout
-            asideWidth={380}
+            asideWidth={330}
             stickyAside={false}
             main={
               <View className="gap-3">
@@ -356,10 +327,8 @@ export function AdminHomeWebView({
                   onRetry={onRetryUsers}
                   emptyIcon={UsersRound}
                   emptyTitle="Chưa có người dùng"
-                  emptyDescription="Thêm tài khoản mới để bắt đầu quản lý."
                   emptyActionLabel="Thêm người dùng"
                   onEmptyAction={onNavigateNewUser}
-                  minTableWidth={640}
                 />
               </View>
             }

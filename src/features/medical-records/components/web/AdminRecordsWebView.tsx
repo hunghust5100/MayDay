@@ -3,9 +3,9 @@ import { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { MEDICAL_RECORD_STATUS } from '@/shared/constants';
+import { useClientPagination } from '@/shared/hooks';
 import type { MedicalRecordStatus } from '@/shared/types';
 import {
-  Badge,
   Button,
   Icon,
   Text,
@@ -19,7 +19,7 @@ import {
 } from '@/shared/ui';
 import { formatDateTime, removeDiacritics } from '@/shared/utils';
 
-import { useRecords } from '../../hooks/useRecords';
+import { useRecordsPage } from '../../hooks/useRecords';
 import type { MedicalRecord, RecordType } from '../../types';
 
 export type AdminRecordsWebViewProps = {
@@ -48,16 +48,28 @@ export function AdminRecordsWebView({
   const [search, setSearch] = useState('');
   const [recordType, setRecordType] = useState<'' | RecordType>('');
   const [status, setStatus] = useState<'' | MedicalRecordStatus>('');
+  const [page, setPage] = useState(1);
 
-  const query = useRecords({
+  const isSearching = Boolean(search.trim());
+  const queryFilters = {
     status: status || undefined,
     record_type: recordType || undefined,
+  };
+  const pageQuery = useRecordsPage(queryFilters, {
+    page,
+    limit: 10,
+    enabled: !isSearching,
+  });
+  const searchQuery = useRecordsPage(queryFilters, {
+    page: 1,
+    limit: 200,
+    enabled: isSearching,
   });
 
-  const filteredItems = useMemo(() => {
+  const filteredSearchItems = useMemo(() => {
     const key = removeDiacritics(search.trim());
-    if (!key) return query.items;
-    return query.items.filter((item) =>
+    if (!key) return [];
+    return searchQuery.items.filter((item) =>
       removeDiacritics(
         [
           `#${item.medical_record_id}`,
@@ -72,14 +84,30 @@ export function AdminRecordsWebView({
           .join(' '),
       ).includes(key),
     );
-  }, [query.items, search]);
+  }, [searchQuery.items, search]);
 
-  const hasFilters = Boolean(search.trim()) || Boolean(recordType) || Boolean(status);
+  const searchPagination = useClientPagination(filteredSearchItems, 10);
+
+  const activeQuery = isSearching ? searchQuery : pageQuery;
+  const rows = isSearching ? searchPagination.pageItems : pageQuery.items;
+  const totalCount = isSearching ? searchPagination.totalCount : pageQuery.total;
+  const pagination = isSearching
+    ? searchPagination.pagination
+    : {
+        page: pageQuery.page,
+        totalPages: pageQuery.totalPages,
+        pageSize: pageQuery.pageSize,
+        onPageChange: setPage,
+      };
+
+  const hasFilters = isSearching || Boolean(recordType) || Boolean(status);
 
   const resetFilters = () => {
     setSearch('');
     setRecordType('');
     setStatus('');
+    setPage(1);
+    searchPagination.setPage(1);
   };
 
   const columns = useMemo<readonly WebTableColumn<MedicalRecord>[]>(
@@ -87,9 +115,9 @@ export function AdminRecordsWebView({
       {
         key: 'id',
         header: 'Mã BA',
-        width: 110,
+        width: 82,
         render: (item) => (
-          <View className="self-start rounded-md bg-surface-2 px-2.5 py-1">
+          <View className="self-start rounded-md bg-surface-2 px-2 py-1">
             <Text variant="caption" weight="bold" tone="primary">
               #{item.medical_record_id}
             </Text>
@@ -99,10 +127,10 @@ export function AdminRecordsWebView({
       {
         key: 'patient',
         header: 'Bệnh nhân',
-        flex: 1.4,
-        minWidth: 200,
+        flex: 1.35,
+        minWidth: 155,
         render: (item) => (
-          <View className="flex-row items-center gap-2.5">
+          <View className="w-full min-w-0 flex-row items-center gap-2">
             <View className="h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-soft">
               <Icon as={UserRound} size={15} color="primary-strong" />
             </View>
@@ -111,7 +139,7 @@ export function AdminRecordsWebView({
                 {item.patient_name ?? `Bệnh nhân #${item.patient_id}`}
               </Text>
               <Text variant="tiny" tone="muted" numberOfLines={1}>
-                Mã BN: #{item.patient_id}
+                #{item.patient_id}
               </Text>
             </View>
           </View>
@@ -120,23 +148,23 @@ export function AdminRecordsWebView({
       {
         key: 'type',
         header: 'Phân loại',
-        width: 155,
+        width: 120,
         render: (item) =>
           item.record_type === 'CAP' ? (
             <WebStatusPill label="Mày đay cấp" tone="warning" />
           ) : item.record_type === 'MAN' ? (
             <WebStatusPill label="Mày đay mạn" tone="info" />
           ) : (
-            <WebStatusPill label="Chưa phân loại" tone="neutral" />
+            <WebStatusPill label="Chưa rõ" tone="neutral" />
           ),
       },
       {
         key: 'diagnosis',
-        header: 'Chẩn đoán / Biểu mẫu',
-        flex: 1.5,
-        minWidth: 220,
+        header: 'Chẩn đoán',
+        flex: 1.35,
+        minWidth: 155,
         render: (item) => (
-          <View className="min-w-0">
+          <View className="w-full min-w-0">
             <Text
               variant="caption"
               tone={item.initial_clinic_diagnosis ? 'default' : 'muted'}
@@ -157,13 +185,13 @@ export function AdminRecordsWebView({
       {
         key: 'status',
         header: 'Trạng thái',
-        width: 145,
+        width: 122,
         render: (item) => <WebRecordStatusPill status={item.status} />,
       },
       {
         key: 'created_at',
         header: 'Ngày tạo',
-        width: 165,
+        width: 132,
         render: (item) => (
           <Text variant="caption" tone="muted" numberOfLines={1}>
             {item.created_at ? formatDateTime(item.created_at) : '—'}
@@ -173,7 +201,7 @@ export function AdminRecordsWebView({
       {
         key: 'actions',
         header: 'Thao tác',
-        width: 110,
+        width: 82,
         align: 'right',
         render: (item) => (
           <Button
@@ -185,7 +213,7 @@ export function AdminRecordsWebView({
               e.stopPropagation();
               onOpenRecord(item.medical_record_id);
             }}
-            className="min-h-[32px] px-3"
+            className="min-h-[32px] px-2.5"
           />
         ),
       },
@@ -207,10 +235,6 @@ export function AdminRecordsWebView({
               { label: 'Hồ sơ bệnh án' },
             ]}
             title="Quản lý hồ sơ bệnh án"
-            subtitle="Theo dõi toàn bộ hồ sơ bệnh án cấp tính và mạn tính trên hệ thống."
-            badge={
-              query.total > 0 ? <Badge label={`${query.total} hồ sơ`} tone="primary" /> : undefined
-            }
             actions={
               canCreate ? (
                 <Button title="Tạo bệnh án" size="sm" leftIcon={Plus} onPress={onCreate} />
@@ -220,7 +244,10 @@ export function AdminRecordsWebView({
 
           <WebFilterBar
             searchValue={search}
-            onSearchChange={setSearch}
+            onSearchChange={(v) => {
+              setSearch(v);
+              searchPagination.setPage(1);
+            }}
             searchPlaceholder="Tìm theo mã bệnh án, tên bệnh nhân, chẩn đoán…"
             showReset={hasFilters}
             onReset={resetFilters}
@@ -228,17 +255,29 @@ export function AdminRecordsWebView({
             <WebFilterPill
               label="Tất cả loại"
               active={recordType === ''}
-              onPress={() => setRecordType('')}
+              onPress={() => {
+                setRecordType('');
+                setPage(1);
+                searchPagination.setPage(1);
+              }}
             />
             <WebFilterPill
               label="Mày đay cấp"
               active={recordType === 'CAP'}
-              onPress={() => setRecordType('CAP')}
+              onPress={() => {
+                setRecordType('CAP');
+                setPage(1);
+                searchPagination.setPage(1);
+              }}
             />
             <WebFilterPill
               label="Mày đay mạn"
               active={recordType === 'MAN'}
-              onPress={() => setRecordType('MAN')}
+              onPress={() => {
+                setRecordType('MAN');
+                setPage(1);
+                searchPagination.setPage(1);
+              }}
             />
 
             <View className="mx-1 h-5 w-[1px] bg-border" />
@@ -248,34 +287,31 @@ export function AdminRecordsWebView({
                 key={opt.value || 'all-status'}
                 label={opt.label}
                 active={status === opt.value}
-                onPress={() => setStatus(opt.value)}
+                onPress={() => {
+                  setStatus(opt.value);
+                  setPage(1);
+                  searchPagination.setPage(1);
+                }}
               />
             ))}
           </WebFilterBar>
 
           <WebDataTable
             columns={columns}
-            data={filteredItems}
+            data={rows}
             keyExtractor={(item) => String(item.medical_record_id)}
             onRowPress={(item) => onOpenRecord(item.medical_record_id)}
-            loading={query.listProps.isLoading}
-            error={query.listProps.isError}
-            errorDescription={query.listProps.errorDescription}
-            onRetry={query.listProps.onRetry}
+            loading={activeQuery.isInitialLoading}
+            error={activeQuery.isErrorOnly}
+            errorDescription={activeQuery.errorDescription}
+            onRetry={() => void activeQuery.refetch()}
             emptyIcon={ClipboardList}
             emptyTitle={hasFilters ? 'Không tìm thấy bệnh án phù hợp' : 'Chưa có hồ sơ bệnh án'}
-            emptyDescription={
-              hasFilters
-                ? 'Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc loại/trạng thái.'
-                : 'Nhấn Tạo bệnh án để thêm hồ sơ mới.'
-            }
             emptyActionLabel={hasFilters ? 'Xóa bộ lọc' : canCreate ? 'Tạo bệnh án' : undefined}
             onEmptyAction={hasFilters ? resetFilters : canCreate ? onCreate : undefined}
-            hasMore={query.listProps.hasNextPage}
-            loadingMore={query.listProps.isFetchingNextPage}
-            onLoadMore={query.listProps.fetchNextPage}
-            totalCount={search.trim() ? filteredItems.length : query.total || undefined}
-            minTableWidth={920}
+            pagination={pagination}
+            totalCount={totalCount}
+            minTableWidth={780}
           />
         </View>
       </ScrollView>

@@ -29,6 +29,7 @@ import {
   WebPageHeader,
   WebStatusPill,
   type WebTableColumn,
+  type WebTablePagination,
 } from '@/shared/ui';
 import { cn, formatPhone } from '@/shared/utils';
 
@@ -42,9 +43,7 @@ export type AdminUsersWebViewProps = {
   isLoading: boolean;
   isError: boolean;
   errorDescription?: string;
-  hasMore: boolean;
-  loadingMore: boolean;
-  onLoadMore: () => void;
+  pagination: WebTablePagination;
   onRetry: () => void;
   currentUser: SessionUser | null;
   roles: readonly Role[];
@@ -60,7 +59,6 @@ export type AdminUsersWebViewProps = {
   onOpenUser: (userId: number) => void;
   onEditUser: (userId: number) => void;
   onCreateUser: () => void;
-  onCreateStaff: () => void;
   lockTarget: UserListItem | null;
   lockPending: boolean;
   onRequestToggleLock: (user: UserListItem) => void;
@@ -71,16 +69,14 @@ export type AdminUsersWebViewProps = {
   onCloseAssign: () => void;
 };
 
-/** Giao diện Quản lý Người dùng Desktop Web: FilterBar inline + WebDataTable 6 cột + thao tác nhanh. */
+/** Giao diện Quản lý Người dùng Desktop Web: FilterBar inline + WebDataTable 6 cột phân trang đánh số. */
 export function AdminUsersWebView({
   users,
   totalCount,
   isLoading,
   isError,
   errorDescription,
-  hasMore,
-  loadingMore,
-  onLoadMore,
+  pagination,
   onRetry,
   currentUser,
   roles,
@@ -96,7 +92,6 @@ export function AdminUsersWebView({
   onOpenUser,
   onEditUser,
   onCreateUser,
-  onCreateStaff,
   lockTarget,
   lockPending,
   onRequestToggleLock,
@@ -127,8 +122,8 @@ export function AdminUsersWebView({
       {
         key: 'user',
         header: 'Người dùng',
-        flex: 1.5,
-        minWidth: 220,
+        flex: 1.45,
+        minWidth: 165,
         render: (item) => {
           const isSelf =
             currentUser != null &&
@@ -140,10 +135,10 @@ export function AdminUsersWebView({
             item.avatar_url || !isSelf ? item.avatar_url : (currentUser?.avatar_url ?? null);
 
           return (
-            <View className="min-w-0 flex-row items-center gap-3">
+            <View className="w-full min-w-0 flex-row items-center gap-2.5">
               <Avatar uri={avatarUrl} name={item.full_name} size="sm" />
-              <View className="min-w-0 flex-1 flex-row items-center gap-2">
-                <Text variant="caption" weight="semibold" numberOfLines={1} className="shrink">
+              <View className="min-w-0 flex-1 flex-row items-center gap-1.5">
+                <Text variant="caption" weight="semibold" numberOfLines={1} className="min-w-0 shrink">
                   {item.full_name}
                 </Text>
                 {isSelf && <Badge label="Bạn" tone="primary" />}
@@ -155,13 +150,13 @@ export function AdminUsersWebView({
       {
         key: 'account',
         header: 'SĐT / Tài khoản',
-        flex: 1.1,
-        minWidth: 165,
+        flex: 1.05,
+        minWidth: 135,
         render: (item) => {
           const phone = formatPhone(item.phone);
           const showUsername = Boolean(item.username && item.username !== item.phone);
           return (
-            <View className="min-w-0">
+            <View className="w-full min-w-0">
               <Text variant="caption" weight="medium" numberOfLines={1}>
                 {phone || '—'}
               </Text>
@@ -177,7 +172,7 @@ export function AdminUsersWebView({
       {
         key: 'role',
         header: 'Vai trò',
-        width: 165,
+        width: 122,
         render: (item) => (
           <View className="self-start rounded-full bg-primary-soft px-2.5 py-1">
             <Text className="font-sans-semibold text-xs text-primary-strong" numberOfLines={1}>
@@ -189,8 +184,8 @@ export function AdminUsersWebView({
       {
         key: 'workplace',
         header: 'Đơn vị công tác',
-        flex: 1.1,
-        minWidth: 165,
+        flex: 1.05,
+        minWidth: 145,
         render: (item) => {
           const group = getRoleGroup(item.role_id, item.role_name);
           if (group !== 'staff') {
@@ -201,21 +196,48 @@ export function AdminUsersWebView({
             );
           }
           const staffInfo = staffByPersonId.get(item.person_id ?? item.user_id);
-          return staffInfo?.branch_name ? (
-            <Text variant="caption" numberOfLines={1}>
-              {staffInfo.branch_name}
-            </Text>
-          ) : (
-            <Text variant="caption" tone="muted" numberOfLines={1}>
-              Chưa phân công
-            </Text>
+          const assigned = Boolean(staffInfo?.branch_name);
+          return (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Phân công ${item.full_name}`}
+              onPress={(e) => {
+                e.stopPropagation();
+                onOpenAssign({
+                  user_id: item.user_id,
+                  person_id: item.person_id ?? item.user_id,
+                  full_name: item.full_name,
+                  gender: null,
+                  branch_id: staffInfo?.branch_id ?? null,
+                  branch_name: staffInfo?.branch_name ?? null,
+                  created_at: item.created_at,
+                });
+              }}
+              className={cn(
+                'max-w-full flex-row items-center gap-1.5 self-start rounded-lg border px-2.5 py-1 active:opacity-80',
+                assigned
+                  ? 'border-border bg-bg hover:border-primary/40 hover:bg-primary-soft/35'
+                  : 'border-dashed border-primary/45 bg-primary-soft/25 hover:bg-primary-soft/55',
+              )}
+            >
+              <Icon as={Building2} size={13} color={assigned ? 'muted' : 'primary'} />
+              <Text
+                variant="caption"
+                weight={assigned ? 'medium' : 'semibold'}
+                tone={assigned ? 'default' : 'primary'}
+                numberOfLines={1}
+                className="min-w-0 shrink"
+              >
+                {staffInfo?.branch_name || 'Chưa phân công'}
+              </Text>
+            </Pressable>
           );
         },
       },
       {
         key: 'status',
         header: 'Trạng thái',
-        width: 145,
+        width: 126,
         render: (item) =>
           item.is_active === 1 ? (
             <WebStatusPill label="Đang hoạt động" tone="success" />
@@ -226,7 +248,7 @@ export function AdminUsersWebView({
       {
         key: 'actions',
         header: 'Thao tác',
-        width: 168,
+        width: 112,
         align: 'right',
         render: (item) => {
           const isSelf =
@@ -235,9 +257,7 @@ export function AdminUsersWebView({
               (item.person_id != null &&
                 currentUser.person_id != null &&
                 item.person_id === currentUser.person_id));
-          const group = getRoleGroup(item.role_id, item.role_name);
           const locked = item.is_active !== 1;
-          const staffInfo = staffByPersonId.get(item.person_id ?? item.user_id);
 
           return (
             <View className="flex-row items-center justify-end gap-1">
@@ -264,28 +284,6 @@ export function AdminUsersWebView({
               >
                 <Icon as={Pencil} size={16} color="muted" />
               </Pressable>
-
-              {group === 'staff' && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Phân công ${item.full_name}`}
-                  onPress={(e) => {
-                    e.stopPropagation();
-                    onOpenAssign({
-                      user_id: item.user_id,
-                      person_id: item.person_id ?? item.user_id,
-                      full_name: item.full_name,
-                      gender: null,
-                      branch_id: staffInfo?.branch_id ?? null,
-                      branch_name: staffInfo?.branch_name ?? null,
-                      created_at: item.created_at,
-                    });
-                  }}
-                  className="h-8 w-8 items-center justify-center rounded-lg hover:bg-primary-soft/60 active:opacity-75"
-                >
-                  <Icon as={Building2} size={16} color="primary" />
-                </Pressable>
-              )}
 
               {!isSelf && (
                 <Pressable
@@ -324,28 +322,13 @@ export function AdminUsersWebView({
           <WebPageHeader
             breadcrumbs={[{ label: 'Tổng quan', onPress: onNavigateHome }, { label: 'Người dùng' }]}
             title="Quản lý người dùng"
-            subtitle="Tìm kiếm, lọc theo vai trò/trạng thái, phân công đơn vị công tác cho nhân viên và quản lý khóa tài khoản."
-            badge={
-              totalCount > 0 ? (
-                <Badge label={`${totalCount} tài khoản`} tone="primary" />
-              ) : undefined
-            }
             actions={
-              <>
-                <Button
-                  title="Thêm nhân viên"
-                  variant="outline"
-                  size="sm"
-                  leftIcon={Building2}
-                  onPress={onCreateStaff}
-                />
-                <Button
-                  title="Thêm người dùng"
-                  size="sm"
-                  leftIcon={UserPlus}
-                  onPress={onCreateUser}
-                />
-              </>
+              <Button
+                title="Thêm người dùng"
+                size="sm"
+                leftIcon={UserPlus}
+                onPress={onCreateUser}
+              />
             }
           />
 
@@ -429,18 +412,11 @@ export function AdminUsersWebView({
             onRetry={onRetry}
             emptyIcon={UsersRound}
             emptyTitle="Không tìm thấy người dùng"
-            emptyDescription={
-              hasActiveFilters
-                ? 'Thử thay đổi từ khóa tìm kiếm hoặc xóa bộ lọc hiện tại.'
-                : 'Chưa có tài khoản nào trong hệ thống.'
-            }
             emptyActionLabel={hasActiveFilters ? 'Xóa bộ lọc' : 'Thêm người dùng'}
             onEmptyAction={hasActiveFilters ? onResetAll : onCreateUser}
-            hasMore={hasMore}
-            loadingMore={loadingMore}
-            onLoadMore={onLoadMore}
+            pagination={pagination}
             totalCount={totalCount}
-            minTableWidth={980}
+            minTableWidth={780}
           />
         </View>
       </ScrollView>
@@ -450,7 +426,6 @@ export function AdminUsersWebView({
         visible={roleModalOpen}
         onClose={() => setRoleModalOpen(false)}
         title="Lọc theo vai trò"
-        subtitle="Chọn vai trò cần hiển thị trong danh sách người dùng."
         size="sm"
       >
         <View className="gap-1.5">

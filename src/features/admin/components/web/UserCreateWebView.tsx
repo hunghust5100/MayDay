@@ -1,4 +1,4 @@
-import { ArrowLeft, Building2, Lock, ShieldCheck, UserPlus, UserRound } from 'lucide-react-native';
+import { ArrowLeft, Lock, ShieldCheck, UserPlus, UserRound } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import type { Control } from 'react-hook-form';
 import { ScrollView, View } from 'react-native';
@@ -65,7 +65,6 @@ export function UserCreateWebView({
               { label: 'Thêm người dùng' },
             ]}
             title="Thêm người dùng mới"
-            subtitle="Tạo tài khoản cho bệnh nhân, nhân viên y tế hoặc quản trị viên trong hệ thống."
             actions={
               <Button
                 title="Quay lại"
@@ -157,7 +156,6 @@ export function UserCreateWebView({
               render={({ value, onChange }) => (
                 <SwitchField
                   label="Kích hoạt tài khoản"
-                  description="Cho phép người dùng đăng nhập ngay sau khi tạo"
                   value={value}
                   onChange={onChange}
                 />
@@ -201,14 +199,7 @@ export function UserCreateWebView({
                     onChange={(next) => onBranchChange(next.branch_id)}
                     errors={{ branch_id: branchError }}
                   />
-                ) : (
-                  <View className="mt-6 flex-row items-center gap-2.5 rounded-input border border-border bg-bg px-4 py-3.5">
-                    <Icon as={Building2} size={18} color="muted" />
-                    <Text variant="caption" tone="muted" className="flex-1">
-                      Vai trò Bệnh nhân hoặc Quản trị viên không yêu cầu phân công chi nhánh công tác.
-                    </Text>
-                  </View>
-                )}
+                ) : null}
               </View>
             </View>
           </Card>

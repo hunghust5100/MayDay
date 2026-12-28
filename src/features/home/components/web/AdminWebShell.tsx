@@ -26,7 +26,6 @@ import { formatPhone } from '@/shared/utils';
 const ADMIN_NAV_GROUPS: readonly DesktopNavGroup[] = [
   {
     key: 'admin-core',
-    label: 'Quản trị hệ thống',
     items: [
       {
         key: 'overview',
@@ -132,7 +131,6 @@ export function AdminWebShell({ children }: { children: ReactNode }) {
   return (
     <>
       <DesktopAppShell
-        portalLabel="Quản trị hệ thống"
         pathname={pathname}
         groups={ADMIN_NAV_GROUPS}
         storageKey="mayday.web.sidebar.admin"

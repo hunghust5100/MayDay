@@ -12,10 +12,12 @@ import {
   X,
 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
+import { useFormState } from 'react-hook-form';
 import { Platform, Pressable, ScrollView, TextInput, View, type TextStyle } from 'react-native';
 
 import { applyFieldErrors, getErrorMessage } from '@/core/api';
 import { FormField, TextField, useZodForm } from '@/shared/form';
+import { useUnsavedChangesGuard } from '@/shared/hooks';
 import { colors } from '@/shared/theme';
 import {
   Badge,
@@ -31,6 +33,7 @@ import {
   WebDetailLayout,
   WebFilterPill,
   WebPageHeader,
+  WebStickyActionBar,
   toast,
 } from '@/shared/ui';
 import { cn, formatDate, removeDiacritics } from '@/shared/utils';
@@ -60,7 +63,8 @@ function RoleInfoFormCard({ role }: { role: Role }) {
       description: role.role_description ?? '',
     },
   });
-  const { control, formState } = form;
+  const { control } = form;
+  const { isDirty } = useFormState({ control });
 
   const submit = form.handleSubmit(({ description, ...values }) =>
     update.mutate(
@@ -145,7 +149,7 @@ function RoleInfoFormCard({ role }: { role: Role }) {
       />
 
       <View className="flex-row items-center justify-end gap-2 pt-1">
-        {formState.isDirty && (
+        {isDirty && (
           <Button
             title="Đặt lại"
             variant="ghost"
@@ -159,7 +163,7 @@ function RoleInfoFormCard({ role }: { role: Role }) {
           title="Lưu thông tin"
           size="sm"
           leftIcon={Save}
-          disabled={!formState.isDirty}
+          disabled={!isDirty}
           loading={update.isPending}
           onPress={() => void submit()}
         />
@@ -224,6 +228,8 @@ export function RoleDetailWebView({
     return { added, removed, hasChanges: added > 0 || removed > 0 };
   }, [grantedSet, selectedSet]);
 
+  const { confirmDialog, allowExit, guardAction } = useUnsavedChangesGuard(diff.hasChanges);
+
   const allPermissions = useMemo(() => permissionsQuery.data ?? [], [permissionsQuery.data]);
 
   const groupedPermissions = useMemo(() => {
@@ -280,6 +286,7 @@ export function RoleDetailWebView({
   const handleSavePermissions = () => {
     assignPermissions.mutate(Array.from(selectedSet), {
       onSuccess: () => {
+        allowExit();
         setDraftIds(null);
         toast.success('Đã cập nhật quyền hạn cho vai trò.');
       },
@@ -290,11 +297,15 @@ export function RoleDetailWebView({
   const handleDeleteRole = () => {
     deleteRole.mutate(roleId, {
       onSuccess: () => {
+        allowExit();
         setConfirmDeleteOpen(false);
         toast.success('Đã xóa vai trò.');
         onDeletedRole();
       },
-      onError: (err) => toast.error(getErrorMessage(err)),
+      onError: (err) => {
+        setConfirmDeleteOpen(false);
+        toast.error(getErrorMessage(err));
+      },
     });
   };
 
@@ -309,24 +320,19 @@ export function RoleDetailWebView({
         <View className="mx-auto w-full max-w-[1360px]">
           <WebPageHeader
             breadcrumbs={[
-              { label: 'Tổng quan', onPress: onNavigateHome },
-              { label: 'Phân quyền', onPress: onNavigateRbac },
+              { label: 'Tổng quan', onPress: () => guardAction(onNavigateHome) },
+              { label: 'Phân quyền', onPress: () => guardAction(onNavigateRbac) },
               { label: role ? roleTitle(role) : `Vai trò #${roleId}` },
             ]}
             title={role ? roleTitle(role) : `Vai trò #${roleId}`}
             subtitle={role ? `Mã định danh: ${role.name}` : undefined}
-            badge={
-              granted ? (
-                <Badge label={`${granted.length} quyền đã cấp`} tone="primary" />
-              ) : undefined
-            }
             actions={
               <Button
                 title="Quay lại"
                 variant="outline"
                 size="sm"
                 leftIcon={ArrowLeft}
-                onPress={onBack}
+                onPress={() => guardAction(onBack)}
               />
             }
           />
@@ -336,7 +342,6 @@ export function RoleDetailWebView({
               <EmptyState
                 icon={ShieldCheck}
                 title={`Không tìm thấy vai trò #${roleId}`}
-                description="Vai trò có thể đã bị xóa hoặc không tồn tại."
                 actionLabel="Quay về Phân quyền"
                 onAction={onNavigateRbac}
               />
@@ -344,19 +349,12 @@ export function RoleDetailWebView({
           ) : role ? (
             <WebDetailLayout
               asidePosition="left"
-              asideWidth={390}
+              asideWidth={350}
               aside={
                 <>
                   <RoleInfoFormCard key={role.id} role={role} />
 
                   <Card padding="lg" className="gap-3">
-                    <Text variant="h3" tone="danger">
-                      Xóa vai trò
-                    </Text>
-                    <Text variant="caption" tone="muted" className="leading-[20px]">
-                      Xóa vai trò khỏi hệ thống. Thao tác này không thể hoàn tác nếu vai trò không
-                      còn người dùng sử dụng.
-                    </Text>
                     <Button
                       title="Xóa vai trò"
                       variant="danger-soft"
@@ -372,22 +370,17 @@ export function RoleDetailWebView({
                 <Card padding="lg" className="gap-4">
                   {/* Thanh tiêu đề & hành động lưu ma trận quyền */}
                   <View className="flex-row flex-wrap items-center justify-between gap-3">
-                    <View className="min-w-0 flex-1 gap-1">
-                      <View className="flex-row flex-wrap items-center gap-2">
-                        <Icon as={KeyRound} size={18} color="primary" />
-                        <Text variant="h3">Phân quyền chi tiết</Text>
-                        {allPermissions.length > 0 && (
-                          <Badge
-                            label={`${selectedSet.size} / ${allPermissions.length}`}
-                            tone="neutral"
-                          />
-                        )}
-                        {diff.added > 0 && <Badge label={`+${diff.added} thêm`} tone="success" />}
-                        {diff.removed > 0 && <Badge label={`-${diff.removed} gỡ`} tone="danger" />}
-                      </View>
-                      <Text variant="caption" tone="muted">
-                        Chọn hoặc bỏ chọn các quyền theo nhóm, sau đó bấm Lưu quyền hạn để áp dụng.
-                      </Text>
+                    <View className="min-w-0 flex-1 flex-row flex-wrap items-center gap-2">
+                      <Icon as={KeyRound} size={18} color="primary" />
+                      <Text variant="h3">Phân quyền chi tiết</Text>
+                      {allPermissions.length > 0 && (
+                        <Badge
+                          label={`${selectedSet.size} / ${allPermissions.length}`}
+                          tone="neutral"
+                        />
+                      )}
+                      {diff.added > 0 && <Badge label={`+${diff.added} thêm`} tone="success" />}
+                      {diff.removed > 0 && <Badge label={`-${diff.removed} gỡ`} tone="danger" />}
                     </View>
 
                     {allPermissions.length > 0 && (
@@ -626,6 +619,32 @@ export function RoleDetailWebView({
           )}
         </View>
       </ScrollView>
+
+      {diff.hasChanges && (
+        <WebStickyActionBar
+          mode="static"
+          maxWidth={1360}
+          statusText={`Thay đổi quyền: +${diff.added} / -${diff.removed}`}
+          statusTone="warning"
+        >
+          <Button
+            title="Hủy thay đổi"
+            variant="outline"
+            size="sm"
+            disabled={assignPermissions.isPending}
+            onPress={() => setDraftIds(null)}
+          />
+          <Button
+            title="Lưu quyền hạn"
+            size="sm"
+            leftIcon={Save}
+            loading={assignPermissions.isPending}
+            onPress={handleSavePermissions}
+          />
+        </WebStickyActionBar>
+      )}
+
+      {confirmDialog}
 
       <ConfirmDialog
         visible={confirmDeleteOpen}

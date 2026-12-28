@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { usePaginatedQuery } from '@/core/api';
+import { usePageQuery, usePaginatedQuery, WEB_DEFAULT_PAGE_SIZE } from '@/core/api';
 import type { AnswerInput } from '@/shared/types/clinical-form';
 
 import { recordsApi } from '../api/records-api';
@@ -25,6 +25,19 @@ export function useRecords(filters: RecordFilters, patientId?: number, enabled =
         : recordsApi.all({ ...filters, page, limit }, signal),
     enabled,
     pageErrorFeedback: true,
+  });
+}
+
+export function useRecordsPage(
+  filters: RecordFilters,
+  options: { page: number; limit?: number; enabled?: boolean },
+) {
+  return usePageQuery({
+    queryKey: ['medical-records', 'page', filters],
+    queryFn: ({ page, limit, signal }) => recordsApi.all({ ...filters, page, limit }, signal),
+    page: options.page,
+    limit: options.limit ?? WEB_DEFAULT_PAGE_SIZE,
+    enabled: options.enabled,
   });
 }
 

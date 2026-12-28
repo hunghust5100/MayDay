@@ -17,8 +17,8 @@ import {
   Trash2,
   type LucideIcon,
 } from 'lucide-react-native';
-import { Fragment, useMemo, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Fragment, useCallback, useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, View, type ScrollViewInstance } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
 import { useUnsavedChangesGuard } from '@/shared/hooks';
@@ -109,9 +109,18 @@ export function TemplateDetailWebView({
   const [selection, setSelection] = useState<BuilderSelection>(null);
   const [editorRevision, setEditorRevision] = useState(0);
   const [dirty, setDirty] = useState(false);
+  const [draftSectionTitle, setDraftSectionTitle] = useState('');
+  const [draftQuestion, setDraftQuestion] = useState<{
+    text: string;
+    type: TemplateQuestion['type_question'];
+  }>({ text: '', type: 'text' });
   const [previewOpen, setPreviewOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deletingTarget, setDeletingTarget] = useState<DeleteTarget | null>(null);
+
+  const treeScrollRef = useRef<ScrollViewInstance>(null);
+  const inspectorScrollRef = useRef<ScrollViewInstance>(null);
+  const sectionYRef = useRef<Record<number, number>>({});
 
   const createSection = useCreateSection(template.code_template);
   const updateSection = useUpdateSection();
@@ -182,10 +191,34 @@ export function TemplateDetailWebView({
       createQuestion.reset();
       updateQuestion.reset();
       setDirty(false);
+      setDraftSectionTitle('');
+      setDraftQuestion({ text: '', type: 'text' });
       setSelection(next);
       setEditorRevision((v) => v + 1);
+      inspectorScrollRef.current?.scrollTo({ y: 0, animated: false });
+      if (next?.kind === 'section' && next.sectionId === undefined) {
+        setTimeout(() => treeScrollRef.current?.scrollToEnd({ animated: true }), 60);
+      } else if (next?.kind === 'question' && next.questionId === undefined) {
+        const y = sectionYRef.current[next.sectionId];
+        if (y !== undefined) {
+          setTimeout(() => treeScrollRef.current?.scrollTo({ y: Math.max(0, y - 16), animated: true }), 60);
+        }
+      }
     });
   };
+
+  const handleDraftQuestionChange = useCallback(
+    (draft: { text: string; type: TemplateQuestion['type_question'] }) => {
+      setDraftQuestion(draft);
+    },
+    [],
+  );
+
+  const isAddingSection = resolvedTarget?.kind === 'section' && !resolvedTarget.section;
+  const addingQuestionSectionId =
+    resolvedTarget?.kind === 'question' && !resolvedTarget.question
+      ? resolvedTarget.section.section_id
+      : null;
 
   const activeMutation =
     resolvedTarget?.kind === 'section'
@@ -249,7 +282,6 @@ export function TemplateDetailWebView({
                 label={template.is_active === 1 ? 'Đang hoạt động' : 'Ngừng hoạt động'}
                 tone={template.is_active === 1 ? 'success' : 'neutral'}
               />
-              <Badge label={`v${template.version}`} tone="primary" dot={false} />
             </View>
             <Text variant="caption" tone="muted" numberOfLines={1}>
               {orderedSections.length} phần · {totalQuestions} câu hỏi · Cập nhật{' '}
@@ -304,14 +336,11 @@ export function TemplateDetailWebView({
       {/* Builder 2 cột: Cây Phần & Câu hỏi (trái) + Inspector chỉnh sửa trực tiếp (phải) */}
       <View className="min-h-0 flex-1 flex-row">
         {/* Cột trái: Outline Tree */}
-        <View className="w-[410px] shrink-0 border-r border-border bg-surface">
+        <View className="w-[360px] shrink-0 border-r border-border bg-surface">
           <View className="flex-row items-center justify-between gap-2 border-b border-border px-4 py-3">
-            <View className="min-w-0 flex-1">
-              <Text variant="h3">Cấu trúc mẫu phiếu</Text>
-              <Text variant="tiny" tone="muted">
-                Chọn phần hoặc câu hỏi để chỉnh sửa
-              </Text>
-            </View>
+            <Text variant="h3" className="min-w-0 flex-1" numberOfLines={1}>
+              Cấu trúc mẫu phiếu
+            </Text>
             <Button
               title="Thêm phần"
               size="sm"
@@ -321,34 +350,40 @@ export function TemplateDetailWebView({
           </View>
 
           <ScrollView
+            ref={treeScrollRef}
             className="flex-1"
             contentContainerClassName="gap-3 p-4"
             showsVerticalScrollIndicator={false}
           >
-            {orderedSections.length === 0 ? (
+            {orderedSections.length === 0 && !isAddingSection ? (
               <EmptyState
                 icon={Layers}
                 title="Chưa có phần nội dung"
-                description="Bắt đầu bằng cách thêm phần đầu tiên cho mẫu phiếu."
                 actionLabel="Thêm phần"
                 onAction={() => selectNode({ kind: 'section' })}
                 className="py-10"
               />
             ) : (
-              orderedSections.map((section, sectionIndex) => {
-                const sectionSelected =
-                  resolvedTarget?.kind === 'section' &&
-                  resolvedTarget.section?.section_id === section.section_id;
-                const treeItems = questionTree(section.questions);
+              <>
+                {orderedSections.map((section, sectionIndex) => {
+                  const sectionSelected =
+                    resolvedTarget?.kind === 'section' &&
+                    resolvedTarget.section?.section_id === section.section_id;
+                  const treeItems = questionTree(section.questions);
+                  const addingQuestionHere = addingQuestionSectionId === section.section_id;
+                  const DraftQuestionIcon = QUESTION_ICONS[draftQuestion.type] ?? FileText;
 
-                return (
-                  <View
-                    key={section.section_id}
-                    className={cn(
-                      'overflow-hidden rounded-card border',
-                      sectionSelected ? 'border-primary bg-primary-soft/20' : 'border-border bg-bg/40',
-                    )}
-                  >
+                  return (
+                    <View
+                      key={section.section_id}
+                      onLayout={(e) => {
+                        sectionYRef.current[section.section_id] = e.nativeEvent.layout.y;
+                      }}
+                      className={cn(
+                        'overflow-hidden rounded-card border',
+                        sectionSelected ? 'border-primary bg-primary-soft/20' : 'border-border bg-bg/40',
+                      )}
+                    >
                     {/* Header Phần */}
                     <View
                       className={cn(
@@ -495,6 +530,33 @@ export function TemplateDetailWebView({
                         );
                       })}
 
+                      {addingQuestionHere ? (
+                        <View className="flex-row items-start gap-2.5 rounded-input border border-dashed border-primary bg-primary-soft/55 px-2.5 py-2">
+                          <View className="mt-0.5 h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary/15">
+                            <Icon as={DraftQuestionIcon} size={13} color="primary-strong" />
+                          </View>
+                          <View className="min-w-0 flex-1 gap-1">
+                            <Text
+                              variant="caption"
+                              weight="bold"
+                              numberOfLines={2}
+                              className="text-primary-strong"
+                            >
+                              {sectionIndex + 1}.{treeItems.length + 1}.{' '}
+                              {draftQuestion.text.trim() || 'Câu hỏi mới'}
+                            </Text>
+                            <View className="flex-row flex-wrap items-center gap-1.5">
+                              <View className="rounded bg-info-soft px-1.5 py-0.5">
+                                <Text className="font-sans-semibold text-[10px] text-info-strong">
+                                  {getQuestionLabel(draftQuestion.type)}
+                                </Text>
+                              </View>
+                              <Badge label="Mới" tone="primary" dot={false} />
+                            </View>
+                          </View>
+                        </View>
+                      ) : null}
+
                       <Pressable
                         accessibilityRole="button"
                         onPress={() =>
@@ -510,7 +572,28 @@ export function TemplateDetailWebView({
                     </View>
                   </View>
                 );
-              })
+              })}
+
+                {isAddingSection ? (
+                  <View className="overflow-hidden rounded-card border border-dashed border-primary bg-primary-soft/35">
+                    <View className="flex-row items-center justify-between gap-2 bg-primary-soft/60 px-3 py-2.5">
+                      <View className="min-w-0 flex-1 gap-0.5">
+                        <Text
+                          variant="label"
+                          numberOfLines={1}
+                          className="text-sm text-primary-strong"
+                        >
+                          {orderedSections.length + 1}. {draftSectionTitle.trim() || 'Phần mới'}
+                        </Text>
+                        <Text variant="tiny" tone="primary">
+                          Đang tạo · chưa lưu
+                        </Text>
+                      </View>
+                      <Badge label="Mới" tone="primary" dot={false} />
+                    </View>
+                  </View>
+                ) : null}
+              </>
             )}
           </ScrollView>
         </View>
@@ -518,6 +601,7 @@ export function TemplateDetailWebView({
         {/* Cột phải: Inspector chỉnh sửa trực tiếp */}
         <View className="min-w-0 flex-1 bg-bg">
           <ScrollView
+            ref={inspectorScrollRef}
             className="flex-1"
             contentContainerClassName="px-7 py-6"
             keyboardShouldPersistTaps="handled"
@@ -526,19 +610,11 @@ export function TemplateDetailWebView({
             <View className="mx-auto w-full max-w-[860px] gap-4">
               {resolvedTarget === null ? (
                 <Card padding="lg" className="gap-5">
-                  <View className="flex-row items-start justify-between gap-4">
-                    <View className="min-w-0 flex-1 flex-row items-center gap-3.5">
-                      <View className="h-12 w-12 shrink-0 items-center justify-center rounded-tile bg-primary-soft">
-                        <Icon as={FileText} size={22} color="primary-strong" />
-                      </View>
-                      <View className="min-w-0 flex-1 gap-1">
-                        <Text variant="h2">Trình thiết kế mẫu phiếu</Text>
-                        <Text variant="caption" tone="muted">
-                          Chọn một phần hoặc câu hỏi ở cây cấu trúc bên trái để chỉnh sửa nội dung,
-                          cài đặt, lựa chọn và quy tắc rẽ nhánh.
-                        </Text>
-                      </View>
+                  <View className="flex-row items-center gap-3.5">
+                    <View className="h-11 w-11 shrink-0 items-center justify-center rounded-tile bg-primary-soft">
+                      <Icon as={FileText} size={20} color="primary-strong" />
                     </View>
+                    <Text variant="h2">Trình thiết kế mẫu phiếu</Text>
                   </View>
 
                   <Divider />
@@ -608,9 +684,6 @@ export function TemplateDetailWebView({
                           ? `Chỉnh sửa phần ${(resolvedTarget.sectionIndex ?? 0) + 1}: ${resolvedTarget.section.title}`
                           : 'Thêm phần mới'}
                       </Text>
-                      <Text variant="caption" tone="muted">
-                        Cấu hình tiêu đề, thứ tự hiển thị, người điền và trạng thái bắt buộc của phần.
-                      </Text>
                     </View>
                     {resolvedTarget.section ? (
                       <Button
@@ -630,6 +703,7 @@ export function TemplateDetailWebView({
                     loading={Boolean(activeMutation?.isPending)}
                     errorMessage={contentErrorMessage(activeMutation?.error)}
                     onDirtyChange={setDirty}
+                    onDraftTitleChange={resolvedTarget.section ? undefined : setDraftSectionTitle}
                     onCancel={() => selectNode(null)}
                     onSubmit={(body) => {
                       if (activeMutation?.isPending) return;
@@ -693,6 +767,7 @@ export function TemplateDetailWebView({
                     loading={Boolean(activeMutation?.isPending)}
                     errorMessage={contentErrorMessage(activeMutation?.error)}
                     onDirtyChange={setDirty}
+                    onDraftChange={resolvedTarget.question ? undefined : handleDraftQuestionChange}
                     onCancel={() => selectNode(null)}
                     onSubmit={(values) => {
                       if (activeMutation?.isPending) return;

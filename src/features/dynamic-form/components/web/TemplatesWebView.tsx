@@ -2,7 +2,6 @@ import { FilePlus2, FileText, Pencil, SlidersHorizontal } from 'lucide-react-nat
 import { ScrollView, View } from 'react-native';
 
 import {
-  Badge,
   Button,
   Icon,
   Text,
@@ -12,6 +11,7 @@ import {
   WebPageHeader,
   WebStatusPill,
   type WebTableColumn,
+  type WebTablePagination,
 } from '@/shared/ui';
 import { formatDateTime } from '@/shared/utils';
 
@@ -25,9 +25,7 @@ export type TemplatesWebViewProps = {
   isLoading: boolean;
   isError: boolean;
   errorDescription?: string;
-  hasMore: boolean;
-  loadingMore: boolean;
-  onLoadMore: () => void;
+  pagination: WebTablePagination;
   onRetry: () => void;
   refreshErrorMessage?: string;
   isRefetching: boolean;
@@ -44,8 +42,8 @@ export type TemplatesWebViewProps = {
 };
 
 /**
- * Giao diện Mẫu phiếu khám Desktop Web.
- * Tuân thủ checklist mục #13: KHÔNG hiển thị mã ID thô (`code_template`) và KHÔNG đặt nút xóa ngoài danh sách.
+ * Giao diện Mẫu phiếu khám Desktop Web: bảng 4 cột phân trang đánh số.
+ * KHÔNG hiển thị mã ID thô (`code_template`) và KHÔNG đặt nút xóa ngoài danh sách.
  */
 export function TemplatesWebView({
   items,
@@ -53,9 +51,7 @@ export function TemplatesWebView({
   isLoading,
   isError,
   errorDescription,
-  hasMore,
-  loadingMore,
-  onLoadMore,
+  pagination,
   onRetry,
   refreshErrorMessage,
   isRefetching,
@@ -77,9 +73,9 @@ export function TemplatesWebView({
       key: 'name',
       header: 'Mẫu phiếu khám',
       flex: 2,
-      minWidth: 280,
+      minWidth: 210,
       render: (item) => (
-        <View className="flex-row items-center gap-3">
+        <View className="w-full min-w-0 flex-row items-center gap-2.5">
           <View className="h-9 w-9 shrink-0 items-center justify-center rounded-tile bg-primary-soft">
             <Icon as={FileText} size={18} color="primary-strong" />
           </View>
@@ -87,24 +83,19 @@ export function TemplatesWebView({
             <Text variant="caption" weight="semibold" numberOfLines={1}>
               {item.name}
             </Text>
-            <Text variant="tiny" tone={item.description ? 'muted' : 'subtle'} numberOfLines={1}>
-              {item.description || 'Chưa có mô tả'}
-            </Text>
+            {item.description ? (
+              <Text variant="tiny" tone="muted" numberOfLines={1}>
+                {item.description}
+              </Text>
+            ) : null}
           </View>
         </View>
       ),
     },
     {
-      key: 'version',
-      header: 'Phiên bản',
-      width: 120,
-      align: 'center',
-      render: (item) => <Badge label={`v${item.version}`} tone="primary" dot={false} />,
-    },
-    {
       key: 'status',
       header: 'Trạng thái',
-      width: 165,
+      width: 142,
       render: (item) =>
         item.is_active === 1 ? (
           <WebStatusPill label="Đang hoạt động" tone="success" />
@@ -114,8 +105,8 @@ export function TemplatesWebView({
     },
     {
       key: 'updated_at',
-      header: 'Cập nhật gần nhất',
-      width: 175,
+      header: 'Cập nhật',
+      width: 145,
       render: (item) => (
         <Text variant="caption" tone="muted" numberOfLines={1}>
           {formatDateTime(item.updated_at)}
@@ -125,7 +116,7 @@ export function TemplatesWebView({
     {
       key: 'actions',
       header: 'Thao tác',
-      width: 230,
+      width: 196,
       align: 'right',
       render: (item) => (
         <View className="flex-row items-center justify-end gap-1.5">
@@ -138,10 +129,10 @@ export function TemplatesWebView({
               e.stopPropagation();
               onOpenBuilder(item.code_template);
             }}
-            className="min-h-[32px] px-3"
+            className="min-h-[32px] px-2.5"
           />
           <Button
-            title="Sửa thông tin"
+            title="Sửa"
             size="sm"
             variant="outline"
             leftIcon={Pencil}
@@ -149,7 +140,7 @@ export function TemplatesWebView({
               e.stopPropagation();
               onEditInfo(item.code_template);
             }}
-            className="min-h-[32px] px-3"
+            className="min-h-[32px] px-2.5"
           />
         </View>
       ),
@@ -170,10 +161,6 @@ export function TemplatesWebView({
               { label: 'Mẫu phiếu khám' },
             ]}
             title="Mẫu phiếu khám"
-            subtitle="Xây dựng và quản lý các bộ câu hỏi khám bệnh động, điều kiện rẽ nhánh và phiên bản áp dụng."
-            badge={
-              totalCount > 0 ? <Badge label={`${totalCount} mẫu`} tone="primary" /> : undefined
-            }
             actions={
               <Button
                 title="Tạo mẫu phiếu"
@@ -235,18 +222,11 @@ export function TemplatesWebView({
             onRetry={onRetry}
             emptyIcon={FileText}
             emptyTitle={hasFilters ? 'Không có mẫu phiếu phù hợp' : 'Chưa có mẫu phiếu nào'}
-            emptyDescription={
-              hasFilters
-                ? 'Thử thay đổi từ khóa tìm kiếm hoặc trạng thái lọc.'
-                : 'Bắt đầu bằng cách tạo mẫu phiếu khám đầu tiên.'
-            }
             emptyActionLabel={hasFilters ? 'Xóa bộ lọc' : 'Tạo mẫu phiếu'}
             onEmptyAction={hasFilters ? onReset : onCreate}
-            hasMore={hasMore}
-            loadingMore={loadingMore}
-            onLoadMore={onLoadMore}
-            totalCount={totalCount || undefined}
-            minTableWidth={860}
+            pagination={pagination}
+            totalCount={totalCount}
+            minTableWidth={720}
           />
         </View>
       </ScrollView>

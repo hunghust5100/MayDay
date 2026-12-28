@@ -23,6 +23,7 @@ export function QuestionForm({
   loading,
   errorMessage,
   onDirtyChange,
+  onDraftChange,
   onSubmit,
   onCancel,
 }: {
@@ -32,6 +33,7 @@ export function QuestionForm({
   loading: boolean;
   errorMessage?: string;
   onDirtyChange?: (dirty: boolean) => void;
+  onDraftChange?: (draft: { text: string; type: TemplateQuestion['type_question'] }) => void;
   onSubmit: (values: QuestionValues) => void;
   onCancel: () => void;
 }) {
@@ -71,10 +73,18 @@ export function QuestionForm({
     onDirtyChange?.(isDirty || rulesDirty);
   }, [isDirty, rulesDirty, onDirtyChange]);
 
+  const questionText = useWatch({ control: form.control, name: 'question_text' });
   const typeQuestion = useWatch({ control: form.control, name: 'type_question' });
   const parentQuestionId = useWatch({ control: form.control, name: 'parent_question_id' });
   const showIfAnswer = useWatch({ control: form.control, name: 'show_if_answer' });
   const options = useWatch({ control: form.control, name: 'options' });
+
+  useEffect(() => {
+    onDraftChange?.({
+      text: questionText ?? '',
+      type: typeQuestion ?? 'text',
+    });
+  }, [questionText, typeQuestion, onDraftChange]);
   const parent = section.questions.find((q) => q.question_id === parentQuestionId);
   const choices = typeQuestion === 'radio' || typeQuestion === 'checkbox';
 
@@ -234,9 +244,6 @@ export function QuestionForm({
             className="flex-row items-center justify-between gap-2 active:opacity-75">
             <View className="min-w-0 flex-1">
               <Text variant="h3">Rẽ nhánh & điều kiện hiển thị</Text>
-              <Text variant="caption" tone="muted">
-                Tùy chọn: chỉ hiện câu hỏi này theo đáp án câu trước.
-              </Text>
             </View>
             <Icon as={branchingOpen ? ChevronUp : ChevronDown} size={18} color="muted" />
           </Pressable>

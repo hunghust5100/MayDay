@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { resolveMediaUrl } from '@/core/api';
 import { isPatientUser, session, useSession } from '@/core/auth';
 import { toast } from '@/shared/ui';
 import { shortName } from '@/shared/utils';
@@ -51,7 +52,8 @@ export function useUpdateAvatar() {
   return useMutation({
     mutationFn: profileApi.updateAvatar,
     onSuccess: async (updated) => {
-      const avatarUrl = updated.avatar_url ?? null;
+      const rawUrl = updated.avatar_url ?? null;
+      const avatarUrl = rawUrl ? resolveMediaUrl(rawUrl, { cacheBust: Date.now() }) : null;
       await session.updateUser({ avatar_url: avatarUrl });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: PROFILE_KEY }),

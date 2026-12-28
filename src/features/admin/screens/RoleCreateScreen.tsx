@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { ShieldCheck, Tag } from 'lucide-react-native';
+import { useFormState } from 'react-hook-form';
 
 import { applyFieldErrors } from '@/core/api';
 import { FormField, TextField, useZodForm } from '@/shared/form';
@@ -17,7 +18,8 @@ export function RoleCreateScreen() {
   const create = useCreateRole();
   const form = useZodForm(roleSchema, { defaultValues: { name: '', display_name: '', description: '' } });
   const { control } = form;
-  const { confirmDialog, allowExit } = useUnsavedChangesGuard(form.formState.isDirty);
+  const { isDirty } = useFormState({ control });
+  const { confirmDialog, allowExit, guardAction } = useUnsavedChangesGuard(isDirty);
 
   const submit = form.handleSubmit(({ description, ...values }) =>
     create.mutate(
@@ -46,11 +48,13 @@ export function RoleCreateScreen() {
     return (
       <RoleCreateWebView
         control={control}
-        isDirty={form.formState.isDirty}
+        isDirty={isDirty}
         isPending={create.isPending}
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/rbac'))}
-        onNavigateHome={() => router.navigate('/admin')}
-        onNavigateRbac={() => router.navigate('/admin/rbac')}
+        onBack={() =>
+          guardAction(() => (router.canGoBack() ? router.back() : router.replace('/admin/rbac')))
+        }
+        onNavigateHome={() => guardAction(() => router.navigate('/admin'))}
+        onNavigateRbac={() => guardAction(() => router.navigate('/admin/rbac'))}
         onSubmit={() => void submit()}
         confirmDialog={confirmDialog}
       />

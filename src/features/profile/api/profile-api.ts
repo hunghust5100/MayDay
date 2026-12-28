@@ -125,6 +125,15 @@ export const profileApi = {
       return { avatar_url: null };
     }
     const formData = await createFormData({}, { file });
-    return api.uploadPut<{ avatar_url: string | null }>('/profile/avatar', formData);
+    const raw = await api.uploadPut<unknown>('/profile/avatar', formData);
+    if (typeof raw === 'string') {
+      return { avatar_url: raw.trim() || null };
+    }
+    if (raw && typeof raw === 'object') {
+      const rec = raw as Record<string, unknown>;
+      const candidate = rec.avatar_url ?? rec.url ?? rec.file_url ?? null;
+      return { avatar_url: typeof candidate === 'string' && candidate.trim() ? candidate.trim() : null };
+    }
+    return { avatar_url: null };
   },
 };

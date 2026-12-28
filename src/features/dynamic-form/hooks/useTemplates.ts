@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { usePaginatedQuery } from '@/core/api';
+import { usePageQuery, usePaginatedQuery, WEB_DEFAULT_PAGE_SIZE } from '@/core/api';
 
 import { templatesApi } from '../api/templates-api';
 import type {
@@ -15,11 +15,25 @@ import type {
 
 export const TEMPLATES_QUERY_KEY = ['templates'] as const;
 
-export function useTemplates(filters: TemplateFilters) {
+export function useTemplates(filters: TemplateFilters, options?: { enabled?: boolean }) {
   return usePaginatedQuery({
     queryKey: [...TEMPLATES_QUERY_KEY, 'list', filters],
     pageErrorFeedback: true,
+    enabled: options?.enabled,
     queryFn: ({ page, limit, signal }) => templatesApi.list({ ...filters, page, limit, signal }),
+  });
+}
+
+export function useTemplatesPage(
+  filters: TemplateFilters,
+  options: { page: number; limit?: number; enabled?: boolean },
+) {
+  return usePageQuery({
+    queryKey: [...TEMPLATES_QUERY_KEY, 'page', filters],
+    queryFn: ({ page, limit, signal }) => templatesApi.list({ ...filters, page, limit, signal }),
+    page: options.page,
+    limit: options.limit ?? WEB_DEFAULT_PAGE_SIZE,
+    enabled: options.enabled,
   });
 }
 

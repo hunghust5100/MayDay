@@ -1,5 +1,6 @@
 import { ArrowLeft, FileText, Save, ToggleRight } from 'lucide-react-native';
 import { useEffect, type ReactNode } from 'react';
+import { useFormState } from 'react-hook-form';
 import { ScrollView, View } from 'react-native';
 
 import { FormField, SwitchField, TextField, useZodForm } from '@/shared/form';
@@ -54,20 +55,21 @@ export function TemplateFormWebView({
       code_template: initial?.code_template ?? '',
       name: initial?.name ?? '',
       description: initial?.description ?? '',
-      version: initial?.version ?? '1.0',
+      // Giữ giá trị phiên bản mặc định gửi ngầm cho BE, không bắt người dùng nhập thủ công.
+      version: initial?.version || '1.0',
       is_active: initial?.is_active ?? 1,
     },
   });
 
+  const { isDirty } = useFormState({ control: form.control });
+
   useEffect(() => {
-    onDirtyChange(form.formState.isDirty);
-  }, [form.formState.isDirty, onDirtyChange]);
+    onDirtyChange(isDirty);
+  }, [isDirty, onDirtyChange]);
 
   const submit = form.handleSubmit((values) => {
     if (!loading) onSubmit(values);
   });
-
-  const isDirty = form.formState.isDirty;
 
   return (
     <View className="flex-1 bg-bg">
@@ -94,7 +96,6 @@ export function TemplateFormWebView({
                   ]
             }
             title={mode === 'create' ? 'Tạo mẫu phiếu khám' : `Sửa: ${initial?.name ?? 'Mẫu phiếu'}`}
-            subtitle="Thiết lập thông tin chung, phiên bản và trạng thái áp dụng của mẫu phiếu khám."
             actions={
               <Button
                 title="Quay lại"
@@ -114,48 +115,27 @@ export function TemplateFormWebView({
             <Divider />
 
             <View className="gap-4">
-              <View className="flex-row items-start gap-5">
-                <View className="min-w-0 flex-1">
-                  <FormField
-                    control={form.control}
-                    name="code_template"
-                    render={(field) => (
-                      <TextField
-                        {...field}
-                        error={
-                          field.error ??
-                          (duplicateCode ? 'Mã mẫu đã tồn tại. Hãy chọn mã khác.' : undefined)
-                        }
-                        label="Mã mẫu phiếu"
-                        required
-                        maxLength={255}
-                        disabled={Boolean(initial) || loading}
-                        placeholder="VD: TMPL_URT_CHRONIC"
-                        autoCapitalize="characters"
-                        autoCorrect={false}
-                        hint={initial ? 'Không thể thay đổi mã mẫu sau khi tạo' : 'Chữ in hoa, số và dấu gạch dưới'}
-                      />
-                    )}
+              <FormField
+                control={form.control}
+                name="code_template"
+                render={(field) => (
+                  <TextField
+                    {...field}
+                    error={
+                      field.error ??
+                      (duplicateCode ? 'Mã mẫu đã tồn tại. Hãy chọn mã khác.' : undefined)
+                    }
+                    label="Mã mẫu phiếu"
+                    required
+                    maxLength={255}
+                    disabled={Boolean(initial) || loading}
+                    placeholder="VD: TMPL_URT_CHRONIC"
+                    autoCapitalize="characters"
+                    autoCorrect={false}
+                    hint={initial ? 'Không thể thay đổi mã mẫu sau khi tạo' : 'Chữ in hoa, số và dấu gạch dưới'}
                   />
-                </View>
-
-                <View className="w-[240px] shrink-0">
-                  <FormField
-                    control={form.control}
-                    name="version"
-                    render={(field) => (
-                      <TextField
-                        {...field}
-                        label="Phiên bản"
-                        required
-                        disabled={loading}
-                        placeholder="1.0"
-                        autoCapitalize="none"
-                      />
-                    )}
-                  />
-                </View>
-              </View>
+                )}
+              />
 
               <FormField
                 control={form.control}
@@ -165,6 +145,9 @@ export function TemplateFormWebView({
                     {...field}
                     label="Tên mẫu phiếu"
                     required
+                    multiline
+                    containerClassName="min-h-[54px] py-2"
+                    inputClassName="min-h-[36px]"
                     disabled={loading}
                     placeholder="VD: Phiếu khám mề đay mạn tính"
                   />
@@ -203,7 +186,6 @@ export function TemplateFormWebView({
                     onChange={(checked) => onChange(checked ? 1 : 0)}
                     disabled={loading}
                     label="Đang hoạt động"
-                    description="Cho phép chọn mẫu này khi tạo hồ sơ bệnh án mới."
                   />
                 )}
               />

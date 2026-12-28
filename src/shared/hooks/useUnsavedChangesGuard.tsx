@@ -45,7 +45,6 @@ export function useUnsavedChangesGuard(dirty: boolean) {
     <ConfirmDialog
       visible={pendingAction !== null}
       title="Chưa lưu thay đổi?"
-      description="Dữ liệu bạn đang soạn sẽ bị mất nếu thoát lúc này."
       confirmLabel="Thoát không lưu"
       cancelLabel="Tiếp tục soạn"
       destructive
