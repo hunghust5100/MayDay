@@ -220,7 +220,6 @@ export function PatientWebShell({ children }: { children: ReactNode }) {
   return (
     <>
       <DesktopAppShell
-        portalLabel="Cổng bệnh nhân"
         pathname={pathname}
         groups={navGroups}
         storageKey="mayday.web.sidebar.patient"

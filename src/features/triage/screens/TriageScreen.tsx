@@ -1,7 +1,5 @@
 import { useRouter } from 'expo-router';
 import {
-  Activity,
-  AlertCircle,
   AlertTriangle,
   Check,
   CheckCircle2,
@@ -10,9 +8,6 @@ import {
   PhoneCall,
   ShieldAlert,
   ShieldCheck,
-  Stethoscope,
-  Wind,
-  type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking, Pressable, ScrollView, View } from 'react-native';
@@ -27,10 +22,11 @@ import { useLayoutMode } from '@/shared/hooks';
 import {
   AppHeader,
   Badge,
+  BottomSheet,
   Button,
   Card,
-  ContentModal,
   Divider,
+  ErrorState,
   Icon,
   Screen,
   Spinner,
@@ -46,34 +42,8 @@ import {
   useTriageConfig,
   useTriageHistory,
 } from '../hooks/useTriage';
-import type { TriageQuestion, TriageScreening } from '../types';
+import type { TriageScreening } from '../types';
 import { cleanQuestionDescription } from '../utils/description';
-
-const FALLBACK_QUESTIONS: readonly TriageQuestion[] = [
-  {
-    field_key: 'has_breathing_difficulty',
-    label: 'Khó thở, thở khò khè hoặc cảm giác nghẹn họng',
-  },
-  {
-    field_key: 'has_dizziness_or_chest_tightness',
-    label: 'Chóng mặt, xây xẩm mặt mày, tức ngực hoặc cảm thấy sắp ngất',
-  },
-  {
-    field_key: 'has_lip_tongue_or_throat_swelling',
-    label: 'Sưng nề nhanh ở môi, lưỡi hoặc cổ họng',
-  },
-  {
-    field_key: 'has_abdominal_pain_or_persistent_vomiting',
-    label: 'Đau bụng quặn hoặc nôn mửa liên tục',
-  },
-];
-
-const QUESTION_META: Record<string, { icon: LucideIcon; tag: string }> = {
-  has_breathing_difficulty: { icon: Wind, tag: 'Hô hấp' },
-  has_dizziness_or_chest_tightness: { icon: Activity, tag: 'Tuần hoàn' },
-  has_lip_tongue_or_throat_swelling: { icon: AlertCircle, tag: 'Phù nề đường thở' },
-  has_abdominal_pain_or_persistent_vomiting: { icon: Stethoscope, tag: 'Tiêu hóa' },
-};
 
 export function TriageScreen() {
   const { isDesktopWeb } = useLayoutMode();
@@ -87,6 +57,8 @@ export function TriageScreen() {
   const submitMutation = useSubmitTriage();
   const callMutation = useRecordEmergencyCall();
 
+  // Slide 1 (Màn chào) chỉ hiển thị khi chưa đăng nhập trên Mobile; khi đã đăng nhập vào thẳng 0.1.
+  const [showWelcome, setShowWelcome] = useState(!isSignedIn);
   const [answers, setAnswers] = useState<Record<string, boolean>>({});
   const [riskResult, setRiskResult] = useState<TriageScreening | null>(null);
   const [popupOpen, setPopupOpen] = useState(false);
@@ -94,7 +66,7 @@ export function TriageScreen() {
   const [supportAckOpen, setSupportAckOpen] = useState(false);
 
   const cfg = configQuery.data;
-  const questions = cfg?.questions?.length ? cfg.questions : FALLBACK_QUESTIONS;
+  const questions = cfg?.questions ?? [];
   const selectedCount = questions.filter((q) => Boolean(answers[q.field_key])).length;
   const emergencyPhone = cfg?.default_emergency_phone?.trim() || '115';
 
@@ -107,29 +79,33 @@ export function TriageScreen() {
     router.push(nextRoute);
   };
 
-  const skipToLogin = async () => {
-    await initialTriage.markSeen();
-    router.replace('/login');
+  const handleAlreadyHaveAccount = async () => {
+    const nextRoute = await resolvePostTriageRoute();
+    router.push(nextRoute);
   };
 
-  const submitWithAnswers = () => {
+  const submitAnswers = (forceAllFalse = false) => {
     if (submitMutation.isPending) return;
+    const effective = forceAllFalse ? {} : answers;
+    const effectiveCount = forceAllFalse
+      ? 0
+      : questions.filter((q) => Boolean(effective[q.field_key])).length;
+
     const now = new Date().toISOString();
     const payload = {
-      // Server cấp UUID. Khi không có nguy cơ, API yêu cầu bỏ hẳn trường xác nhận.
-      ...(selectedCount > 0 ? { confirmed_emergency_call: false } : {}),
+      ...(effectiveCount > 0 ? { confirmed_emergency_call: false } : {}),
       questionnaire_version: cfg?.questionnaire_version ?? 'APP_GD1_V1',
-      has_breathing_difficulty: Boolean(answers.has_breathing_difficulty),
-      has_dizziness_or_chest_tightness: Boolean(answers.has_dizziness_or_chest_tightness),
-      has_lip_tongue_or_throat_swelling: Boolean(answers.has_lip_tongue_or_throat_swelling),
-      has_abdominal_pain_or_persistent_vomiting: Boolean(answers.has_abdominal_pain_or_persistent_vomiting),
+      has_breathing_difficulty: Boolean(effective.has_breathing_difficulty),
+      has_dizziness_or_chest_tightness: Boolean(effective.has_dizziness_or_chest_tightness),
+      has_lip_tongue_or_throat_swelling: Boolean(effective.has_lip_tongue_or_throat_swelling),
+      has_abdominal_pain_or_persistent_vomiting: Boolean(effective.has_abdominal_pain_or_persistent_vomiting),
       started_at: now,
       completed_at: now,
     };
 
     submitMutation.mutate(payload, {
       onSuccess: (res) => {
-        if (selectedCount > 0 || res.has_anaphylaxis_risk) {
+        if (effectiveCount > 0 || res.has_anaphylaxis_risk) {
           setRiskResult(res);
           setPopupOpen(true);
           return;
@@ -137,8 +113,7 @@ export function TriageScreen() {
         void proceedAfterSafe();
       },
       onError: (e) => {
-        // Nếu người dùng đã tick dấu hiệu nguy hiểm mà rớt mạng -> vẫn chặn luồng an toàn theo lâm sàng.
-        if (selectedCount > 0) {
+        if (effectiveCount > 0) {
           setRiskResult(null);
           setPopupOpen(true);
           return;
@@ -150,7 +125,7 @@ export function TriageScreen() {
 
   const triggerPhoneDialer = () => {
     void Linking.openURL(`tel:${emergencyPhone}`).catch(() => {
-      toast.error('Không mở được trình gọi điện. Vui lòng quay số 115 trực tiếp.');
+      toast.error(`Không mở được trình gọi điện. Vui lòng quay số ${emergencyPhone} trực tiếp.`);
     });
     if (riskResult?.application_session_id && riskResult.screening_id > 0) {
       callMutation.mutate({
@@ -179,12 +154,13 @@ export function TriageScreen() {
         supportAckOpen={supportAckOpen}
         history={historyQuery.data ?? []}
         onToggleAnswer={(fieldKey) =>
-          !submitMutation.isPending && setAnswers((prev) => ({
+          !submitMutation.isPending &&
+          setAnswers((prev) => ({
             ...prev,
             [fieldKey]: !prev[fieldKey],
           }))
         }
-        onSubmit={submitWithAnswers}
+        onSubmit={() => submitAnswers(false)}
         onOpenEmergencyView={() => {
           setPopupOpen(false);
           setEmergencyViewOpen(true);
@@ -205,7 +181,7 @@ export function TriageScreen() {
     );
   }
 
-  /** Màn 0.3 — Hướng dẫn sơ cứu + Nút Gọi 115 (chưa tự gọi khi vừa mở màn). */
+  /** Màn 0.3 (Slide 3 phải) — Hướng dẫn sơ cứu + Nút Gọi 115 (chỉ bật trình gọi khi người dùng bấm nút). */
   if (emergencyViewOpen) {
     return (
       <View className="flex-1 bg-danger">
@@ -237,13 +213,13 @@ export function TriageScreen() {
             <View className="gap-3">
               <View className="gap-2 rounded-card border border-white/25 bg-white/15 p-4">
                 <Text variant="label" tone="inverse">
-                  Hướng dẫn sơ cứu trong lúc chờ:
+                  Trong lúc chờ cấp cứu:
                 </Text>
                 <Text tone="inverse" className="text-[15px] leading-[22px]">
                   • Nằm đầu thấp, kê cao chân, không đứng lên đột ngột.
                 </Text>
                 <Text tone="inverse" className="text-[15px] leading-[22px]">
-                  • Nếu có bút tiêm Adrenalin, tiêm ngay vào mặt ngoài giữa đùi.
+                  • Nếu có bút Adrenalin, tiêm mặt ngoài giữa đùi.
                 </Text>
               </View>
 
@@ -251,14 +227,14 @@ export function TriageScreen() {
                 accessibilityRole="button"
                 onPress={() =>
                   toast.info(
-                    `Vui lòng bật GPS trên máy và đọc rõ địa chỉ hiện tại cho tổng đài ${emergencyPhone}.`,
+                    `Bật GPS trên máy và đọc rõ địa chỉ hiện tại cho tổng đài ${emergencyPhone}.`,
                   )
                 }
                 className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-btn border border-white/40 bg-white/10 px-4 py-3 active:opacity-80"
               >
                 <Icon as={MapPin} size={18} color="on-primary" />
                 <Text weight="semibold" tone="inverse" className="text-[15px]">
-                  Cách báo vị trí cho tổng đài
+                  Gửi vị trí cho tổng đài
                 </Text>
               </Pressable>
 
@@ -293,6 +269,48 @@ export function TriageScreen() {
     );
   }
 
+  /** Màn Chào (Slide 1) — chỉ hiển thị khi chưa đăng nhập trên Mobile. */
+  if (!isSignedIn && showWelcome) {
+    return (
+      <Screen
+        footer={
+          <View className="gap-2.5">
+            <Button
+              title="Kiểm tra dấu hiệu nguy hiểm"
+              variant="danger"
+              leftIcon={ShieldAlert}
+              fullWidth
+              onPress={() => setShowWelcome(false)}
+            />
+            <Button
+              title="Tôi đã có tài khoản"
+              variant="outline"
+              fullWidth
+              onPress={() => void handleAlreadyHaveAccount()}
+            />
+          </View>
+        }
+      >
+        <View className="grow items-center justify-center gap-5 py-10">
+          <View className="h-20 w-20 items-center justify-center rounded-[22px] bg-primary">
+            <Icon as={HeartPulse} size={40} color="on-primary" />
+          </View>
+          <View className="items-center gap-2 px-2">
+            <Text variant="tiny" weight="bold" tone="primary" className="uppercase tracking-[1px]">
+              {APP_NAME}
+            </Text>
+            <Text variant="h1" align="center" className="text-[26px] leading-[34px]">
+              Mày đay & Phù mạch
+            </Text>
+            <Text tone="muted" align="center" className="max-w-[320px] text-[15px] leading-[23px]">
+              Trước khi bắt đầu, hãy kiểm tra nhanh các dấu hiệu nguy hiểm. Mất khoảng 30 giây.
+            </Text>
+          </View>
+        </View>
+      </Screen>
+    );
+  }
+
   return (
     <Screen
       header={
@@ -311,9 +329,9 @@ export function TriageScreen() {
                 {APP_NAME}
               </Text>
             </View>
-            <View className="rounded-full bg-surface-2 px-3 py-1">
-              <Text variant="tiny" weight="semibold" tone="muted">
-                Kiểm tra nhanh · &lt; 30 giây
+            <View className="rounded-full bg-danger-soft px-3 py-1">
+              <Text variant="tiny" weight="bold" tone="danger">
+                Kiểm tra nhanh · 30s
               </Text>
             </View>
           </View>
@@ -321,82 +339,73 @@ export function TriageScreen() {
       }
       footer={
         <View className="gap-2">
-          {selectedCount > 0 && (
-            <View className="flex-row items-center justify-center gap-1.5 rounded-input bg-danger-soft px-3 py-1.5">
-              <Icon as={AlertTriangle} size={14} color="danger" />
-              <Text variant="caption" weight="semibold" tone="danger">
-                Đã chọn {selectedCount} dấu hiệu cần lưu ý khẩn cấp
-              </Text>
-            </View>
-          )}
           <Button
-            title={
-              selectedCount > 0
-                ? `Xác nhận ${selectedCount} dấu hiệu nguy hiểm`
-                : 'Tôi không có dấu hiệu nào · Tiếp tục'
-            }
+            title={selectedCount > 0 ? `Xác nhận (${selectedCount} dấu hiệu)` : 'Xác nhận'}
             fullWidth
             variant={selectedCount > 0 ? 'danger' : 'primary'}
-            leftIcon={selectedCount > 0 ? AlertTriangle : CheckCircle2}
-            disabled={configQuery.isLoading}
-            loading={submitMutation.isPending}
-            onPress={submitWithAnswers}
+            leftIcon={selectedCount > 0 ? AlertTriangle : undefined}
+            disabled={configQuery.isLoading || questions.length === 0 || selectedCount === 0}
+            loading={submitMutation.isPending && selectedCount > 0}
+            onPress={() => submitAnswers(false)}
           />
-          {!isSignedIn && (
-            <Pressable
-              accessibilityRole="button"
-              disabled={submitMutation.isPending}
-              onPress={() => void skipToLogin()}
-              className="min-h-[36px] items-center justify-center py-1 active:opacity-70"
-            >
-              <Text variant="caption" tone="muted">
-                Đã có tài khoản?{' '}
-                <Text variant="caption" weight="bold" tone="primary">
-                  Đăng nhập ngay
-                </Text>
-              </Text>
-            </Pressable>
-          )}
+          <Button
+            title="Tôi không có dấu hiệu nào"
+            fullWidth
+            variant="ghost"
+            disabled={configQuery.isLoading || questions.length === 0 || submitMutation.isPending}
+            loading={submitMutation.isPending && selectedCount === 0}
+            onPress={() => submitAnswers(true)}
+          />
         </View>
       }
     >
-      <View className="gap-4 pb-6 pt-1">
-        {/* Hero hướng dẫn chuẩn y khoa */}
-        <Card padding="md" className="gap-3 border-border bg-surface">
-          <View className="flex-row items-start gap-3">
-            <View className="h-11 w-11 shrink-0 items-center justify-center rounded-tile bg-danger-soft">
-              <Icon as={ShieldAlert} size={22} color="danger" />
-            </View>
-            <View className="min-w-0 flex-1 gap-1">
-              <Text variant="h2" className="text-[20px] leading-[27px]">
-                Kiểm tra nhanh dấu hiệu khẩn cấp
-              </Text>
-              <Text variant="caption" tone="muted" className="text-[14px] leading-[20px]">
-                Chọn nếu bạn đang gặp bất kỳ triệu chứng nào dưới đây. Nếu không có, nhấn tiếp tục ở bên dưới.
-              </Text>
-            </View>
-          </View>
-        </Card>
+      <View className="gap-4 pb-6 pt-2">
+        <View className="gap-1.5">
+          <Text variant="h1" className="text-[23px] leading-[31px]">
+            Bạn có đang gặp phải tình trạng nào sau đây không?
+          </Text>
+          <Text tone="muted" className="text-[15px] leading-[22px]">
+            Chọn tất cả nếu có. Nếu không có dấu hiệu nào, bấm “Tôi không có dấu hiệu nào”.
+          </Text>
+        </View>
 
         {supportAckOpen && (
           <Card padding="md" className="gap-1.5 border-warning bg-warning-soft">
             <Text weight="bold" tone="warning">
-              Vui lòng đi khám hoặc cấp cứu ngay
+              Không tiếp tục khai báo khi có dấu hiệu phản vệ
             </Text>
             <Text variant="caption" tone="muted">
-              Khi có dấu hiệu nghi ngờ phản vệ, không tiếp tục tự khai báo trong ứng dụng. Hãy nhờ người hỗ trợ đưa đến cơ sở y tế gần nhất.
+              Hãy nhờ người hỗ trợ đưa đến cơ sở y tế gần nhất hoặc gọi {emergencyPhone}.
             </Text>
           </Card>
         )}
 
-        {/* Danh sách 4 dấu hiệu — thẻ trắng sạch, chỉ đổi sang đỏ khi người dùng chọn */}
+        {/* Màn 0.1 (Slide 3): 4 checkbox lớn, chữ to, không icon gây phân tâm — 100% tải động từ BE */}
         {configQuery.isLoading && !cfg ? (
           <Spinner className="my-8" />
+        ) : configQuery.isError || questions.length === 0 ? (
+          <View className="gap-3 py-4">
+            <ErrorState
+              title="Chưa tải được danh sách sàng lọc"
+              description={
+                configQuery.error
+                  ? getErrorMessage(configQuery.error)
+                  : 'Không thể kết nối máy chủ.'
+              }
+              onRetry={() => void configQuery.refetch()}
+            />
+            <Button
+              title={`Gọi cấp cứu ${emergencyPhone} ngay`}
+              variant="danger"
+              leftIcon={PhoneCall}
+              fullWidth
+              onPress={() => setEmergencyViewOpen(true)}
+            />
+          </View>
         ) : (
-          <View className="gap-2.5">
+          <View className="gap-3">
             {questions.map((q) => {
               const selected = Boolean(answers[q.field_key]);
-              const meta = QUESTION_META[q.field_key] ?? { icon: AlertTriangle, tag: 'Dấu hiệu đỏ' };
               const cleanDesc = cleanQuestionDescription(q.label, q.description);
 
               return (
@@ -412,48 +421,12 @@ export function TriageScreen() {
                     }))
                   }
                   className={cn(
-                    'flex-row items-center gap-3 rounded-card border px-3.5 py-3.5 active:opacity-85',
+                    'min-h-[60px] flex-row items-center gap-3.5 rounded-card border-[1.5px] px-4 py-4 active:opacity-85',
                     selected
                       ? 'border-danger bg-danger-soft'
                       : 'border-border bg-surface',
                   )}
                 >
-                  <View
-                    className={cn(
-                      'h-10 w-10 shrink-0 items-center justify-center rounded-tile',
-                      selected ? 'bg-danger' : 'bg-surface-2',
-                    )}
-                  >
-                    <Icon
-                      as={meta.icon}
-                      size={19}
-                      color={selected ? 'on-primary' : 'muted'}
-                    />
-                  </View>
-
-                  <View className="min-w-0 flex-1 gap-0.5">
-                    <Text
-                      variant="tiny"
-                      weight="semibold"
-                      tone={selected ? 'danger' : 'subtle'}
-                      className="uppercase tracking-[0.4px]"
-                    >
-                      {meta.tag}
-                    </Text>
-                    <Text
-                      weight="semibold"
-                      tone={selected ? 'danger' : 'default'}
-                      className="text-[15px] leading-[21px]"
-                    >
-                      {q.label}
-                    </Text>
-                    {cleanDesc ? (
-                      <Text variant="caption" tone="muted" className="mt-0.5 text-[13px] leading-[18px]">
-                        {cleanDesc}
-                      </Text>
-                    ) : null}
-                  </View>
-
                   <View
                     className={cn(
                       'h-6 w-6 shrink-0 items-center justify-center rounded-md border-[1.5px]',
@@ -463,6 +436,21 @@ export function TriageScreen() {
                     )}
                   >
                     {selected && <Icon as={Check} size={14} color="on-primary" />}
+                  </View>
+
+                  <View className="min-w-0 flex-1 gap-0.5">
+                    <Text
+                      weight="semibold"
+                      tone={selected ? 'danger' : 'default'}
+                      className="text-[16px] leading-[23px]"
+                    >
+                      {q.label}
+                    </Text>
+                    {cleanDesc ? (
+                      <Text variant="caption" tone="muted" className="text-[14px] leading-[20px]">
+                        {cleanDesc}
+                      </Text>
+                    ) : null}
                   </View>
                 </Pressable>
               );
@@ -496,35 +484,15 @@ export function TriageScreen() {
         )}
       </View>
 
-      {/* Màn 0.2: Popup chặn luồng khi có >= 1 dấu hiệu dương tính */}
-      <ContentModal
+      {/* Màn 0.2 (Slide 3 giữa): BottomSheet chặn luồng khi có >= 1 dấu hiệu dương tính */}
+      <BottomSheet
         visible={popupOpen}
-        title="Cảnh báo nguy cơ phản vệ"
+        title="Cảnh báo khẩn cấp"
         onClose={() => {}}
-      >
-        <View className="gap-4 pb-2">
-          <View className="items-center gap-2 rounded-card bg-danger-soft p-4">
-            <View className="h-12 w-12 items-center justify-center rounded-full bg-danger">
-              <Icon as={AlertTriangle} size={24} color="on-primary" />
-            </View>
-            <Text variant="h2" tone="danger" align="center">
-              NGUY CƠ PHẢN VỆ
-            </Text>
-            <Text align="center" className="text-[15px] leading-[22px]">
-              {cfg?.emergency_warning_message ??
-                'Đến ngay cơ sở y tế gần nhất hoặc dùng Adrenalin nếu có sẵn. Không tiếp tục khai báo trong app.'}
-            </Text>
-          </View>
-
-          <View className="rounded-input bg-surface-2 px-4 py-3">
-            <Text align="center" weight="semibold" className="text-[15px]">
-              Bạn có thể mở trình gọi điện ở bước tiếp theo.
-            </Text>
-          </View>
-
+        footer={
           <View className="gap-2.5">
             <Button
-              title="Xem hướng dẫn cấp cứu"
+              title={`Gọi cấp cứu ${emergencyPhone}`}
               variant="danger"
               leftIcon={PhoneCall}
               fullWidth
@@ -544,8 +512,29 @@ export function TriageScreen() {
               }}
             />
           </View>
+        }
+      >
+        <View className="gap-4 pb-2">
+          <View className="items-center gap-2.5 rounded-card bg-danger-soft p-4">
+            <View className="h-12 w-12 items-center justify-center rounded-full bg-danger">
+              <Icon as={AlertTriangle} size={24} color="on-primary" />
+            </View>
+            <Text variant="h2" tone="danger" align="center">
+              NGUY CƠ PHẢN VỆ
+            </Text>
+            <Text align="center" className="text-[15px] leading-[22px]">
+              {cfg?.emergency_warning_message ??
+                'Đến ngay cơ sở y tế gần nhất hoặc dùng Adrenalin nếu có sẵn. Không tiếp tục khai báo trong app.'}
+            </Text>
+          </View>
+
+          <View className="rounded-input bg-surface-2 px-4 py-3">
+            <Text align="center" weight="semibold" className="text-[15px]">
+              Bạn có muốn mở hướng dẫn sơ cứu và gọi cấp cứu ngay bây giờ không?
+            </Text>
+          </View>
         </View>
-      </ContentModal>
+      </BottomSheet>
     </Screen>
   );
 }

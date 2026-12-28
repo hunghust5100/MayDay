@@ -8,16 +8,15 @@ import {
   ShieldAlert,
   type LucideIcon,
 } from 'lucide-react-native';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { useSession } from '@/core/auth';
-import { secureStorage, STORAGE_KEYS } from '@/core/storage';
 import { useEpisodes } from '@/features/lesions';
 import { useMedia } from '@/features/media';
 import { useRecords } from '@/features/medical-records';
 import { useTriageHistory } from '@/features/triage';
-import { useUas7Eligibility, useUas7History } from '@/features/uas7';
+import { useAas7History, useUas7Eligibility, useUas7History } from '@/features/uas7';
 import { shadowStyle } from '@/shared/theme';
 import type { Tone } from '@/shared/types';
 import {
@@ -33,8 +32,6 @@ import {
   type IconTileTone,
 } from '@/shared/ui';
 import { addDays, cn, formatDateTime, parseApiDate, toApiDate } from '@/shared/utils';
-
-type Aas7LocalMap = Record<string, { dailyScore?: number }>;
 
 type TrackingToolCard = {
   key: string;
@@ -78,32 +75,21 @@ export function PatientTrackingWebView({
   const auth = useSession();
   const user = auth.status === 'signedIn' ? auth.user : null;
   const patientId = user ? (user.person_id ?? user.user_id) : undefined;
-  const userId = user?.user_id ?? 0;
+
+  const todayKey = toApiDate(new Date());
+  const fromDateKey = toApiDate(addDays(parseApiDate(todayKey) ?? new Date(), -6));
 
   const uas7Eligibility = useUas7Eligibility(Boolean(patientId));
   const uas7History = useUas7History(patientId);
+  const aas7History = useAas7History(patientId, {
+    from_date: fromDateKey,
+    to_date: todayKey,
+  });
   const records = useRecords({}, patientId, Boolean(patientId));
   const latestRecord = records.items[0];
   const episodes = useEpisodes(latestRecord?.medical_record_id);
   const mediaQuery = useMedia(patientId, latestRecord?.medical_record_id);
   const triageHistory = useTriageHistory(patientId);
-
-  const [aas7Entries, setAas7Entries] = useState<Aas7LocalMap>({});
-
-  useEffect(() => {
-    let active = true;
-    void secureStorage
-      .getJSON<Aas7LocalMap>(`${STORAGE_KEYS.aas7LocalDiary}.${userId}`)
-      .then((saved) => {
-        if (active && saved) setAas7Entries(saved);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [userId]);
-
-  const todayKey = toApiDate(new Date());
 
   const { uas7RecordedDays, uas7WeeklyTotal, scoredToday } = useMemo(() => {
     const todayDate = parseApiDate(todayKey) ?? new Date();
@@ -125,20 +111,27 @@ export function PatientTrackingWebView({
     return { uas7RecordedDays: days, uas7WeeklyTotal: total, scoredToday: todayFilled };
   }, [todayKey, uas7Eligibility.data?.scored_today, uas7History.data]);
 
-  const { aas7RecordedDays, aas7WeeklyTotal } = useMemo(() => {
+  const { aas7RecordedDays, aas7WeeklyTotal, aas7ScoredToday } = useMemo(() => {
     const todayDate = parseApiDate(todayKey) ?? new Date();
+    const byDate = new Map(
+      (aas7History.data ?? []).map((item) => [item.tracking_date.slice(0, 10), item]),
+    );
     let days = 0;
     let total = 0;
     for (let offset = -6; offset <= 0; offset++) {
       const key = toApiDate(addDays(todayDate, offset));
-      const found = aas7Entries[key];
-      if (found && typeof found.dailyScore === 'number') {
+      const found = byDate.get(key);
+      if (found) {
         days += 1;
-        total += found.dailyScore;
+        total += found.daily_aas_score;
       }
     }
-    return { aas7RecordedDays: days, aas7WeeklyTotal: total };
-  }, [aas7Entries, todayKey]);
+    return {
+      aas7RecordedDays: days,
+      aas7WeeklyTotal: total,
+      aas7ScoredToday: byDate.has(todayKey),
+    };
+  }, [aas7History.data, todayKey]);
 
   const episodeList = episodes.data ?? [];
   const latestEpisode = episodeList[0];
@@ -163,14 +156,14 @@ export function PatientTrackingWebView({
       {
         key: 'aas7',
         title: 'Nhật ký AAS7 (Phù mạch)',
-        description: 'Theo dõi các đợt sưng phù 7 ngày liên tiếp theo 6 câu hỏi đánh giá.',
-        summary: `Đã điền ${aas7RecordedDays}/7 ngày · Tổng ${aas7WeeklyTotal}/105 điểm (Lưu cục bộ)`,
+        description: 'Ghi nhận các đợt sưng phù 7 ngày liên tiếp, hỗ trợ điền bù ngày hôm qua.',
+        summary: `Đã điền ${aas7RecordedDays}/7 ngày · Tổng ${aas7WeeklyTotal}/84 điểm`,
         icon: ClipboardCheck,
         tone: 'amber',
-        statusLabel: 'Bản xem trước',
-        statusTone: 'warning',
+        statusLabel: aas7ScoredToday ? 'Đã ghi hôm nay' : 'Chưa ghi hôm nay',
+        statusTone: aas7ScoredToday ? 'success' : 'warning',
         progress: aas7RecordedDays / 7,
-        ctaLabel: 'Mở nhật ký AAS7',
+        ctaLabel: aas7ScoredToday ? 'Xem hoặc cập nhật' : 'Mở nhật ký AAS7',
         onPress: onNavigateAas7,
       },
       {
@@ -244,6 +237,7 @@ export function PatientTrackingWebView({
     ],
     [
       aas7RecordedDays,
+      aas7ScoredToday,
       aas7WeeklyTotal,
       episodeList.length,
       latestEpisode,
@@ -276,7 +270,6 @@ export function PatientTrackingWebView({
               { label: 'Tổng quan theo dõi' },
             ]}
             title="Theo dõi triệu chứng hằng ngày"
-            subtitle="Tổng hợp nhật ký UAS7, AAS7, theo dõi tổn thương da, kho ảnh tiến triển và sàng lọc dấu hiệu báo động đỏ."
             actions={
               <>
                 <Button
@@ -315,15 +308,19 @@ export function PatientTrackingWebView({
             </View>
             <View className="min-w-[220px] flex-1">
               <StatCard
-                label="AAS7 (Xem trước)"
+                label="AAS7 (7 ngày gần nhất)"
                 value={`${aas7WeeklyTotal}`}
-                unit="/ 105đ"
+                unit="/ 84đ"
                 icon={ClipboardCheck}
                 tone="amber"
                 footer={
                   <WebStatusPill
-                    label={`${aas7RecordedDays}/7 ngày · Lưu cục bộ`}
-                    tone="warning"
+                    label={
+                      aas7ScoredToday
+                        ? `${aas7RecordedDays}/7 ngày · Đã ghi`
+                        : `${aas7RecordedDays}/7 ngày · Chưa ghi`
+                    }
+                    tone={aas7ScoredToday ? 'success' : 'warning'}
                   />
                 }
               />

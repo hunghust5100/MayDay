@@ -1,13 +1,13 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { RefreshControl, View } from 'react-native';
 import { RecordSelector, useRecordDetail } from '@/features/medical-records';
 import { useLayoutMode, useUnsavedChangesGuard } from '@/shared/hooks';
 import {
   AppHeader,
+  BottomSheet,
   Button,
   Card,
-  ContentModal,
   EmptyState,
   ErrorState,
   ListItem,
@@ -176,47 +176,45 @@ export function LesionsScreen() {
           </>
         )}
       </View>
-      <ContentModal
+      <BottomSheet
         visible={open}
         title="Ghi nhận đợt tổn thương"
         onClose={closeModal}
       >
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 16 }}>
-          {open && (
-            <ObservationForm
-              mode="episode"
-              loading={create.isPending}
-              onDirtyChange={setModalDirty}
-              onCancel={closeModal}
-              onSubmit={(values) => {
-                if (recordId)
-                  create.mutate(
-                    {
-                      ...observationPayload(values),
-                      medical_record_id: recordId,
-                      name: values.name,
-                      description: values.description || null,
-                      medication_taken_ago:
-                        values.medicationInterval == null ? null : String(values.medicationInterval),
+        {open && (
+          <ObservationForm
+            mode="episode"
+            loading={create.isPending}
+            onDirtyChange={setModalDirty}
+            onCancel={closeModal}
+            onSubmit={(values) => {
+              if (recordId)
+                create.mutate(
+                  {
+                    ...observationPayload(values),
+                    medical_record_id: recordId,
+                    name: values.name,
+                    description: values.description || null,
+                    medication_taken_ago:
+                      values.medicationInterval == null ? null : String(values.medicationInterval),
+                  },
+                  {
+                    onSuccess: (episode) => {
+                      allowExit();
+                      setModalDirty(false);
+                      setOpen(false);
+                      toast.success('Đã ghi nhận đợt tổn thương.');
+                      router.push({
+                        pathname: '/patient/lesions/[episodeId]',
+                        params: { episodeId: episode.episode_id },
+                      });
                     },
-                    {
-                      onSuccess: (episode) => {
-                        allowExit();
-                        setModalDirty(false);
-                        setOpen(false);
-                        toast.success('Đã ghi nhận đợt tổn thương.');
-                        router.push({
-                          pathname: '/patient/lesions/[episodeId]',
-                          params: { episodeId: episode.episode_id },
-                        });
-                      },
-                    },
-                  );
-              }}
-            />
-          )}
-        </ScrollView>
-      </ContentModal>
+                  },
+                );
+            }}
+          />
+        )}
+      </BottomSheet>
       {confirmDialog}
     </Screen>
   );

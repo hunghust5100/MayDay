@@ -1,5 +1,6 @@
 import { useRouter, type Href } from 'expo-router';
 import { Check, ChevronRight, Lock } from 'lucide-react-native';
+import { useMemo } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useLayoutMode } from '@/shared/hooks';
@@ -8,19 +9,24 @@ import { cn } from '@/shared/utils';
 
 import { StepProgressHeader } from '../components/StepProgressHeader';
 import { ChronicMapWebView } from '../components/web/ChronicMapWebView';
+import {
+  findTemplateSectionByOrder,
+  MAN_TEMPLATE_CODE,
+  useIntakeTemplate,
+} from '../hooks/useIntakeTemplate';
 import { usePatientIntake } from '../store/PatientIntakeContext';
 
 export const CHRONIC_SECTIONS = [
-  { id: 'B.1', title: 'B.1 Chẩn đoán trước khi đến khám' },
-  { id: 'B.2', title: 'B.2 Thời gian & biểu hiện bệnh' },
-  { id: 'B.3', title: 'B.3 Đặc điểm sẩn phù' },
-  { id: 'B.4', title: 'B.4 Đặc điểm phù mạch' },
-  { id: 'B.5', title: 'B.5 Các đợt bệnh trước đây' },
-  { id: 'B.6', title: 'B.6 Thuốc đã dùng trước khám' },
-  { id: 'B.7', title: 'B.7 Tiền sử bản thân' },
-  { id: 'B.8', title: 'B.8 Tiền sử gia đình' },
-  { id: 'B.9', title: 'B.9 Tuân thủ & đáp ứng điều trị' },
-  { id: 'B.10', title: 'B.10 Ảnh theo dõi tái khám' },
+  { id: 'B.1', order: 1, title: 'B.1 Chẩn đoán trước khi đến khám' },
+  { id: 'B.2', order: 2, title: 'B.2 Thời gian & biểu hiện bệnh' },
+  { id: 'B.3', order: 3, title: 'B.3 Đặc điểm sẩn phù' },
+  { id: 'B.4', order: 4, title: 'B.4 Đặc điểm phù mạch' },
+  { id: 'B.5', order: 5, title: 'B.5 Các đợt bệnh trước đây' },
+  { id: 'B.6', order: 6, title: 'B.6 Thuốc đã dùng trước khám' },
+  { id: 'B.7', order: 7, title: 'B.7 Tiền sử bản thân' },
+  { id: 'B.8', order: 8, title: 'B.8 Tiền sử gia đình' },
+  { id: 'B.9', order: 9, title: 'B.9 Tuân thủ & đáp ứng điều trị' },
+  { id: 'B.10', order: 10, title: 'B.10 Ảnh theo dõi tái khám' },
 ] as const;
 
 export function visibleChronicSectionIds(manifestation: 'wheal' | 'angioedema' | 'both' | null) {
@@ -36,6 +42,15 @@ export function ChronicMapScreen() {
   const router = useRouter();
   const { isDesktopWeb } = useLayoutMode();
   const { draft, lastSavedAt, setLastRoute } = usePatientIntake();
+  const templateQuery = useIntakeTemplate(MAN_TEMPLATE_CODE);
+  const sections = useMemo(
+    () =>
+      CHRONIC_SECTIONS.map((sec) => ({
+        id: sec.id,
+        title: findTemplateSectionByOrder(templateQuery.data, sec.order)?.title ?? sec.title,
+      })),
+    [templateQuery.data],
+  );
   const manifestation = draft.chronic.b2Manifestation ?? draft.classify.lesionKind;
   const doneSet = new Set(draft.chronic.completedSteps);
 
@@ -58,7 +73,7 @@ export function ChronicMapScreen() {
   if (isDesktopWeb) {
     return (
       <ChronicMapWebView
-        sections={CHRONIC_SECTIONS}
+        sections={sections}
         manifestation={manifestation}
         completedSteps={draft.chronic.completedSteps}
         visibleCount={visibleIds.length}
@@ -101,7 +116,7 @@ export function ChronicMapScreen() {
         </View>
 
         <View className="gap-2">
-          {CHRONIC_SECTIONS.map((sec, idx) => {
+          {sections.map((sec, idx) => {
             const isB3Disabled =
               sec.id === 'B.3' && manifestation !== 'wheal' && manifestation !== 'both';
             const isB4Disabled =

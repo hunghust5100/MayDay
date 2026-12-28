@@ -135,7 +135,6 @@ export function PatientPrescriptionsWebView({
               { label: 'Đơn thuốc' },
             ]}
             title="Đơn thuốc của tôi"
-            subtitle="Xem chi tiết tên thuốc, liều dùng, hướng dẫn sử dụng và danh sách thuốc cần ngưng trước tái khám."
             actions={
               <Button
                 title="Xem dặn dò & tái khám"

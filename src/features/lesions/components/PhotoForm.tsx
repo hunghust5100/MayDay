@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useFormState } from 'react-hook-form';
 import { View } from 'react-native';
 import { AttachmentPicker } from '@/features/media';
 import { FormField, NumberField, SelectField, useZodForm } from '@/shared/form';
@@ -49,9 +50,10 @@ export function PhotoForm({
       hives_count: initial?.hives_count ?? null,
     },
   });
+  const { isDirty, errors } = useFormState({ control: form.control });
   useEffect(() => {
-    onDirtyChange?.(form.formState.isDirty);
-  }, [form.formState.isDirty, onDirtyChange]);
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
   return (
     <View className="gap-4">
       <AttachmentPicker
@@ -65,8 +67,8 @@ export function PhotoForm({
           form.setValue('attachment_id', next[0]?.attachment_id ?? '', { shouldValidate: true, shouldDirty: true });
         }}
       />
-      {form.formState.errors.attachment_id && (
-        <Text tone="danger">{form.formState.errors.attachment_id.message}</Text>
+      {errors.attachment_id && (
+        <Text tone="danger">{errors.attachment_id.message}</Text>
       )}
       <FormField
         control={form.control}

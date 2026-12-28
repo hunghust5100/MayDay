@@ -6,6 +6,7 @@ import { Pressable, View } from 'react-native';
 import { canUploadMedia, useSession } from '@/core/auth';
 import { MediaUploadPanel, useDeleteMedia, useMedia, type MediaAttachment } from '@/features/media';
 import { TextField } from '@/shared/form';
+import { colors } from '@/shared/theme';
 import {
   Button,
   ConfirmDialog,
@@ -170,7 +171,7 @@ export function ConsultationTabMedia({
                         }}
                         className="rounded-md p-1 hover:bg-primary-soft"
                       >
-                        <Eye size={14} color="#08665D" />
+                        <Eye size={14} color={colors.primary.DEFAULT} />
                       </Pressable>
                     </View>
                   </View>

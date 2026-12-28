@@ -66,6 +66,8 @@ export function PatientLabsWebView({
 }: PatientLabsWebViewProps) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<LabStatusFilter>('');
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 10;
 
   const counts = useMemo(() => {
     let completed = 0;
@@ -91,6 +93,12 @@ export function PatientLabsWebView({
   }, [labs, search, statusFilter]);
 
   const hasFilters = Boolean(search.trim()) || Boolean(statusFilter);
+  const totalPages = Math.max(1, Math.ceil(filteredLabs.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedLabs = useMemo(
+    () => filteredLabs.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filteredLabs, safePage],
+  );
 
   const columns = useMemo<readonly WebTableColumn<LabResult>[]>(
     () => [
@@ -200,7 +208,6 @@ export function PatientLabsWebView({
               { label: 'Kết quả xét nghiệm' },
             ]}
             title="Kết quả xét nghiệm"
-            subtitle="Tra cứu danh sách chỉ định cận lâm sàng, kết quả đã trả và chỉ số tham chiếu theo từng bệnh án."
             actions={
               <Button
                 title="Xem dặn dò & tái khám"
@@ -255,7 +262,7 @@ export function PatientLabsWebView({
 
               <WebDataTable
                 columns={columns}
-                data={filteredLabs}
+                data={pagedLabs}
                 keyExtractor={(item) => String(item.id)}
                 loading={isLoading}
                 error={isError}
@@ -277,9 +284,17 @@ export function PatientLabsWebView({
                     ? () => {
                         setSearch('');
                         setStatusFilter('');
+                        setPage(1);
                       }
                     : undefined
                 }
+                pagination={{
+                  page: safePage,
+                  totalPages,
+                  pageSize: PAGE_SIZE,
+                  onPageChange: setPage,
+                }}
+                totalCount={filteredLabs.length}
                 minTableWidth={880}
               />
             </>

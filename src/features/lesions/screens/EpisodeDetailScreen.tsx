@@ -1,14 +1,14 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { RefreshControl, View } from 'react-native';
 import { useRecordDetail } from '@/features/medical-records';
 import { useLayoutMode, useUnsavedChangesGuard } from '@/shared/hooks';
 import {
   AppHeader,
+  BottomSheet,
   Button,
   Card,
   ConfirmDialog,
-  ContentModal,
   EmptyState,
   ErrorState,
   InfoRow,
@@ -244,66 +244,64 @@ export function EpisodeDetailScreen() {
           )}
         </View>
       ) : null}
-      <ContentModal
+      <BottomSheet
         visible={modal !== null}
         title={modal === 'episode' ? 'Sửa đợt tổn thương' : 'Thêm vị trí'}
         onClose={close}
       >
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 16 }}>
-          {modal && (
-            <ObservationForm
-              key={modal}
-              mode={modal === 'episode' ? 'episode' : 'location'}
-              initial={modal === 'episode' ? episode.data : undefined}
-              loading={edit.isPending || createLocation.isPending}
-              onDirtyChange={setModalDirty}
-              onCancel={close}
-              onSubmit={(values) => {
-                const common = observationPayload(values);
-                if (modal === 'episode')
-                  edit.mutate(
-                    {
-                      ...common,
-                      name: values.name,
-                      description: values.description || null,
-                      medication_taken_ago:
-                        values.medicationInterval == null ? null : String(values.medicationInterval),
+        {modal && (
+          <ObservationForm
+            key={modal}
+            mode={modal === 'episode' ? 'episode' : 'location'}
+            initial={modal === 'episode' ? episode.data : undefined}
+            loading={edit.isPending || createLocation.isPending}
+            onDirtyChange={setModalDirty}
+            onCancel={close}
+            onSubmit={(values) => {
+              const common = observationPayload(values);
+              if (modal === 'episode')
+                edit.mutate(
+                  {
+                    ...common,
+                    name: values.name,
+                    description: values.description || null,
+                    medication_taken_ago:
+                      values.medicationInterval == null ? null : String(values.medicationInterval),
+                  },
+                  {
+                    onSuccess: () => {
+                      allowExit();
+                      setModalDirty(false);
+                      setModal(null);
+                      toast.success('Đã cập nhật đợt tổn thương.');
                     },
-                    {
-                      onSuccess: () => {
-                        allowExit();
-                        setModalDirty(false);
-                        setModal(null);
-                        toast.success('Đã cập nhật đợt tổn thương.');
-                      },
+                  },
+                );
+              else
+                createLocation.mutate(
+                  {
+                    ...common,
+                    episode_id: episodeId,
+                    body_part: values.body_part,
+                    medication_take:
+                      values.medicationInterval == null ? null : String(values.medicationInterval),
+                  },
+                  {
+                    onSuccess: (location) => {
+                      allowExit();
+                      setModalDirty(false);
+                      setModal(null);
+                      router.push({
+                        pathname: '/patient/lesions/[episodeId]/locations/[locationId]',
+                        params: { episodeId, locationId: location.lesion_location_id },
+                      });
                     },
-                  );
-                else
-                  createLocation.mutate(
-                    {
-                      ...common,
-                      episode_id: episodeId,
-                      body_part: values.body_part,
-                      medication_take:
-                        values.medicationInterval == null ? null : String(values.medicationInterval),
-                    },
-                    {
-                      onSuccess: (location) => {
-                        allowExit();
-                        setModalDirty(false);
-                        setModal(null);
-                        router.push({
-                          pathname: '/patient/lesions/[episodeId]/locations/[locationId]',
-                          params: { episodeId, locationId: location.lesion_location_id },
-                        });
-                      },
-                    },
-                  );
-              }}
-            />
-          )}
-        </ScrollView>
-      </ContentModal>
+                  },
+                );
+            }}
+          />
+        )}
+      </BottomSheet>
       {confirmDialog}
       {deleteConfirmDialog}
     </Screen>

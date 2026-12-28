@@ -329,7 +329,6 @@ export function TriageWebView({
                   { label: 'Sàng lọc khẩn cấp' },
                 ]}
                 title="Sàng lọc dấu hiệu báo động đỏ"
-                subtitle="Kiểm tra nhanh 4 dấu hiệu nguy cơ phản vệ trước khi tiếp tục khai báo bệnh án."
               />
             ) : null}
 

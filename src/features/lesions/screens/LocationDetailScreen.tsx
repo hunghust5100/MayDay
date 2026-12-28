@@ -5,10 +5,10 @@ import { useRecordDetail } from '@/features/medical-records';
 import { useLayoutMode, useUnsavedChangesGuard } from '@/shared/hooks';
 import {
   AppHeader,
+  BottomSheet,
   Button,
   Card,
   ConfirmDialog,
-  ContentModal,
   EmptyState,
   ErrorState,
   ImageThumbnailGrid,
@@ -361,65 +361,63 @@ export function LocationDetailScreen() {
         captions={rows.map((p) => MILESTONES.find((m) => m.value === p.milestone)?.label)}
         onClose={() => setViewer(null)}
       />
-      <ContentModal
+      <BottomSheet
         visible={modal !== null}
         title={
           modal === 'location' ? 'Sửa vị trí' : photoDraft ? 'Sửa ảnh tiến triển' : 'Thêm ảnh tiến triển'
         }
         onClose={close}
       >
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 16 }}>
-          {modal === 'location' && (
-            <ObservationForm
-              mode="location"
-              initial={location}
-              loading={editLocation.isPending}
-              onDirtyChange={setModalDirty}
-              onCancel={close}
-              onSubmit={(values) =>
-                editLocation.mutate(
-                  {
-                    ...observationPayload(values),
-                    body_part: values.body_part,
-                    medication_take:
-                      values.medicationInterval == null ? null : String(values.medicationInterval),
-                  },
-                  {
-                    onSuccess: () => {
-                      allowExit();
-                      setModalDirty(false);
-                      setModal(null);
-                      toast.success('Đã cập nhật vị trí.');
-                    },
-                  },
-                )
-              }
-            />
-          )}
-          {modal === 'photo' && episode.data && (
-            <PhotoForm
-              key={photoDraft?.photo_id ?? 'new'}
-              episodeId={episodeId}
-              locationId={locationId}
-              recordId={episode.data.medical_record_id}
-              initial={photoDraft}
-              loading={savePhoto.isPending}
-              onDirtyChange={setModalDirty}
-              onCancel={close}
-              onSubmit={(value) =>
-                savePhoto.mutate(value, {
+        {modal === 'location' && (
+          <ObservationForm
+            mode="location"
+            initial={location}
+            loading={editLocation.isPending}
+            onDirtyChange={setModalDirty}
+            onCancel={close}
+            onSubmit={(values) =>
+              editLocation.mutate(
+                {
+                  ...observationPayload(values),
+                  body_part: values.body_part,
+                  medication_take:
+                    values.medicationInterval == null ? null : String(values.medicationInterval),
+                },
+                {
                   onSuccess: () => {
                     allowExit();
                     setModalDirty(false);
                     setModal(null);
-                    toast.success('Đã lưu ảnh tiến triển.');
+                    toast.success('Đã cập nhật vị trí.');
                   },
-                })
-              }
-            />
-          )}
-        </ScrollView>
-      </ContentModal>
+                },
+              )
+            }
+          />
+        )}
+        {modal === 'photo' && episode.data && (
+          <PhotoForm
+            key={photoDraft?.photo_id ?? 'new'}
+            episodeId={episodeId}
+            locationId={locationId}
+            recordId={episode.data.medical_record_id}
+            initial={photoDraft}
+            loading={savePhoto.isPending}
+            onDirtyChange={setModalDirty}
+            onCancel={close}
+            onSubmit={(value) =>
+              savePhoto.mutate(value, {
+                onSuccess: () => {
+                  allowExit();
+                  setModalDirty(false);
+                  setModal(null);
+                  toast.success('Đã lưu ảnh tiến triển.');
+                },
+              })
+            }
+          />
+        )}
+      </BottomSheet>
       {confirmDialog}
       {deleteConfirmDialog}
     </Screen>

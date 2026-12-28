@@ -71,7 +71,6 @@ export function ChronicMapWebView({
         { label: 'Bản đồ Nhánh B (10 mục)' },
       ]}
       title="Bản đồ 10 mục khai báo mày đay mạn"
-      subtitle="Mục B.3 (sẩn phù) và B.4 (phù mạch) tự động ẩn hoặc hiện tương ứng với biểu hiện bạn chọn ở B.2."
       stepLabel="BỆNH ÁN MẠN TÍNH"
       refTag={`${visibleDoneCount}/${visibleCount} mục`}
       progress={visibleCount > 0 ? Math.min(visibleDoneCount / visibleCount, 1) : progress}

@@ -45,7 +45,7 @@ export function evaluateBranching(template: TemplateDetail, answers: Answers) {
     let result = true;
     if (q.parent_question_id) {
       const parent = questions.get(q.parent_question_id);
-      result = parent?.sectionId === entry.sectionId && resolve(q.parent_question_id);
+      result = Boolean(parent) && resolve(q.parent_question_id);
     }
     if (result && q.show_if_answer) {
       const parent = q.parent_question_id ? questions.get(q.parent_question_id)?.question : undefined;

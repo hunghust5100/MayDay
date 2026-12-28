@@ -1,4 +1,5 @@
 import { ArrowRight, CalendarClock, Pill, Plus, ScanFace } from 'lucide-react-native';
+import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { RecordSelector } from '@/features/medical-records';
@@ -58,11 +59,9 @@ export function LesionsWebView({
   hasRecordData,
   writable,
   episodes,
-  visibleEpisodes,
   episodesLoading,
   episodesError,
   onRetryEpisodes,
-  onLoadMore,
   modalOpen,
   onOpenModal,
   onCloseModal,
@@ -73,6 +72,14 @@ export function LesionsWebView({
   onNavigateHome,
   onNavigateTracking,
 }: LesionsWebViewProps) {
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 10;
+  const totalPages = Math.max(1, Math.ceil(episodes.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedEpisodes = useMemo(
+    () => episodes.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [episodes, safePage],
+  );
   return (
     <View className="flex-1 bg-bg">
       <ScrollView
@@ -88,7 +95,6 @@ export function LesionsWebView({
               { label: 'Tổn thương da' },
             ]}
             title="Theo dõi tổn thương da"
-            subtitle="Ghi nhận từng đợt bùng phát, vị trí trên cơ thể và so sánh ảnh tiến triển qua 3 mốc thời gian."
             actions={
               <Button
                 title="Ghi nhận đợt tổn thương"
@@ -144,7 +150,7 @@ export function LesionsWebView({
               </View>
 
               <View className="-mx-2.5 flex-row flex-wrap">
-                {visibleEpisodes.map((episode) => {
+                {pagedEpisodes.map((episode) => {
                   const tags = [...episode.context_tags, episode.context_other].filter(Boolean);
                   return (
                     <View key={episode.episode_id} className="mb-5 w-1/2 px-2.5 xl:w-1/3">
@@ -234,13 +240,28 @@ export function LesionsWebView({
                 })}
               </View>
 
-              {episodes.length > visibleEpisodes.length && (
-                <Button
-                  title={`Xem thêm đợt tổn thương (còn ${episodes.length - visibleEpisodes.length})`}
-                  variant="soft"
-                  className="self-center"
-                  onPress={onLoadMore}
-                />
+              {totalPages > 1 && (
+                <View className="flex-row items-center justify-between pt-2">
+                  <Text variant="caption" tone="muted">
+                    Trang {safePage} / {totalPages}
+                  </Text>
+                  <View className="flex-row items-center gap-1.5">
+                    <Button
+                      title="Trước"
+                      size="sm"
+                      variant="outline"
+                      disabled={safePage <= 1}
+                      onPress={() => setPage(safePage - 1)}
+                    />
+                    <Button
+                      title="Sau"
+                      size="sm"
+                      variant="outline"
+                      disabled={safePage >= totalPages}
+                      onPress={() => setPage(safePage + 1)}
+                    />
+                  </View>
+                </View>
               )}
             </View>
           )}
@@ -251,7 +272,6 @@ export function LesionsWebView({
         visible={modalOpen}
         onClose={onCloseModal}
         title="Ghi nhận đợt tổn thương"
-        subtitle="Nhập tên đợt, thời điểm xuất hiện, bối cảnh và thuốc đã dùng trước đó."
         size="md"
       >
         {modalOpen && (

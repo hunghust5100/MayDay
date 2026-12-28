@@ -1,13 +1,13 @@
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { isPatientUser, useSession } from '@/core/auth';
 import { SearchBar } from '@/shared/form';
-import { removeDiacritics } from '@/shared/utils';
+import type { ImageSelection } from '@/shared/types/clinical-form';
 import {
+  BottomSheet,
   Button,
-  ContentModal,
   EmptyState,
   ErrorState,
   ImageThumbnailGrid,
@@ -15,7 +15,7 @@ import {
   Spinner,
   Text,
 } from '@/shared/ui';
-import type { ImageSelection } from '@/shared/types/clinical-form';
+import { removeDiacritics } from '@/shared/utils';
 
 import { useMedia } from '../hooks/useMedia';
 import type { UploadContext } from '../types';
@@ -107,7 +107,13 @@ export function AttachmentPicker({
       {!value.length && disabled && <Text tone="muted">Chưa có ảnh.</Text>}
       {!disabled && (
         <Button
-          title={value.length ? `Chọn ảnh (${value.length}/${max})` : isPatient ? 'Chụp hoặc chọn ảnh' : 'Chọn hoặc tải ảnh'}
+          title={
+            value.length
+              ? `Chọn ảnh (${value.length}/${max})`
+              : isPatient
+                ? 'Chụp hoặc chọn ảnh'
+                : 'Chọn hoặc tải ảnh'
+          }
           variant="soft"
           disabled={value.length >= max}
           onPress={() => {
@@ -122,80 +128,66 @@ export function AttachmentPicker({
         initialIndex={viewer ?? 0}
         onClose={() => setViewer(null)}
       />
-      <ContentModal
+      <BottomSheet
         visible={open}
         title={label}
         onClose={() => {
           if (!uploading) setOpen(false);
         }}
+        footer={doneButton}
       >
         {isPatient ? (
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ gap: 16, paddingBottom: 16 }}
-          >
-            {uploadBlock}
-            {doneButton}
-          </ScrollView>
+          <View className="gap-4 pb-2">{uploadBlock}</View>
         ) : (
-          <FlatList
-            data={items}
-            numColumns={3}
-            keyExtractor={(item) => item.id}
-            initialNumToRender={12}
-            windowSize={5}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ gap: 8, paddingBottom: 16 }}
-            columnWrapperStyle={{ gap: 8 }}
-            ListHeaderComponent={
-              <View className="gap-4 pb-2">
-                {uploadBlock}
-                <Text variant="h3">Ảnh trong kho · còn chọn {remaining}</Text>
-                {!!library.data?.length && (
-                  <SearchBar value={search} onChange={setSearch} placeholder="Tìm ảnh trong kho" />
-                )}
-              </View>
-            }
-            ListEmptyComponent={
-              library.isLoading ? (
-                <Spinner />
-              ) : library.isError ? (
-                <ErrorState onRetry={() => library.refetch()} />
-              ) : (
-                <EmptyState title={term ? 'Không tìm thấy ảnh phù hợp' : 'Chưa có ảnh khác để chọn'} />
-              )
-            }
-            renderItem={({ item }) => (
-              <Pressable
-                accessibilityRole="imagebutton"
-                accessibilityLabel={item.file_name || `Ảnh ${item.id}`}
-                disabled={!remaining || uploading}
-                onPress={() => {
-                  add({ attachment_id: item.id, file_url: item.file_url, file_name: item.file_name });
-                  if (remaining === 1) setOpen(false);
-                }}
-                style={{ flex: 1, maxWidth: '32%', aspectRatio: 1 }}
-                className="overflow-hidden rounded-xl bg-surface-2 active:opacity-75"
-              >
-                <Image
-                  source={{ uri: item.file_url }}
-                  style={{ flex: 1 }}
-                  contentFit="cover"
-                  recyclingKey={item.id}
-                />
-              </Pressable>
+          <View className="gap-4 pb-2">
+            {uploadBlock}
+            <Text variant="h3">Ảnh trong kho · còn chọn {remaining}</Text>
+            {!!library.data?.length && (
+              <SearchBar value={search} onChange={setSearch} placeholder="Tìm ảnh trong kho" />
             )}
-            ListFooterComponent={
-              <View className="gap-3 pt-2">
-                {items.length > 0 && (
-                  <Text tone="muted">Chạm ảnh để chọn. Việc gỡ lựa chọn không xóa tệp gốc.</Text>
-                )}
-                {doneButton}
+            {library.isLoading ? (
+              <Spinner />
+            ) : library.isError ? (
+              <ErrorState onRetry={() => library.refetch()} />
+            ) : items.length === 0 ? (
+              <EmptyState title={term ? 'Không tìm thấy ảnh phù hợp' : 'Chưa có ảnh khác để chọn'} />
+            ) : (
+              <View className="gap-2">
+                <View className="flex-row flex-wrap gap-2">
+                  {items.slice(0, 36).map((item) => (
+                    <Pressable
+                      key={item.id}
+                      accessibilityRole="imagebutton"
+                      accessibilityLabel={item.file_name || `Ảnh ${item.id}`}
+                      disabled={!remaining || uploading}
+                      onPress={() => {
+                        add({
+                          attachment_id: item.id,
+                          file_url: item.file_url,
+                          file_name: item.file_name,
+                        });
+                        if (remaining === 1) setOpen(false);
+                      }}
+                      style={{ width: '31%', aspectRatio: 1 }}
+                      className="overflow-hidden rounded-xl bg-surface-2 active:opacity-75"
+                    >
+                      <Image
+                        source={{ uri: item.file_url }}
+                        style={{ flex: 1 }}
+                        contentFit="cover"
+                        recyclingKey={item.id}
+                      />
+                    </Pressable>
+                  ))}
+                </View>
+                <Text variant="caption" tone="muted">
+                  Chạm ảnh để chọn. Việc gỡ lựa chọn không xóa tệp gốc.
+                </Text>
               </View>
-            }
-          />
+            )}
+          </View>
         )}
-      </ContentModal>
+      </BottomSheet>
     </View>
   );
 }

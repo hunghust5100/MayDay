@@ -128,31 +128,41 @@ function OrganThreeTierWeb({
         <Text weight="semibold" className="text-[16px]">
           {historyTitle}
         </Text>
-        <View className="flex-row flex-wrap gap-2.5">
-          {histories.map((h) => {
-            const active = value.history.includes(h);
-            return (
-              <Pressable
-                key={h}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: active }}
-                onPress={() =>
-                  onChange({ ...value, history: toggleMultiWithNone(value.history, h) })
-                }
-                className={cn(
-                  'min-h-[44px] items-center justify-center rounded-full border-[1.5px] px-4 py-2 active:opacity-80',
-                  active
-                    ? 'border-primary bg-primary-soft'
-                    : 'border-border bg-surface hover:border-primary/45',
-                )}
-              >
-                <Text className="text-[14.5px]" weight="semibold" tone={active ? 'primary' : 'default'}>
-                  {h}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        {histories.length > 0 ? (
+          <View className="flex-row flex-wrap gap-2.5">
+            {histories.map((h) => {
+              const active = value.history.includes(h);
+              return (
+                <Pressable
+                  key={h}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: active }}
+                  onPress={() =>
+                    onChange({ ...value, history: toggleMultiWithNone(value.history, h) })
+                  }
+                  className={cn(
+                    'min-h-[44px] items-center justify-center rounded-full border-[1.5px] px-4 py-2 active:opacity-80',
+                    active
+                      ? 'border-primary bg-primary-soft'
+                      : 'border-border bg-surface hover:border-primary/45',
+                  )}
+                >
+                  <Text className="text-[14.5px]" weight="semibold" tone={active ? 'primary' : 'default'}>
+                    {h}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : (
+          <TextField
+            label="Ghi rõ nếu có (bỏ trống nếu không)"
+            placeholder="Nhập tiền sử bệnh lý liên quan..."
+            multiline
+            value={value.history.join(', ')}
+            onChange={(text) => onChange({ ...value, history: text.trim() ? [text] : [] })}
+          />
+        )}
       </View>
 
       <Divider />
@@ -459,7 +469,6 @@ export function AcuteStepWebView({
         { label: current.id },
       ]}
       title={current.title}
-      subtitle="Bệnh án mày đay cấp (< 6 tuần) — mọi thay đổi được lưu tự động."
       stepLabel="NHÁNH A · MÀY ĐAY CẤP"
       refTag={`${stepIndex + 1}/${sections.length}`}
       progress={progress}
@@ -714,6 +723,44 @@ export function AcuteStepWebView({
                 </Text>
               </Text>
             </Card>
+
+            <View className="flex-row gap-4">
+              <View className="min-w-0 flex-1">
+                <TextField
+                  label="Trước đây từng bị mày đay cấp bao nhiêu lần?"
+                  placeholder="VD: 2 lần / Chưa từng"
+                  value={draft.acute.a8PreviousCount ?? ''}
+                  onChange={(a8PreviousCount) => onPatchAcute((p) => ({ ...p, a8PreviousCount }))}
+                />
+              </View>
+              <View className="min-w-0 flex-1">
+                <TextField
+                  label="Bị mày đay lần đầu khi bao nhiêu tuổi?"
+                  placeholder="VD: 24 tuổi"
+                  value={draft.acute.a8FirstAge ?? ''}
+                  onChange={(a8FirstAge) => onPatchAcute((p) => ({ ...p, a8FirstAge }))}
+                />
+              </View>
+            </View>
+
+            <View className="flex-row gap-4">
+              <View className="min-w-0 flex-1">
+                <TextField
+                  label="Đợt gần nhất trước đây cách bao lâu?"
+                  placeholder="VD: 6 tháng trước"
+                  value={draft.acute.a8LastEpisodeAgo ?? ''}
+                  onChange={(a8LastEpisodeAgo) => onPatchAcute((p) => ({ ...p, a8LastEpisodeAgo }))}
+                />
+              </View>
+              <View className="min-w-0 flex-1">
+                <TextField
+                  label="Mỗi đợt thường kéo dài trung bình bao lâu?"
+                  placeholder="VD: 3–5 ngày"
+                  value={draft.acute.a8AvgDuration ?? ''}
+                  onChange={(a8AvgDuration) => onPatchAcute((p) => ({ ...p, a8AvgDuration }))}
+                />
+              </View>
+            </View>
 
             <TextField
               label="Ghi chú thêm về tiền sử bản thân (không bắt buộc)"

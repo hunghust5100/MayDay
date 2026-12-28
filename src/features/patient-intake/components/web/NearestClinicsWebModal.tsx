@@ -52,7 +52,6 @@ export function NearestClinicsWebModal({ visible, onClose }: NearestClinicsWebMo
       onClose={onClose}
       size="lg"
       title="Cơ sở y tế gần nhất"
-      subtitle="Liên hệ hoặc mở chỉ đường Google Maps đến chi nhánh chuyên khoa để được bác sĩ đánh giá kịp thời."
       footer={<Button title="Đóng" variant="outline" size="sm" onPress={onClose} />}
     >
       <View className="gap-4">

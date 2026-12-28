@@ -1,6 +1,7 @@
 import { useRouter, type Href } from 'expo-router';
 import { Activity, Bell, CheckCircle2 } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
+import { useFormState } from 'react-hook-form';
 import { Pressable, View } from 'react-native';
 
 import { useSession } from '@/core/auth';
@@ -135,7 +136,8 @@ export function Uas7Screen() {
     () => sortedHistory.find((item) => item.score_date === selectedDateKey),
     [sortedHistory, selectedDateKey],
   );
-  const { confirmDialog } = useUnsavedChangesGuard(!selectedScore && form.formState.isDirty);
+  const { isDirty } = useFormState({ control: form.control });
+  const { confirmDialog } = useUnsavedChangesGuard(!selectedScore && isDirty);
 
   const { chartBars, diaryDays, weeklyTotal, recordedDays } = useMemo(() => {
     const byDate = new Map(sortedHistory.map((item) => [item.score_date, item]));

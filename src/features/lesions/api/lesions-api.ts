@@ -198,6 +198,14 @@ export const lesionsApi = {
     return (Array.isArray(rows) ? rows : []).map(normalizePhoto);
   },
 
+  photosByEpisode: async (episodeId: string, signal?: AbortSignal) => {
+    const rows = await api.get<Record<string, unknown>[]>('/lesion-photos', {
+      query: { episode_id: episodeId },
+      signal,
+    });
+    return (Array.isArray(rows) ? rows : []).map(normalizePhoto);
+  },
+
   createPhoto: async (body: PhotoInput) =>
     normalizePhoto(
       await api.post<Record<string, unknown>>('/lesion-photos', serializePhotoPayload(body)),

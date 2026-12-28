@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { registerHooks } from 'node:module';
 import test from 'node:test';
+import { URL, fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
   extractShowIfOptionValues,
@@ -12,16 +15,122 @@ import {
 import { cleanQuestionDescription } from '../src/features/triage/utils/description.ts';
 import { clearAllToasts, getToasts, toast } from '../src/shared/ui/toast/toast-store.ts';
 
-test('normalizeShowIfAnswer handles BE CAP_TU_KHAI { value } and builder { option_values } formats', () => {
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (
+      (specifier.startsWith('./') || specifier.startsWith('../')) &&
+      !/\.[a-z]+$/i.test(specifier) &&
+      context.parentURL?.startsWith('file:')
+    ) {
+      const candidate = new URL(`${specifier}.ts`, context.parentURL);
+      if (fs.existsSync(fileURLToPath(candidate))) {
+        return { url: pathToFileURL(fileURLToPath(candidate)).href, shortCircuit: true };
+      }
+    }
+    return nextResolve(specifier, context);
+  },
+});
+
+const { evaluateBranching } = await import('../src/features/dynamic-form/utils/branching.ts');
+
+test('normalizeShowIfAnswer handles BE CAP_TU_KHAI { value }, MAN_TU_KHAI { in }, and builder { option_values } formats', () => {
   assert.deepEqual(normalizeShowIfAnswer({ value: 'co' }), { option_values: ['co'] });
+  assert.deepEqual(normalizeShowIfAnswer({ in: ['san_phu', 'ca_hai'] }), { option_values: ['san_phu', 'ca_hai'] });
   assert.deepEqual(normalizeShowIfAnswer({ value: ['co', 'khac'] }), { option_values: ['co', 'khac'] });
   assert.deepEqual(normalizeShowIfAnswer({ option_values: ['YES'] }), { option_values: ['YES'] });
   assert.deepEqual(normalizeShowIfAnswer('{"value":"co"}'), { option_values: ['co'] });
+  assert.deepEqual(normalizeShowIfAnswer('{"in":["khong_deu","tu_dung"]}'), {
+    option_values: ['khong_deu', 'tu_dung'],
+  });
   assert.deepEqual(normalizeShowIfAnswer(['a', 'b']), { option_values: ['a', 'b'] });
   assert.equal(normalizeShowIfAnswer(null), null);
   assert.equal(normalizeShowIfAnswer(''), null);
   assert.equal(normalizeShowIfAnswer({}), null);
   assert.deepEqual(extractShowIfOptionValues({ value: 'co' }), ['co']);
+  assert.deepEqual(extractShowIfOptionValues({ in: ['san_phu', 'ca_hai'] }), ['san_phu', 'ca_hai']);
+});
+
+test('evaluateBranching resolves cross-section parent_question_id with { in } as used by MAN_TU_KHAI', () => {
+  const template = {
+    code_template: 'MAN_TU_KHAI',
+    name: 'Mạn tự khai',
+    version: '1.0',
+    is_active: 1,
+    created_at: '',
+    updated_at: '',
+    sections: [
+      {
+        section_id: 18,
+        title: 'B.2',
+        order: 2,
+        is_required: 0,
+        filled_by: 'patient',
+        questions: [
+          {
+            question_id: 'MAN_B2_BIEU_HIEN',
+            question_text: 'Biểu hiện',
+            type_question: 'radio',
+            order: 2,
+            is_required: 0,
+            allow_image: 0,
+            options: [
+              { id: 1, option_text: 'Sẩn phù', option_value: 'san_phu', order: 1, trigger_image_upload: 0 },
+              { id: 2, option_text: 'Phù mạch', option_value: 'phu_mach', order: 2, trigger_image_upload: 0 },
+              { id: 3, option_text: 'Cả hai', option_value: 'ca_hai', order: 3, trigger_image_upload: 0 },
+            ],
+          },
+        ],
+      },
+      {
+        section_id: 19,
+        title: 'B.3',
+        order: 3,
+        is_required: 0,
+        filled_by: 'patient',
+        questions: [
+          {
+            question_id: 'MAN_B3_HIEN_TAI',
+            parent_question_id: 'MAN_B2_BIEU_HIEN',
+            question_text: 'Đang nổi sẩn phù?',
+            type_question: 'radio',
+            order: 1,
+            is_required: 0,
+            allow_image: 0,
+            show_if_answer: { option_values: ['san_phu', 'ca_hai'] },
+            options: [],
+          },
+        ],
+      },
+      {
+        section_id: 20,
+        title: 'B.4',
+        order: 4,
+        is_required: 0,
+        filled_by: 'patient',
+        questions: [
+          {
+            question_id: 'MAN_B4_VI_TRI',
+            parent_question_id: 'MAN_B2_BIEU_HIEN',
+            question_text: 'Vị trí phù mạch?',
+            type_question: 'checkbox',
+            order: 1,
+            is_required: 0,
+            allow_image: 0,
+            show_if_answer: { option_values: ['phu_mach', 'ca_hai'] },
+            options: [],
+          },
+        ],
+      },
+    ],
+  };
+
+  const whealOnly = evaluateBranching(template, { MAN_B2_BIEU_HIEN: 'san_phu' });
+  assert.equal(whealOnly.visible.MAN_B3_HIEN_TAI, true);
+  assert.equal(whealOnly.visible.MAN_B4_VI_TRI, false);
+
+  const both = evaluateBranching(template, { MAN_B2_BIEU_HIEN: 'ca_hai' });
+  assert.equal(both.visible.MAN_B3_HIEN_TAI, true);
+  assert.equal(both.visible.MAN_B4_VI_TRI, true);
 });
 
 test('normalizeConditionRules safely parses valid rules and drops malformed payloads', () => {

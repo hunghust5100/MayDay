@@ -1,5 +1,6 @@
 import { useRouter, type Href } from 'expo-router';
 import { Check, ChevronRight } from 'lucide-react-native';
+import { useMemo } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useLayoutMode } from '@/shared/hooks';
@@ -8,28 +9,42 @@ import { cn } from '@/shared/utils';
 
 import { StepProgressHeader } from '../components/StepProgressHeader';
 import { AcuteMapWebView } from '../components/web/AcuteMapWebView';
+import {
+  CAP_TEMPLATE_CODE,
+  findTemplateSectionByOrder,
+  useIntakeTemplate,
+} from '../hooks/useIntakeTemplate';
 import { usePatientIntake } from '../store/PatientIntakeContext';
 
 export const ACUTE_SECTIONS = [
-  { id: 'A.1', title: 'A.1 Thời gian diễn biến' },
-  { id: 'A.2', title: 'A.2 Biểu hiện tại Da' },
-  { id: 'A.3', title: 'A.3 Biểu hiện Hô hấp' },
-  { id: 'A.4', title: 'A.4 Biểu hiện Tuần hoàn' },
-  { id: 'A.5', title: 'A.5 Biểu hiện Tiêu hóa' },
-  { id: 'A.6', title: 'A.6 Nhiễm trùng gần đây' },
-  { id: 'A.7', title: 'A.7 Điều trị đã dùng' },
-  { id: 'A.8', title: 'A.8 Tiền sử bản thân' },
-  { id: 'A.9', title: 'A.9 Tiền sử gia đình' },
+  { id: 'A.1', order: 1, title: 'A.1 Thời gian diễn biến' },
+  { id: 'A.2', order: 2, title: 'A.2 Biểu hiện tại Da' },
+  { id: 'A.3', order: 3, title: 'A.3 Biểu hiện Hô hấp' },
+  { id: 'A.4', order: 4, title: 'A.4 Biểu hiện Tuần hoàn' },
+  { id: 'A.5', order: 5, title: 'A.5 Biểu hiện Tiêu hóa' },
+  { id: 'A.6', order: 6, title: 'A.6 Nhiễm trùng gần đây' },
+  { id: 'A.7', order: 7, title: 'A.7 Điều trị đã dùng' },
+  { id: 'A.8', order: 8, title: 'A.8 Tiền sử bản thân' },
+  { id: 'A.9', order: 9, title: 'A.9 Tiền sử gia đình' },
 ] as const;
 
-/** Màn A.map (Slide 7 giữa): Bản đồ 9 phần khai báo mày đay cấp có tiến độ tự lưu. */
+/** Màn A.map (Slide 7 giữa): Bản đồ 9 phần khai báo mày đay cấp đồng bộ tiêu đề từ `CAP_TU_KHAI`. */
 export function AcuteMapScreen() {
   const router = useRouter();
   const { isDesktopWeb } = useLayoutMode();
   const { draft, lastSavedAt, setLastRoute } = usePatientIntake();
+  const templateQuery = useIntakeTemplate(CAP_TEMPLATE_CODE);
+  const sections = useMemo(
+    () =>
+      ACUTE_SECTIONS.map((sec) => ({
+        id: sec.id,
+        title: findTemplateSectionByOrder(templateQuery.data, sec.order)?.title ?? sec.title,
+      })),
+    [templateQuery.data],
+  );
   const doneSet = new Set(draft.acute.completedSteps);
-  const nextItem = ACUTE_SECTIONS.find((s) => !doneSet.has(s.id)) ?? ACUTE_SECTIONS[0];
-  const progress = Math.max(doneSet.size / ACUTE_SECTIONS.length, 0.08);
+  const nextItem = sections.find((s) => !doneSet.has(s.id)) ?? sections[0];
+  const progress = Math.max(doneSet.size / sections.length, 0.08);
 
   const openStep = (stepId: string) => {
     const target = `/patient/intake/acute/${stepId}`;
@@ -40,7 +55,7 @@ export function AcuteMapScreen() {
   if (isDesktopWeb) {
     return (
       <AcuteMapWebView
-        sections={ACUTE_SECTIONS}
+        sections={sections}
         completedSteps={draft.acute.completedSteps}
         nextStep={nextItem}
         progress={progress}
@@ -81,7 +96,7 @@ export function AcuteMapScreen() {
         </View>
 
         <View className="gap-2.5">
-          {ACUTE_SECTIONS.map((sec, idx) => {
+          {sections.map((sec, idx) => {
             const done = doneSet.has(sec.id);
             const active = nextItem.id === sec.id;
             return (

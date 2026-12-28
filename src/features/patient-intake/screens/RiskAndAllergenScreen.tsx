@@ -1,10 +1,10 @@
-import { riskSteps } from '../utils/intakeSteps';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useSession } from '@/core/auth';
+import { lesionsApi } from '@/features/lesions/api/lesions-api';
 import { mediaApi, type MediaAttachment } from '@/features/media';
 import { useRecords } from '@/features/medical-records';
 import { ImagePickerField, TextField } from '@/shared/form';
@@ -12,17 +12,23 @@ import { useLayoutMode } from '@/shared/hooks';
 import { Button, Card, Screen, Text, toast } from '@/shared/ui';
 import { cn, formatDate } from '@/shared/utils';
 
-import { RiskSummary } from '../components/RiskSummary';
 import { AllergyDetails } from '../components/IntakeHistoryFields';
 import { LesionPhotoCompareCard } from '../components/LesionPhotoCompareCard';
 import { NearestClinicsSheet } from '../components/NearestClinicsSheet';
+import { RiskSummary } from '../components/RiskSummary';
 import { SelectableOptionCard } from '../components/SelectableOptionCard';
 import { StepProgressHeader } from '../components/StepProgressHeader';
 import { RiskAndAllergenWebView } from '../components/web/RiskAndAllergenWebView';
+import {
+  getOptionText,
+  MAN_TEMPLATE_CODE,
+  useIntakeTemplate,
+} from '../hooks/useIntakeTemplate';
 import { latestLesionPhoto } from '../rules/lesionPhotos';
 import { changeSuspect, chronicHistory, evaluateRiskScreen, historyIssue, reactionFor, suspects } from '../rules/riskRules';
 import { usePatientIntake } from '../store/PatientIntakeContext';
 import type { AllergenSuspect, SuspectKey, YesNoUnknown } from '../types';
+import { riskSteps } from '../utils/intakeSteps';
 
 const YES_NO_UNKNOWN: { value: YesNoUnknown; label: string }[] = [
   { value: 'yes', label: 'Có' },
@@ -30,15 +36,19 @@ const YES_NO_UNKNOWN: { value: YesNoUnknown; label: string }[] = [
   { value: 'unknown', label: 'Không rõ' },
 ];
 
-export const COMORBIDITIES: { code: string; label: string }[] = [
-  { code: 'asthma', label: 'Hen phế quản' },
-  { code: 'copd', label: 'COPD' },
-  { code: 'allergic_rhinitis', label: 'Viêm mũi dị ứng' },
-  { code: 'cardiovascular', label: 'Bệnh tim mạch' },
-  { code: 'recurrent_syncope', label: 'Ngất tái diễn' },
-  { code: 'mastocytosis', label: 'Rối loạn tế bào mast' },
-  { code: 'atopic_dermatitis', label: 'Viêm da cơ địa' },
+const COMORBIDITY_TEMPLATE_MAP: { code: string; templateValue: string; fallbackLabel: string }[] = [
+  { code: 'asthma', templateValue: 'hen', fallbackLabel: 'Hen phế quản' },
+  { code: 'copd', templateValue: 'copd', fallbackLabel: 'COPD' },
+  { code: 'allergic_rhinitis', templateValue: 'viemmui', fallbackLabel: 'Viêm mũi dị ứng' },
+  { code: 'cardiovascular', templateValue: 'timmach', fallbackLabel: 'Bệnh tim mạch' },
+  { code: 'recurrent_syncope', templateValue: 'ngat', fallbackLabel: 'Ngất tái diễn' },
+  { code: 'mastocytosis', templateValue: 'mast', fallbackLabel: 'Rối loạn tế bào mast' },
+  { code: 'atopic_dermatitis', templateValue: 'ad', fallbackLabel: 'Viêm da cơ địa' },
 ];
+
+export const COMORBIDITIES: { code: string; label: string }[] = COMORBIDITY_TEMPLATE_MAP.map(
+  ({ code, fallbackLabel }) => ({ code, label: fallbackLabel }),
+);
 
 function YesNoSegmented({
   label,
@@ -88,16 +98,27 @@ export function RiskAndAllergenScreen() {
   const { draft, lastSavedAt, patchRisk, patchClassify, patchChronic, setLastRoute } = usePatientIntake();
   const [subStep, setSubStep] = useState<1 | 2 | 3>(1);
   const [clinicsOpen, setClinicsOpen] = useState(false);
+  const templateQuery = useIntakeTemplate(MAN_TEMPLATE_CODE);
+  const manTemplate = templateQuery.data;
+
+  const comorbidities = useMemo(
+    () =>
+      COMORBIDITY_TEMPLATE_MAP.map((item) => ({
+        code: item.code,
+        label: getOptionText(manTemplate, 'MAN_S3_BENH_NEN', item.templateValue, item.fallbackLabel),
+      })),
+    [manTemplate],
+  );
 
   const records = useRecords({}, userId, Boolean(userId));
   const recordIds = records.items.map((record) => record.medical_record_id);
   const history = useQuery({
     queryKey: ['patient-intake', 'lesion-history', userId, recordIds],
-    enabled: Boolean(userId && recordIds.length && subStep === 1),
+    enabled: Boolean(userId && subStep === 1),
     queryFn: async ({ signal }) => {
       const photos: MediaAttachment[] = [];
       let partial = false;
-      // Ảnh lần tái khám có thể nằm trong bệnh án cũ hơn.
+      // Ảnh lần tái khám có thể nằm trong bệnh án cũ hơn hoặc trong kho ảnh tổn thương da (lesion-photos).
       for (let i = 0; i < recordIds.length && !signal.aborted; i += 4) {
         const batch = await Promise.allSettled(
           recordIds.slice(i, i + 4).map((id) => mediaApi.list(userId!, id, signal)),
@@ -106,6 +127,31 @@ export function RiskAndAllergenScreen() {
           if (result.status === 'fulfilled') photos.push(...result.value);
           else partial = true;
         }
+      }
+      try {
+        const episodes = await lesionsApi.episodes(undefined, signal);
+        const recentEpisodes = episodes.slice(0, 6);
+        const epPhotos = await Promise.allSettled(
+          recentEpisodes.map((ep) => lesionsApi.photosByEpisode(ep.episode_id, signal)),
+        );
+        for (const result of epPhotos) {
+          if (result.status !== 'fulfilled') continue;
+          for (const p of result.value) {
+            const url = p.attachment?.file_url || p.annotated_url;
+            if (!url) continue;
+            photos.push({
+              id: String(p.attachment_id || p.photo_id || ''),
+              medical_record_id: null,
+              question_id: null,
+              file_url: url,
+              file_type: 'image/jpeg',
+              category: 'lesion_intake',
+              created_at: p.taken_at || p.created_at,
+            });
+          }
+        }
+      } catch {
+        // Không chặn nếu bệnh nhân chưa có đợt tổn thương da nào.
       }
       return { photo: latestLesionPhoto(photos), partial };
     },
@@ -256,7 +302,7 @@ export function RiskAndAllergenScreen() {
         }
         currentPhotoUri={currentPhotoUri}
         risk={draft.risk}
-        comorbidities={COMORBIDITIES}
+        comorbidities={comorbidities}
         riskEval={riskEval}
         clinicsOpen={clinicsOpen}
         lastSavedAt={lastSavedAt}
@@ -407,7 +453,7 @@ export function RiskAndAllergenScreen() {
                 Bệnh nền đang mắc (chọn tất cả nếu có)
               </Text>
               <View className="gap-2">
-                {COMORBIDITIES.map((item) => (
+                {comorbidities.map((item) => (
                   <SelectableOptionCard
                     key={item.code}
                     mode="multi"

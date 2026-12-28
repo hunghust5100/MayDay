@@ -9,7 +9,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 
 import { shadowStyle } from '@/shared/theme';
@@ -102,11 +102,9 @@ export function LocationDetailWebView({
   hasRecordData,
   writable,
   photos,
-  visiblePhotos,
   photosLoading,
   photosError,
   onRetryPhotos,
-  onLoadMorePhotos,
   modal,
   photoDraft,
   defaultMilestone,
@@ -126,6 +124,14 @@ export function LocationDetailWebView({
   onNavigateEpisode,
 }: LocationDetailWebViewProps) {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [photoPage, setPhotoPage] = useState(1);
+  const PHOTO_PAGE_SIZE = 10;
+  const photoTotalPages = Math.max(1, Math.ceil(photos.length / PHOTO_PAGE_SIZE));
+  const safePhotoPage = Math.min(photoPage, photoTotalPages);
+  const pagedPhotos = useMemo(
+    () => photos.slice((safePhotoPage - 1) * PHOTO_PAGE_SIZE, safePhotoPage * PHOTO_PAGE_SIZE),
+    [photos, safePhotoPage],
+  );
   const [annotatedPreview, setAnnotatedPreview] = useState<{ uri: string; caption: string } | null>(
     null,
   );
@@ -408,7 +414,8 @@ export function LocationDetailWebView({
                 ) : (
                   <>
                     <View className="-mx-2.5 flex-row flex-wrap">
-                      {visiblePhotos.map((photo, index) => {
+                      {pagedPhotos.map((photo, index) => {
+                        const globalIndex = (safePhotoPage - 1) * PHOTO_PAGE_SIZE + index;
                         const milestoneLabel =
                           MILESTONES.find((m) => m.value === photo.milestone)?.label ?? photo.milestone;
                         return (
@@ -429,7 +436,7 @@ export function LocationDetailWebView({
                                 <Pressable
                                   accessibilityRole="imagebutton"
                                   accessibilityLabel={`Phóng to ảnh ${milestoneLabel}`}
-                                  onPress={() => setLightboxIndex(index)}
+                                  onPress={() => setLightboxIndex(globalIndex)}
                                   className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-surface-2"
                                 >
                                   <Image
@@ -512,13 +519,28 @@ export function LocationDetailWebView({
                       })}
                     </View>
 
-                    {photos.length > visiblePhotos.length && (
-                      <Button
-                        title={`Xem thêm ảnh (còn ${photos.length - visiblePhotos.length})`}
-                        variant="soft"
-                        className="self-center"
-                        onPress={onLoadMorePhotos}
-                      />
+                    {photoTotalPages > 1 && (
+                      <View className="flex-row items-center justify-between pt-2">
+                        <Text variant="caption" tone="muted">
+                          Trang {safePhotoPage} / {photoTotalPages}
+                        </Text>
+                        <View className="flex-row items-center gap-1.5">
+                          <Button
+                            title="Trước"
+                            size="sm"
+                            variant="outline"
+                            disabled={safePhotoPage <= 1}
+                            onPress={() => setPhotoPage(safePhotoPage - 1)}
+                          />
+                          <Button
+                            title="Sau"
+                            size="sm"
+                            variant="outline"
+                            disabled={safePhotoPage >= photoTotalPages}
+                            onPress={() => setPhotoPage(safePhotoPage + 1)}
+                          />
+                        </View>
+                      </View>
                     )}
                   </>
                 )}

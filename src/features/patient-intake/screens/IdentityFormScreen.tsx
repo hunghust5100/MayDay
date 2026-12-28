@@ -154,14 +154,9 @@ function IdentityFormBody({ profile }: { profile: PatientProfile }) {
       }
     >
       <View className="gap-4 pb-6 pt-2">
-        <View className="gap-1">
-          <Text variant="h1" className="text-[22px] leading-[30px]">
-            Thông tin định danh bệnh nhân
-          </Text>
-          <Text tone="muted" className="text-[15px]">
-            Kiểm tra thông tin trước khi chuyển sang bước 2 để mô tả tổn thương.
-          </Text>
-        </View>
+        <Text variant="h1" className="text-[22px] leading-[30px]">
+          Thông tin hành chính
+        </Text>
 
         <Card padding="lg" className="gap-4">
           {draft.identity.visitMode === 'with_his' || draft.identity.hisPatientCode ? (

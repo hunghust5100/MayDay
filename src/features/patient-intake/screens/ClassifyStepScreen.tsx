@@ -1,7 +1,6 @@
-import { classificationSteps } from '../utils/intakeSteps';
 import { useRouter } from 'expo-router';
 import { Camera } from 'lucide-react-native';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { ImagePickerField } from '@/shared/form';
@@ -13,31 +12,41 @@ import { LesionTypeIllustration } from '../components/LesionTypeIllustration';
 import { SelectableOptionCard } from '../components/SelectableOptionCard';
 import { StepProgressHeader } from '../components/StepProgressHeader';
 import { ClassifyStepWebView } from '../components/web/ClassifyStepWebView';
+import {
+  getOptionText,
+  getQuestionText,
+  MAN_TEMPLATE_CODE,
+  useIntakeTemplate,
+} from '../hooks/useIntakeTemplate';
 import { usePatientIntake } from '../store/PatientIntakeContext';
 import type { LesionKind, WhealDurationChoice } from '../types';
+import { classificationSteps } from '../utils/intakeSteps';
 
-const LESION_CHOICES: { value: LesionKind; title: string; description: string }[] = [
+const LESION_OPTION_MAP: { value: LesionKind; templateValue: string; fallbackTitle: string; description: string }[] = [
   {
     value: 'wheal',
-    title: 'Mày đay',
+    templateValue: 'san_phu',
+    fallbackTitle: 'Mày đay',
     description: 'Sẩn đỏ, gồ lên bề mặt da, rất ngứa',
   },
   {
     value: 'angioedema',
-    title: 'Phù mạch',
+    templateValue: 'phu_mach',
+    fallbackTitle: 'Phù mạch',
     description: 'Sưng nề sâu ở môi, mắt, mặt, tay chân, ít ngứa hơn',
   },
   {
     value: 'both',
-    title: 'Cả hai',
+    templateValue: 'ca_hai',
+    fallbackTitle: 'Cả hai',
     description: 'Vừa nổi sẩn ngứa, vừa có vùng sưng nề',
   },
 ];
 
-const DURATION_CHOICES: { value: WhealDurationChoice; label: string }[] = [
-  { value: 'lt_1h', label: 'Dưới 1 giờ' },
-  { value: '1_24h', label: '1 – 24 giờ' },
-  { value: 'gt_24h', label: 'Trên 24 giờ' },
+const DURATION_OPTION_MAP: { value: WhealDurationChoice; templateValue: string; fallbackLabel: string }[] = [
+  { value: 'lt_1h', templateValue: 'duoi_1h', fallbackLabel: 'Dưới 1 giờ' },
+  { value: '1_24h', templateValue: '1_24h', fallbackLabel: '1 – 24 giờ' },
+  { value: 'gt_24h', templateValue: 'tren_24h', fallbackLabel: 'Trên 24 giờ' },
 ];
 
 /** Bước 2/4 (Slide 5): Phân biệt loại tổn thương, tải ảnh dùng chung và ngưỡng 6 tuần. */
@@ -46,6 +55,33 @@ export function ClassifyStepScreen() {
   const { isDesktopWeb } = useLayoutMode();
   const { draft, lastSavedAt, patchRisk, patchClassify, patchChronic, setLastRoute } = usePatientIntake();
   const [subStep, setSubStep] = useState<1 | 2 | 3>(1);
+  const templateQuery = useIntakeTemplate(MAN_TEMPLATE_CODE);
+  const manTemplate = templateQuery.data;
+
+  const lesionChoices = useMemo(
+    () =>
+      LESION_OPTION_MAP.map((item) => ({
+        value: item.value,
+        title: getOptionText(manTemplate, 'MAN_S2_LOAI_TON_THUONG', item.templateValue, item.fallbackTitle),
+        description: item.description,
+      })),
+    [manTemplate],
+  );
+
+  const durationChoices = useMemo(
+    () =>
+      DURATION_OPTION_MAP.map((item) => ({
+        value: item.value,
+        label: getOptionText(manTemplate, 'MAN_S2_THOI_GIAN_TON_TAI', item.templateValue, item.fallbackLabel),
+      })),
+    [manTemplate],
+  );
+
+  const durationQuestionTitle = getQuestionText(
+    manTemplate,
+    'MAN_S2_THOI_GIAN_TON_TAI',
+    'Mỗi nốt sẩn phù đơn lẻ thường biến mất trong bao lâu?',
+  );
 
   const { lesionKind, photos, over6Weeks, whealDuration, branch } = draft.classify;
 
@@ -98,8 +134,8 @@ export function ClassifyStepScreen() {
     return (
       <ClassifyStepWebView
         subStep={subStep}
-        lesionChoices={LESION_CHOICES}
-        durationChoices={DURATION_CHOICES}
+        lesionChoices={lesionChoices}
+        durationChoices={durationChoices}
         lesionKind={lesionKind}
         photos={photos}
         over6Weeks={over6Weeks}
@@ -149,7 +185,7 @@ export function ClassifyStepScreen() {
           </View>
 
           <View className="gap-3">
-            {LESION_CHOICES.map((item) => (
+            {lesionChoices.map((item) => (
               <SelectableOptionCard
                 key={item.value}
                 mode="single"
@@ -246,9 +282,9 @@ export function ClassifyStepScreen() {
 
           <View className="gap-2.5">
             <Text variant="h3" className="text-[18px] leading-[25px]">
-              Mỗi nốt sẩn phù đơn lẻ thường biến mất trong bao lâu?
+              {durationQuestionTitle}
             </Text>
-            {DURATION_CHOICES.map((d) => (
+            {durationChoices.map((d) => (
               <SelectableOptionCard
                 key={d.value}
                 mode="single"

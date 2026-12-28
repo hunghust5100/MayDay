@@ -124,7 +124,6 @@ export function Aas7WebView({
               { label: 'Nhật ký AAS7' },
             ]}
             title="Nhật ký AAS7 (Phù mạch)"
-            subtitle="Ghi nhận các đợt sưng phù trong 24 giờ qua và theo dõi mức độ ảnh hưởng trong 7 ngày liên tiếp."
             badge={
               isLoading
                 ? <WebStatusPill label="Đang tải..." tone="neutral" size="md" />

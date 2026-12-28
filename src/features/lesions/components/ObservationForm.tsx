@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useWatch } from 'react-hook-form';
+import { useFormState, useWatch } from 'react-hook-form';
 import { View } from 'react-native';
 import { CheckboxGroup, FormField, NumberField, SelectField, TextField, useZodForm } from '@/shared/form';
 import { Button, toast } from '@/shared/ui';
@@ -67,10 +67,11 @@ export function ObservationForm({
     },
   });
   const { control } = form;
+  const { isDirty } = useFormState({ control });
   const bodyPart = useWatch({ control, name: 'body_part' });
   useEffect(() => {
-    onDirtyChange?.(form.formState.isDirty);
-  }, [form.formState.isDirty, onDirtyChange]);
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
   return (
     <View className="gap-4">
       {mode === 'episode' ? (

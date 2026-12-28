@@ -205,13 +205,6 @@ export function RiskAndAllergenWebView({
             ? 'Yếu tố nào bạn nghi ngờ gây ra đợt này?'
             : 'Kết quả đánh giá nguy cơ ban đầu'
       }
-      subtitle={
-        subStep === 1
-          ? 'Đối chiếu tổn thương qua các mốc thời gian giúp nhận diện sớm diễn biến nặng lên nhanh.'
-          : subStep === 2
-            ? 'Thông tin ở bước này sẽ được điền sẵn sang mục Tiền sử bản thân ở Nhánh A/B để bạn không phải nhập lại.'
-            : 'Kiểm tra kết quả từ các câu trả lời của bạn.'
-      }
       stepLabel={stepMeta.label}
       progress={stepMeta.progress}
       steps={wizardSteps}

@@ -29,7 +29,9 @@ const toBool = (v: unknown): boolean | undefined => (v === undefined ? undefined
 function normalizeOption(raw: QuestionOption): QuestionOption {
   return {
     ...raw,
+    has_text_input: toFlag(raw.has_text_input),
     trigger_image_upload: toFlag(raw.trigger_image_upload),
+    image_upload_label: raw.image_upload_label ?? null,
   };
 }
 

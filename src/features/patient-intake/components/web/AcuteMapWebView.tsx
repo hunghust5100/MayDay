@@ -55,7 +55,6 @@ export function AcuteMapWebView({
         { label: 'Bản đồ Nhánh A (9 phần)' },
       ]}
       title="Bản đồ 9 phần khai báo mày đay cấp"
-      subtitle="Bạn có thể dừng giữa chừng, hệ thống tự động lưu lại tiến độ để tiếp tục bất cứ lúc nào."
       stepLabel="BỆNH ÁN MÀY ĐAY CẤP"
       refTag={`${doneSet.size}/${sections.length} phần`}
       progress={progress}

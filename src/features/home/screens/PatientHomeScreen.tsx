@@ -17,7 +17,7 @@ import { useSession } from '@/core/auth';
 import { useExamsList } from '@/features/exams';
 import { useRecords } from '@/features/medical-records';
 import { INTAKE_START, usePatientIntake } from '@/features/patient-intake';
-import { useLayoutMode } from '@/shared/hooks';
+import { useLayoutMode, useLazyTabEnabled } from '@/shared/hooks';
 import {
   Badge,
   Button,
@@ -46,10 +46,15 @@ function daysRemaining(dateStr: string | null | undefined): number | null {
 /** Trang chủ bệnh nhân — lối vào các chức năng Mobile. */
 export function PatientHomeScreen() {
   const { isDesktopWeb } = useLayoutMode();
+  const lazyEnabled = useLazyTabEnabled();
   const router = useRouter();
   const auth = useSession();
   const user = auth.status === 'signedIn' ? auth.user : null;
-  const records = useRecords({}, user ? (user.person_id ?? user.user_id) : undefined, Boolean(user));
+  const records = useRecords(
+    {},
+    user ? (user.person_id ?? user.user_id) : undefined,
+    Boolean(user) && lazyEnabled,
+  );
   const latest = records.items[0];
   const examsQuery = useExamsList(latest?.medical_record_id ?? 0);
   const { draft, hasResumeDraft, resetDraft } = usePatientIntake();

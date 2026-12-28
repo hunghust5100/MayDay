@@ -79,6 +79,10 @@ export type AcuteBranchData = {
   treatmentDetails: string;
   selfHistoryConfirmed: boolean;
   selfHistoryNotes: string;
+  a8PreviousCount?: string;
+  a8FirstAge?: string;
+  a8LastEpisodeAgo?: string;
+  a8AvgDuration?: string;
   familyHistoryHas: YesNoUnknown | null;
   familyHistoryDetail: string;
 };
@@ -88,7 +92,7 @@ export type WhealMorphologyCard = {
   shape: string;
   size: 'le_5mm' | 'gt_5mm' | null;
   duration: string;
-  commonTimes: ('morning' | 'afternoon' | 'night')[];
+  commonTimes: string[];
 };
 
 export type DrugHistoryCard = {
@@ -144,6 +148,7 @@ export type ChronicBranchData = {
   b5Course: 'continuous' | 'intermittent' | null;
   b5Hospitalized: YesNoUnknown | null;
   b5HospitalizedCount: string;
+  b5LastEpisodeAgo?: string;
   b5Notes: string;
   b6TreatedBefore: YesNoUnknown | null;
   b6Drugs: DrugHistoryCard[];

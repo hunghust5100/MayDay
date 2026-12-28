@@ -25,7 +25,7 @@ export function IdentifyStepScreen() {
   const handleContinue = () => {
     if (!canContinue) return;
     if (mode !== 'returning') {
-      patchIdentity({ hisPatientCode: mode === 'with_his' ? draft.identity.hisPatientCode.trim() : '' });
+      patchIdentity({ hisPatientCode: draft.identity.hisPatientCode.trim() });
       router.push('/(auth)/signup');
     } else {
       router.push('/(auth)/login');
@@ -44,17 +44,15 @@ export function IdentifyStepScreen() {
 
   return (
     <Screen
-      header={<AppHeader title="Tài khoản" onBack={handleBack} />}
+      header={<AppHeader title="Bước 1/4 · Định danh" onBack={handleBack} />}
       footer={
         <Button title="Tiếp tục" fullWidth disabled={!canContinue} onPress={handleContinue} />
       }
     >
       <View className="gap-4 pb-6 pt-2">
-        <View className="gap-1.5">
-          <Text variant="h1" className="text-[24px] leading-[32px]">
-            Bạn đã có tài khoản chưa?
-          </Text>
-        </View>
+        <Text variant="h1" className="text-[23px] leading-[31px]">
+          Bạn đã từng khám tại viện chưa?
+        </Text>
         <AccountOptions />
       </View>
     </Screen>

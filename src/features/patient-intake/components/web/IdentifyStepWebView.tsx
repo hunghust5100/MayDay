@@ -180,7 +180,7 @@ export function IdentifyStepWebView({
                 <View className="flex-row items-center justify-between gap-2">
                   <View className="rounded-full bg-primary-soft px-3 py-1">
                     <Text variant="tiny" weight="semibold" tone="primary">
-                      Tài khoản
+                      Bước 1/4 · Định danh
                     </Text>
                   </View>
                   <Pressable
@@ -198,7 +198,7 @@ export function IdentifyStepWebView({
 
                 <View className="gap-1.5 pt-1">
                   <Text variant="h1" accessibilityRole="header" className="text-[26px] leading-[34px]">
-                    Bạn đã có tài khoản chưa?
+                    Bạn đã từng khám tại viện chưa?
                   </Text>
                 </View>
               </View>

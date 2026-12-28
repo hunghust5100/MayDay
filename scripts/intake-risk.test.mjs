@@ -8,6 +8,7 @@ import {
   buildAcuteTemplateAnswers,
   chronicSubgroupToPrimaryDiagnosis,
 } from '../src/features/patient-intake/rules/acuteTemplateAnswers.ts';
+import { buildChronicTemplateAnswers } from '../src/features/patient-intake/rules/chronicTemplateAnswers.ts';
 import { latestLesionPhoto } from '../src/features/patient-intake/rules/lesionPhotos.ts';
 import { questionVisible } from '../src/shared/utils/clinical-form.ts';
 
@@ -184,4 +185,160 @@ test('buildAcuteTemplateAnswers maps CAP_TU_KHAI option IDs and chronic subgroup
   assert.equal(chronicSubgroupToPrimaryDiagnosis('cindu'), 'CIndU');
   assert.equal(chronicSubgroupToPrimaryDiagnosis('csu_cindu'), 'CSU + CIndU');
   assert.equal(chronicSubgroupToPrimaryDiagnosis('angioedema_only'), 'Phu mach don thuan');
+});
+
+test('questionVisible supports { in } format and buildChronicTemplateAnswers maps MAN_TU_KHAI sections B.1–B.8 & S', () => {
+  const b2 = {
+    question_id: 'MAN_B2_BIEU_HIEN',
+    type_question: 'radio',
+    question_text: 'Biểu hiện',
+    order: 2,
+    is_required: 0,
+    options: [
+      { id: 101, option_value: 'san_phu', option_text: 'Chỉ nổi sẩn phù', order: 1 },
+      { id: 102, option_value: 'phu_mach', option_text: 'Chỉ phù mạch', order: 2 },
+      { id: 103, option_value: 'ca_hai', option_text: 'Cả hai', order: 3 },
+    ],
+  };
+  const b3 = {
+    question_id: 'MAN_B3_HIEN_TAI',
+    type_question: 'radio',
+    question_text: 'Đang nổi sẩn phù?',
+    order: 1,
+    is_required: 0,
+    parent_question_id: 'MAN_B2_BIEU_HIEN',
+    show_if_answer: { in: ['san_phu', 'ca_hai'] },
+    options: [
+      { id: 104, option_value: 'co', option_text: 'Có', order: 1 },
+      { id: 105, option_value: 'khong', option_text: 'Không', order: 2 },
+    ],
+  };
+  assert.equal(questionVisible(b3, { MAN_B2_BIEU_HIEN: 'ca_hai' }, [b2, b3]), true);
+  assert.equal(questionVisible(b3, { MAN_B2_BIEU_HIEN: 'phu_mach' }, [b2, b3]), false);
+
+  const template = {
+    sections: [
+      {
+        questions: [
+          { question_id: 'MAN_B1_TUYEN_TRUOC' },
+          { question_id: 'MAN_B2_SO_TUAN' },
+          b2,
+          b3,
+          {
+            question_id: 'MAN_B3_HOAN_CANH',
+            options: [
+              { id: 110, option_value: 'ngau_nhien', option_text: 'Ngẫu nhiên, không rõ nguyên nhân' },
+              { id: 111, option_value: 'lanh', option_text: 'Tiếp xúc lạnh' },
+            ],
+          },
+          {
+            question_id: 'MAN_B3_DANG_KT',
+            options: [{ id: 112, option_value: 'vong', option_text: 'Hình vòng (bờ rõ)' }],
+          },
+          {
+            question_id: 'MAN_B4_VI_TRI',
+            options: [{ id: 120, option_value: 'moi', option_text: 'Môi' }],
+          },
+          {
+            question_id: 'MAN_B7_DI_UNG',
+            options: [
+              { id: 130, option_value: 'co', option_text: 'Có (ghi rõ)' },
+              { id: 131, option_value: 'khong', option_text: 'Không' },
+            ],
+          },
+          {
+            question_id: 'MAN_S2_LOAI_TON_THUONG',
+            options: [{ id: 140, option_value: 'ca_hai', option_text: 'Cả hai' }],
+          },
+          {
+            question_id: 'MAN_S3_BENH_NEN',
+            options: [{ id: 141, option_value: 'hen', option_text: 'Hen phế quản' }],
+          },
+        ],
+      },
+    ],
+  };
+
+  const draft = {
+    classify: { lesionKind: 'both', photos: [], over6Weeks: true, whealDuration: '1_24h', branch: 'MAN' },
+    risk: {
+      ...empty,
+      photoTrend: 'same',
+      hasAllergyHistory: 'yes',
+      foodAllergyDetail: 'Tôm biển',
+      comorbidities: ['asthma'],
+    },
+    chronic: {
+      b1PrevDiagnosis: 'Mày đay mạn tính',
+      b1ClinicInitialDiagnosis: '',
+      b2DurationWeeks: 14,
+      b2Manifestation: 'both',
+      b2FirstAppeared: 'wheal',
+      b3CurrentWheal: 'yes',
+      b3ReuseStep2Photo: true,
+      b3NewPhotos: [],
+      b3LocationType: 'generalized',
+      b3LocationDetail: '',
+      b3Triggers: ['ngau_nhien', 'Tiếp xúc lạnh'],
+      b3TriggerOther: '',
+      b3TriggerSpecificObject: '',
+      b3MoreFrequent: 'equal',
+      b3CardsNoMed: [{ id: '1', shape: 'vong', size: 'le_5mm', duration: '2_6h', commonTimes: ['sang'] }],
+      b3CardsWithMed: [],
+      b3AggravatingFactors: [],
+      b4Contexts: [],
+      b4OtherContext: '',
+      b4Locations: ['Môi'],
+      b4Side: 'bilateral',
+      b4TotalEpisodes: 6,
+      b4HospitalEpisodes: 1,
+      b4DurationNoMed: null,
+      b4DurationWithMed: null,
+      b4DurationOrderNote: '',
+      b4RecentWeekAngioedema: 'yes',
+      b5HadPreviousEpisodes: 'yes',
+      b5AgeAtOnset: 28,
+      b5PreviousCount: 3,
+      b5Course: 'intermittent',
+      b5Hospitalized: 'no',
+      b5HospitalizedCount: '',
+      b5LastEpisodeAgo: '6 tháng',
+      b5Notes: '',
+      b6TreatedBefore: 'no',
+      b6Drugs: [],
+      b7Atopic: 'yes',
+      b7Thyroid: 'no',
+      b7Autoimmune: 'no',
+      b7Allergy: 'yes',
+      b7AllergyDetail: 'Tôm biển',
+      b7Anaphylaxis: 'no',
+      b7AnaphylaxisDetail: '',
+      b7ChronicInfection: 'no',
+      b7OtherDisease: 'no',
+      b7OtherDiseaseDetail: '',
+      b8FamilyHas: 'no',
+      b8FamilyMembers: [],
+    },
+  };
+
+  const answers = buildChronicTemplateAnswers(template, draft);
+  assert.equal(answers.find((a) => a.question_id === 'MAN_B1_TUYEN_TRUOC')?.answer_text, 'Mày đay mạn tính');
+  assert.equal(answers.find((a) => a.question_id === 'MAN_B2_SO_TUAN')?.answer_text, '14');
+  assert.equal(answers.find((a) => a.question_id === 'MAN_B2_BIEU_HIEN')?.question_option_id, 103);
+  assert.equal(answers.find((a) => a.question_id === 'MAN_B3_HIEN_TAI')?.question_option_id, 104);
+  assert.deepEqual(answers.find((a) => a.question_id === 'MAN_B3_HOAN_CANH')?.answer_value, {
+    value: ['ngau_nhien', 'lanh'],
+  });
+  assert.deepEqual(answers.find((a) => a.question_id === 'MAN_B3_DANG_KT')?.answer_value, {
+    value: ['vong'],
+  });
+  assert.deepEqual(answers.find((a) => a.question_id === 'MAN_B4_VI_TRI')?.answer_value, {
+    value: ['moi'],
+  });
+  assert.equal(answers.find((a) => a.question_id === 'MAN_B7_DI_UNG')?.question_option_id, 130);
+  assert.equal(answers.find((a) => a.question_id === 'MAN_B7_DI_UNG')?.answer_text, 'Tôm biển');
+  assert.equal(answers.find((a) => a.question_id === 'MAN_S2_LOAI_TON_THUONG')?.question_option_id, 140);
+  assert.deepEqual(answers.find((a) => a.question_id === 'MAN_S3_BENH_NEN')?.answer_value, {
+    value: ['hen'],
+  });
 });

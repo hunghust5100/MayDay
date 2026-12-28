@@ -82,6 +82,10 @@ export function createInitialDraft(): PatientIntakeDraft {
       treatmentDetails: '',
       selfHistoryConfirmed: false,
       selfHistoryNotes: '',
+      a8PreviousCount: '',
+      a8FirstAge: '',
+      a8LastEpisodeAgo: '',
+      a8AvgDuration: '',
       familyHistoryHas: null,
       familyHistoryDetail: '',
     },
@@ -125,6 +129,7 @@ export function createInitialDraft(): PatientIntakeDraft {
       b5Course: null,
       b5Hospitalized: null,
       b5HospitalizedCount: '',
+      b5LastEpisodeAgo: '',
       b5Notes: '',
       b6TreatedBefore: null,
       b6Drugs: [

@@ -6,7 +6,7 @@ export type TemplateLike = {
   sections: readonly {
     questions: readonly {
       question_id: string;
-      options?: readonly { id?: string | number; option_value: string }[];
+      options?: readonly { id?: string | number; option_value: string; option_text?: string }[];
     }[];
   }[];
 };
@@ -63,11 +63,50 @@ function optionIdFor(question: TemplateQuestionLike | undefined, optionValue: st
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
-function filterValidOptionValues(question: TemplateQuestionLike | undefined, values: string[]): string[] {
-  const unique = Array.from(new Set(values.filter(Boolean)));
-  if (!question?.options?.length) return unique;
-  const allowed = new Set(question.options.map((o) => o.option_value));
-  return unique.filter((v) => allowed.has(v));
+function normalizeStr(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd');
+}
+
+function resolveOptionValuesFromTemplate(
+  question: TemplateQuestionLike | undefined,
+  rawItems: readonly string[],
+  legacyFallback?: (items: readonly string[]) => string[],
+): string[] {
+  if (!question) return [];
+  const opts = question.options ?? [];
+  const allowed = new Set(opts.map((o) => o.option_value));
+  const out: string[] = [];
+
+  for (const item of rawItems) {
+    const trimmed = item.trim();
+    if (!trimmed) continue;
+    if (allowed.has(trimmed)) {
+      out.push(trimmed);
+      continue;
+    }
+    const norm = normalizeStr(trimmed);
+    const byText = opts.find((o) => o.option_text && normalizeStr(o.option_text) === norm);
+    if (byText) {
+      out.push(byText.option_value);
+    }
+  }
+
+  if (legacyFallback) {
+    for (const v of legacyFallback(rawItems)) {
+      if (!opts.length || allowed.has(v)) out.push(v);
+    }
+  }
+
+  const unique = Array.from(new Set(out));
+  if (unique.length > 1 && unique.includes('khong_co')) {
+    return unique.filter((v) => v !== 'khong_co');
+  }
+  return unique;
 }
 
 function formatTiming(entry: TimingEntry | undefined): string {
@@ -83,7 +122,7 @@ function includesAny(items: readonly string[], needles: readonly string[]): bool
   return needles.some((n) => lower.some((item) => item.includes(n)));
 }
 
-function mapSkinSymptoms(items: readonly string[]): string[] {
+function mapSkinSymptomsLegacy(items: readonly string[]): string[] {
   const out: string[] = [];
   if (includesAny(items, ['phù mạch'])) out.push('phu_mach');
   if (includesAny(items, ['sẩn phù'])) out.push('san_phu_lan_rong');
@@ -92,7 +131,7 @@ function mapSkinSymptoms(items: readonly string[]): string[] {
   return out;
 }
 
-function mapSkinHistory(items: readonly string[], comorbidities: readonly string[]): string[] {
+function mapSkinHistoryLegacy(items: readonly string[], comorbidities: readonly string[]): string[] {
   const out: string[] = [];
   if (includesAny(items, ['mày đay mạn', 'mày đay cũ'])) out.push('may_day_man_tinh');
   if (includesAny(items, ['phù mạch tái diễn'])) out.push('phu_mach_tai_dien');
@@ -106,7 +145,7 @@ function mapSkinHistory(items: readonly string[], comorbidities: readonly string
   return out;
 }
 
-function mapRespSymptoms(items: readonly string[]): string[] {
+function mapRespSymptomsLegacy(items: readonly string[]): string[] {
   const out: string[] = [];
   if (includesAny(items, ['rít thanh quản'])) out.push('tieng_rit_thanh_quan');
   if (includesAny(items, ['khó thở'])) out.push('kho_tho');
@@ -116,7 +155,7 @@ function mapRespSymptoms(items: readonly string[]): string[] {
   return out;
 }
 
-function mapRespHistory(items: readonly string[], comorbidities: readonly string[]): string[] {
+function mapRespHistoryLegacy(items: readonly string[], comorbidities: readonly string[]): string[] {
   const out: string[] = [];
   if (includesAny(items, ['hen']) || comorbidities.includes('asthma')) out.push('hen_phe_quan');
   if (includesAny(items, ['copd', 'phổi tắc nghẽn']) || comorbidities.includes('copd')) out.push('copd');
@@ -128,7 +167,7 @@ function mapRespHistory(items: readonly string[], comorbidities: readonly string
   return out;
 }
 
-function mapCardioSymptoms(items: readonly string[]): string[] {
+function mapCardioSymptomsLegacy(items: readonly string[]): string[] {
   const out: string[] = [];
   if (includesAny(items, ['ngất'])) out.push('ngat');
   if (includesAny(items, ['chóng mặt', 'xây xẩm'])) out.push('chong_mat');
@@ -136,7 +175,7 @@ function mapCardioSymptoms(items: readonly string[]): string[] {
   return out;
 }
 
-function mapGiSymptoms(items: readonly string[]): string[] {
+function mapGiSymptomsLegacy(items: readonly string[]): string[] {
   const out: string[] = [];
   if (includesAny(items, ['nôn'])) out.push('non');
   if (includesAny(items, ['đau bụng quặn'])) out.push('dau_bung_quan_that');
@@ -180,15 +219,20 @@ export function buildAcuteTemplateAnswers(
     });
   };
 
-  const pushCheckbox = (questionId: string, values: string[]) => {
+  const pushCheckbox = (
+    questionId: string,
+    rawValues: readonly string[],
+    legacyMapper?: (items: readonly string[]) => string[],
+    answerText?: string | null,
+  ) => {
     const q = findQuestion(template, questionId);
     if (!q) return;
-    const valid = filterValidOptionValues(q, values);
+    const valid = resolveOptionValuesFromTemplate(q, rawValues, legacyMapper);
     if (!valid.length) return;
     answers.push({
       question_id: questionId,
       question_option_id: null,
-      answer_text: null,
+      answer_text: answerText?.trim() || null,
       answer_value: { value: valid },
     });
   };
@@ -198,8 +242,12 @@ export function buildAcuteTemplateAnswers(
   pushText('CAP_A1_THOI_GIAN', onsetText);
 
   // A.2 Da
-  pushCheckbox('CAP_A2_TRIEU_CHUNG', mapSkinSymptoms(acute.skin.symptoms));
-  pushCheckbox('CAP_A2_TIEN_SU', mapSkinHistory(acute.skin.history, risk.comorbidities));
+  pushCheckbox('CAP_A2_TRIEU_CHUNG', acute.skin.symptoms, mapSkinSymptomsLegacy);
+  pushCheckbox(
+    'CAP_A2_TIEN_SU',
+    acute.skin.history,
+    (items) => mapSkinHistoryLegacy(items, risk.comorbidities),
+  );
   pushRadio('CAP_A2_SO_VOI_THUONG_NGAY', acute.skin.vsUsual ? VS_USUAL_MAP[acute.skin.vsUsual] : null);
   if (classify.photos.length > 0 && findQuestion(template, 'CAP_A2_ANH')) {
     answers.push({
@@ -211,17 +259,23 @@ export function buildAcuteTemplateAnswers(
   }
 
   // A.3 Hô hấp
-  pushCheckbox('CAP_A3_TRIEU_CHUNG', mapRespSymptoms(acute.respiratory.symptoms));
-  pushCheckbox('CAP_A3_TIEN_SU', mapRespHistory(acute.respiratory.history, risk.comorbidities));
+  pushCheckbox('CAP_A3_TRIEU_CHUNG', acute.respiratory.symptoms, mapRespSymptomsLegacy);
+  pushCheckbox(
+    'CAP_A3_TIEN_SU',
+    acute.respiratory.history,
+    (items) => mapRespHistoryLegacy(items, risk.comorbidities),
+    acute.respiratory.historyOther,
+  );
   pushRadio(
     'CAP_A3_SO_VOI_THUONG_NGAY',
     acute.respiratory.vsUsual ? VS_USUAL_MAP[acute.respiratory.vsUsual] : null,
   );
 
   // A.4 Tuần hoàn
-  pushCheckbox('CAP_A4_TRIEU_CHUNG', mapCardioSymptoms(acute.cardiovascular.symptoms));
+  pushCheckbox('CAP_A4_TRIEU_CHUNG', acute.cardiovascular.symptoms, mapCardioSymptomsLegacy);
   const cardioHist = [
     ...acute.cardiovascular.history,
+    ...(acute.cardiovascular.historyOther?.trim() ? [acute.cardiovascular.historyOther.trim()] : []),
     ...(risk.comorbidities.includes('cardiovascular') ? ['Bệnh tim mạch'] : []),
     ...(risk.comorbidities.includes('recurrent_syncope') ? ['Ngất tái diễn'] : []),
   ];
@@ -232,7 +286,12 @@ export function buildAcuteTemplateAnswers(
   );
 
   // A.5 Tiêu hóa
-  pushCheckbox('CAP_A5_TRIEU_CHUNG', mapGiSymptoms(acute.gastrointestinal.symptoms));
+  pushCheckbox(
+    'CAP_A5_TRIEU_CHUNG',
+    acute.gastrointestinal.symptoms,
+    mapGiSymptomsLegacy,
+    acute.gastrointestinal.historyOther,
+  );
   pushText('CAP_A5_TIEN_SU', acute.gastrointestinal.history.join(', '));
   pushRadio(
     'CAP_A5_SO_VOI_THUONG_NGAY',
@@ -253,8 +312,15 @@ export function buildAcuteTemplateAnswers(
     }
   }
 
-  // A.8 Tiền sử bản thân / dị ứng / phản vệ (ghi chú tổng hợp để bác sĩ xem trực tiếp trên phiếu)
+  // A.8 Tiền sử bản thân (4 câu hỏi riêng theo CAP_TU_KHAI + tổng hợp Bước 3 nếu chưa nhập thời gian kéo dài)
+  pushText('CAP_A8_SO_LAN', acute.a8PreviousCount);
+  pushText('CAP_A8_TUOI_LAN_DAU', acute.a8FirstAge);
+  pushText('CAP_A8_DOT_GAN_NHAT', acute.a8LastEpisodeAgo);
+
   const historySummaryParts: string[] = [];
+  if (acute.a8AvgDuration?.trim()) {
+    historySummaryParts.push(acute.a8AvgDuration.trim());
+  }
   if (risk.hasAllergyHistory === 'yes') {
     const details = [risk.foodAllergyDetail, risk.medicationAllergyDetail, risk.allergyHistoryDetail]
       .filter((x) => Boolean(x?.trim()))

@@ -1,11 +1,16 @@
 import { useRouter } from 'expo-router';
-import { Activity } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { Activity, Bell } from 'lucide-react-native';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
 import { useSession } from '@/core/auth';
+import {
+  getDiaryReminderSettings,
+  setDailyDiaryReminder,
+} from '@/core/notifications';
 import { SevenDayDiaryStrip, type DiaryDayItem } from '@/features/patient-intake';
+import { SwitchField } from '@/shared/form';
 import { useLayoutMode } from '@/shared/hooks';
 import {
   AppHeader,
@@ -13,6 +18,7 @@ import {
   Button,
   Card,
   ErrorState,
+  Icon,
   Screen,
   Spinner,
   StatCard,
@@ -44,6 +50,13 @@ export type Aas7DayEntry = {
 };
 
 const TIME_SLOTS = ['0h – 8h', '8h – 16h', '16h – 0h'] as const;
+
+const REMINDER_TIMES = [
+  { hour: 20, minute: 0, label: '20:00' },
+  { hour: 20, minute: 30, label: '20:30' },
+  { hour: 21, minute: 0, label: '21:00' },
+  { hour: 21, minute: 30, label: '21:30' },
+] as const;
 
 const DISCOMFORT_OPTS = [
   { v: 0, l: 'Không' },
@@ -136,6 +149,39 @@ export function Aas7Screen() {
 
   const [selectedDateKey, setSelectedDateKey] = useState(todayKey);
   const [draftOverrides, setDraftOverrides] = useState<Record<string, Aas7DayEntry>>({});
+  const [reminderEnabled, setReminderEnabled] = useState(false);
+  const [reminderTime, setReminderTime] = useState({ hour: 20, minute: 30 });
+
+  useEffect(() => {
+    let active = true;
+    void getDiaryReminderSettings().then((s) => {
+      if (!active) return;
+      setReminderEnabled(s.enabled);
+      setReminderTime({ hour: s.hour, minute: s.minute });
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleReminderChange = async (
+    enabled: boolean,
+    hour = reminderTime.hour,
+    minute = reminderTime.minute,
+  ) => {
+    setReminderEnabled(enabled);
+    setReminderTime({ hour, minute });
+    const res = await setDailyDiaryReminder({ enabled, hour, minute });
+    if (enabled) {
+      toast.success(
+        res.scheduled
+          ? `Đã bật nhắc ghi nhật ký lúc ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')} mỗi tối.`
+          : 'Đã lưu khung giờ nhắc mỗi tối.',
+      );
+    } else {
+      toast.info('Đã tắt nhắc hằng tối.');
+    }
+  };
 
   const draft = draftOverrides[selectedDateKey] ?? entries[selectedDateKey] ?? blankEntry(selectedDateKey);
 
@@ -445,6 +491,41 @@ export function Aas7Screen() {
           tone="teal"
           footer={<Badge label={`Đã ghi ${recordedDays}/7 ngày`} tone="neutral" />}
         />
+
+        {/* Nhắc ghi nhật ký mỗi tối (Slide 16) */}
+        <Card padding="lg" className="gap-3">
+          <View className="flex-row items-center gap-2">
+            <Icon as={Bell} size={18} color="primary" />
+            <Text variant="h3">Nhắc chấm điểm mỗi tối</Text>
+          </View>
+          <SwitchField
+            label="Bật thông báo nhắc mỗi tối"
+            description="Nhắc ghi nhật ký UAS7 / AAS7 hằng ngày"
+            value={reminderEnabled}
+            onChange={(enabled) => void handleReminderChange(enabled)}
+          />
+          {reminderEnabled && (
+            <View className="flex-row gap-2">
+              {REMINDER_TIMES.map((t) => {
+                const active = reminderTime.hour === t.hour && reminderTime.minute === t.minute;
+                return (
+                  <Pressable
+                    key={t.label}
+                    onPress={() => void handleReminderChange(true, t.hour, t.minute)}
+                    className={cn(
+                      'min-h-[38px] flex-1 items-center justify-center rounded-input border-[1.5px]',
+                      active ? 'border-primary bg-primary-soft' : 'border-border bg-surface',
+                    )}
+                  >
+                    <Text variant="caption" weight="semibold" tone={active ? 'primary' : 'default'}>
+                      {t.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+        </Card>
       </View>
     </Screen>
   );

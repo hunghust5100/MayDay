@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { AlertTriangle, PhoneCall } from 'lucide-react-native';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
@@ -9,11 +9,13 @@ import { useSession } from '@/core/auth';
 import { DateField, TextField } from '@/shared/form';
 import { useLayoutMode } from '@/shared/hooks';
 import {
+  BottomSheet,
   Button,
   Card,
-  ContentModal,
+  ErrorState,
   Icon,
   Screen,
+  Spinner,
   Text,
   toast,
 } from '@/shared/ui';
@@ -25,48 +27,36 @@ import { StepProgressHeader } from '../components/StepProgressHeader';
 import { ThreeLevelComparePicker } from '../components/ThreeLevelComparePicker';
 import { TimingMatrixRow } from '../components/TimingMatrixRow';
 import { AcuteStepWebView } from '../components/web/AcuteStepWebView';
+import {
+  CAP_TEMPLATE_CODE,
+  findTemplateSectionByOrder,
+  getQuestionOptions,
+  getQuestionText,
+  useIntakeTemplate,
+} from '../hooks/useIntakeTemplate';
 import { usePatientIntake } from '../store/PatientIntakeContext';
 import type { OrganThreeTier, YesNoUnknown } from '../types';
 import { ACUTE_SECTIONS } from './AcuteMapScreen';
 
 const ONSET_CHIPS = ['Hôm nay', '2 ngày trước', '1 tuần', '2–3 tuần', '4–6 tuần'] as const;
 
-const SKIN_SYMPTOMS = [
-  'Sẩn phù lan rộng',
-  'Phù mạch (sưng nề)',
-  'Đỏ bừng da',
-  'Không có',
-];
-const SKIN_HISTORIES = ['Viêm da cơ địa', 'Mày đay cũ', 'Không có'];
+const COMORBIDITY_LABELS: Record<string, string> = {
+  asthma: 'Hen phế quản',
+  copd: 'COPD',
+  allergic_rhinitis: 'Viêm mũi dị ứng',
+  cardiovascular: 'Bệnh tim mạch',
+  recurrent_syncope: 'Ngất tái diễn',
+  mastocytosis: 'Rối loạn tế bào mast',
+  atopic_dermatitis: 'Viêm da cơ địa',
+};
 
-const RESPIRATORY_SYMPTOMS = [
-  { label: 'Thở khò khè', danger: true },
-  { label: 'Tiếng rít thanh quản', danger: true },
-  { label: 'Khó thở', danger: true },
-  { label: 'Nghẹn họng', danger: true },
-  { label: 'Không có', danger: false },
-];
-const RESPIRATORY_HISTORIES = ['Hen phế quản', 'Viêm mũi dị ứng', 'COPD', 'Không có'];
-
-const CARDIO_SYMPTOMS = [
-  { label: 'Chóng mặt, xây xẩm mặt mày', danger: true },
-  { label: 'Tức ngực / hồi hộp đánh trống ngực', danger: true },
-  { label: 'Ngất hoặc cảm giác sắp ngất', danger: true },
-  { label: 'Không có', danger: false },
-];
-const CARDIO_HISTORIES = ['Tăng huyết áp', 'Bệnh tim mạch', 'Ngất tái diễn', 'Không có'];
-
-const GI_SYMPTOMS = [
-  { label: 'Đau bụng quặn', danger: true },
-  { label: 'Nôn mửa liên tục', danger: true },
-  { label: 'Tiêu chảy / buồn nôn nhẹ', danger: false },
-  { label: 'Không có', danger: false },
-];
-const GI_HISTORIES = ['Viêm loét dạ dày', 'Bệnh tiêu hóa mạn', 'Không có'];
+function isNoneOption(label: string): boolean {
+  return label.trim().toLowerCase() === 'không có';
+}
 
 function toggleMultiWithNone(list: string[], item: string): string[] {
-  if (item === 'Không có') return ['Không có'];
-  const withoutNone = list.filter((x) => x !== 'Không có');
+  if (isNoneOption(item)) return [item];
+  const withoutNone = list.filter((x) => !isNoneOption(x));
   return withoutNone.includes(item)
     ? withoutNone.filter((x) => x !== item)
     : [...withoutNone, item];
@@ -77,21 +67,29 @@ function OrganThreeTierSection({
   symptoms,
   historyTitle,
   histories,
+  historyFreeTextLabel,
   value,
   onChange,
   onDangerSelected,
   dangerBannerText,
 }: {
   question: string;
-  symptoms: { label: string; danger?: boolean }[];
+  symptoms: { label: string; danger?: boolean; hasTextInput?: boolean }[];
   historyTitle: string;
-  histories: string[];
+  histories: { label: string; hasTextInput?: boolean }[];
+  historyFreeTextLabel?: string;
   value: OrganThreeTier;
   onChange: (next: OrganThreeTier) => void;
   onDangerSelected?: () => void;
   dangerBannerText?: string;
 }) {
   const hasDanger = symptoms.some((s) => s.danger && value.symptoms.includes(s.label));
+  const showSymptomExtra = symptoms.some(
+    (s) => s.hasTextInput && value.symptoms.includes(s.label),
+  );
+  const showHistoryOther = histories.some(
+    (h) => h.hasTextInput && value.history.includes(h.label),
+  );
 
   return (
     <View className="gap-5">
@@ -121,6 +119,14 @@ function OrganThreeTierSection({
             />
           );
         })}
+        {showSymptomExtra && (
+          <TextField
+            label="Ghi rõ thêm (số lần / mô tả)"
+            placeholder="Nhập chi tiết..."
+            value={value.historyOther ?? ''}
+            onChange={(historyOther) => onChange({ ...value, historyOther })}
+          />
+        )}
       </View>
 
       {hasDanger && dangerBannerText ? (
@@ -135,29 +141,54 @@ function OrganThreeTierSection({
         <Text weight="semibold" className="text-[15px]">
           {historyTitle}
         </Text>
-        <View className="flex-row flex-wrap gap-2">
-          {histories.map((h) => {
-            const active = value.history.includes(h);
-            return (
-              <Pressable
-                key={h}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: active }}
-                onPress={() =>
-                  onChange({ ...value, history: toggleMultiWithNone(value.history, h) })
-                }
-                className={cn(
-                  'min-h-[42px] items-center justify-center rounded-full border-[1.5px] px-3.5 py-2 active:opacity-80',
-                  active ? 'border-primary bg-primary-soft' : 'border-border bg-surface',
-                )}
-              >
-                <Text variant="caption" weight="semibold" tone={active ? 'primary' : 'default'}>
-                  {h}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        {histories.length > 0 ? (
+          <>
+            <View className="flex-row flex-wrap gap-2">
+              {histories.map((h) => {
+                const active = value.history.includes(h.label);
+                return (
+                  <Pressable
+                    key={h.label}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: active }}
+                    onPress={() =>
+                      onChange({ ...value, history: toggleMultiWithNone(value.history, h.label) })
+                    }
+                    className={cn(
+                      'min-h-[42px] items-center justify-center rounded-full border-[1.5px] px-3.5 py-2 active:opacity-80',
+                      active ? 'border-primary bg-primary-soft' : 'border-border bg-surface',
+                    )}
+                  >
+                    <Text variant="caption" weight="semibold" tone={active ? 'primary' : 'default'}>
+                      {h.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {showHistoryOther && (
+              <TextField
+                label="Ghi rõ bệnh nền khác"
+                placeholder="Nhập tên bệnh..."
+                value={value.historyOther ?? ''}
+                onChange={(historyOther) => onChange({ ...value, historyOther })}
+              />
+            )}
+          </>
+        ) : (
+          <TextField
+            label={historyFreeTextLabel ?? 'Ghi rõ nếu có (bỏ trống nếu không)'}
+            placeholder="Nhập tiền sử bệnh lý liên quan..."
+            multiline
+            value={value.history.join(', ')}
+            onChange={(text) =>
+              onChange({
+                ...value,
+                history: text.trim() ? [text] : [],
+              })
+            }
+          />
+        )}
       </View>
 
       <ThreeLevelComparePicker
@@ -168,40 +199,91 @@ function OrganThreeTierSection({
   );
 }
 
-const COMORBIDITY_LABELS: Record<string, string> = {
-  asthma: 'Hen phế quản',
-  copd: 'COPD',
-  allergic_rhinitis: 'Viêm mũi dị ứng',
-  cardiovascular: 'Bệnh tim mạch',
-  recurrent_syncope: 'Ngất tái diễn',
-  mastocytosis: 'Rối loạn tế bào mast',
-  atopic_dermatitis: 'Viêm da cơ địa',
-};
-
-/** Màn khai báo chi tiết từng phần A.1 – A.9 (Nhánh A). */
+/** Màn khai báo chi tiết từng phần A.1 – A.9 (Nhánh A) — tải động 100% câu hỏi & lựa chọn từ `CAP_TU_KHAI`. */
 export function AcuteStepScreen() {
   const router = useRouter();
   const { isDesktopWeb } = useLayoutMode();
   const { step } = useLocalSearchParams<{ step: string }>();
   const auth = useSession();
   const patientId = auth.status === 'signedIn' ? (auth.user.person_id ?? auth.user.user_id) : 0;
-  const { draft, lastSavedAt, patchAcute, setLastRoute, setCreatedRecordId, resetDraft } = usePatientIntake();
+  const { draft, lastSavedAt, patchAcute, setLastRoute, setCreatedRecordId, resetDraft } =
+    usePatientIntake();
   const [submitting, setSubmitting] = useState(false);
   const [redAlertPopup, setRedAlertPopup] = useState(false);
 
+  const templateQuery = useIntakeTemplate(CAP_TEMPLATE_CODE);
+  const tpl = templateQuery.data;
+
+  const sections = useMemo(
+    () =>
+      ACUTE_SECTIONS.map((sec) => ({
+        id: sec.id,
+        title: findTemplateSectionByOrder(tpl, sec.order)?.title ?? sec.title,
+      })),
+    [tpl],
+  );
+
   const index = Math.max(
     0,
-    ACUTE_SECTIONS.findIndex((s) => s.id === step),
+    sections.findIndex((s) => s.id === step),
   );
-  const current = ACUTE_SECTIONS[index] ?? ACUTE_SECTIONS[0];
-  const isLast = index === ACUTE_SECTIONS.length - 1;
+  const current = sections[index] ?? sections[0];
+  const isLast = index === sections.length - 1;
+
+  const skinSymptoms = useMemo(
+    () => getQuestionOptions(tpl, 'CAP_A2_TRIEU_CHUNG').map((o) => o.option_text),
+    [tpl],
+  );
+  const skinHistories = useMemo(
+    () =>
+      getQuestionOptions(tpl, 'CAP_A2_TIEN_SU').map((o) => ({
+        label: o.option_text,
+        hasTextInput: o.has_text_input === 1,
+      })),
+    [tpl],
+  );
+  const respiratorySymptoms = useMemo(
+    () =>
+      getQuestionOptions(tpl, 'CAP_A3_TRIEU_CHUNG').map((o) => ({
+        label: o.option_text,
+        danger: o.option_value !== 'khong_co',
+        hasTextInput: o.has_text_input === 1,
+      })),
+    [tpl],
+  );
+  const respiratoryHistories = useMemo(
+    () =>
+      getQuestionOptions(tpl, 'CAP_A3_TIEN_SU').map((o) => ({
+        label: o.option_text,
+        hasTextInput: o.has_text_input === 1,
+      })),
+    [tpl],
+  );
+  const cardioSymptoms = useMemo(
+    () =>
+      getQuestionOptions(tpl, 'CAP_A4_TRIEU_CHUNG').map((o) => ({
+        label: o.option_text,
+        danger: o.option_value !== 'khong_co',
+        hasTextInput: o.has_text_input === 1,
+      })),
+    [tpl],
+  );
+  const giSymptoms = useMemo(
+    () =>
+      getQuestionOptions(tpl, 'CAP_A5_TRIEU_CHUNG').map((o) => ({
+        label: o.option_text,
+        danger: o.option_value !== 'khong_co',
+        hasTextInput: o.has_text_input === 1,
+      })),
+    [tpl],
+  );
 
   const markCompletedAndNext = async () => {
     const nextDone = Array.from(new Set([...draft.acute.completedSteps, current.id]));
     patchAcute((prev) => ({ ...prev, completedSteps: nextDone }));
 
     if (!isLast) {
-      const nextStep = ACUTE_SECTIONS[index + 1];
+      const nextStep = sections[index + 1];
       const target = `/patient/intake/acute/${nextStep.id}`;
       setLastRoute(target);
       router.push(target as Href);
@@ -275,23 +357,66 @@ export function AcuteStepScreen() {
     router.replace(target as Href);
   };
 
+  if (templateQuery.isLoading && !tpl) {
+    return (
+      <Screen
+        header={
+          <StepProgressHeader
+            stepLabel={current.title}
+            progress={(index + 1) / sections.length}
+            onBack={() =>
+              router.canGoBack() ? router.back() : router.replace('/patient/intake/acute/map' as Href)
+            }
+          />
+        }
+        scroll={false}
+      >
+        <Spinner fill />
+      </Screen>
+    );
+  }
+
+  if (templateQuery.isError && !tpl) {
+    return (
+      <Screen
+        header={
+          <StepProgressHeader
+            stepLabel={current.title}
+            progress={(index + 1) / sections.length}
+            onBack={() =>
+              router.canGoBack() ? router.back() : router.replace('/patient/intake/acute/map' as Href)
+            }
+          />
+        }
+        scroll={false}
+      >
+        <ErrorState
+          fill
+          title="Chưa tải được mẫu phiếu mày đay cấp"
+          description={getErrorMessage(templateQuery.error)}
+          onRetry={() => void templateQuery.refetch()}
+        />
+      </Screen>
+    );
+  }
+
   if (isDesktopWeb) {
     return (
       <AcuteStepWebView
-        sections={ACUTE_SECTIONS}
+        sections={sections}
         current={current}
         stepIndex={index}
         isLast={isLast}
         draft={draft}
         onsetChips={ONSET_CHIPS}
-        skinSymptoms={SKIN_SYMPTOMS}
-        skinHistories={SKIN_HISTORIES}
-        respiratorySymptoms={RESPIRATORY_SYMPTOMS}
-        respiratoryHistories={RESPIRATORY_HISTORIES}
-        cardioSymptoms={CARDIO_SYMPTOMS}
-        cardioHistories={CARDIO_HISTORIES}
-        giSymptoms={GI_SYMPTOMS}
-        giHistories={GI_HISTORIES}
+        skinSymptoms={skinSymptoms}
+        skinHistories={skinHistories.map((h) => h.label)}
+        respiratorySymptoms={respiratorySymptoms}
+        respiratoryHistories={respiratoryHistories.map((h) => h.label)}
+        cardioSymptoms={cardioSymptoms}
+        cardioHistories={[]}
+        giSymptoms={giSymptoms}
+        giHistories={[]}
         comorbidityLabels={COMORBIDITY_LABELS}
         submitting={submitting}
         redAlertPopup={redAlertPopup}
@@ -319,9 +444,11 @@ export function AcuteStepScreen() {
       header={
         <StepProgressHeader
           stepLabel={current.title}
-          progress={(index + 1) / ACUTE_SECTIONS.length}
-          refTag={`${index + 1}/${ACUTE_SECTIONS.length}`}
-          onBack={() => (router.canGoBack() ? router.back() : router.replace('/patient/intake/acute/map' as Href))}
+          progress={(index + 1) / sections.length}
+          refTag={`${index + 1}/${sections.length}`}
+          onBack={() =>
+            router.canGoBack() ? router.back() : router.replace('/patient/intake/acute/map' as Href)
+          }
         />
       }
       footer={
@@ -337,7 +464,7 @@ export function AcuteStepScreen() {
         {current.id === 'A.1' && (
           <View className="gap-4">
             <Text variant="h1" className="text-[23px] leading-[31px]">
-              Đợt này xuất hiện từ khi nào?
+              {getQuestionText(tpl, 'CAP_A1_THOI_GIAN', 'Đợt này xuất hiện từ khi nào?')}
             </Text>
             <View className="flex-row flex-wrap gap-2">
               {ONSET_CHIPS.map((chip) => {
@@ -365,11 +492,6 @@ export function AcuteStepScreen() {
               value={draft.acute.onsetDate}
               onChange={(onsetDate) => patchAcute((p) => ({ ...p, onsetDate }))}
             />
-            <Card padding="md" className="bg-surface-2">
-              <Text variant="caption" tone="muted" className="text-[14px] leading-[20px]">
-                Mốc thời gian này giúp bác sĩ đánh giá diễn tiến cấp (&lt; 6 tuần) chính xác hơn.
-              </Text>
-            </Card>
           </View>
         )}
 
@@ -386,17 +508,14 @@ export function AcuteStepScreen() {
                   <Text weight="semibold" tone="primary" className="text-[14px]">
                     Đã gắn ảnh tổn thương từ Bước 2
                   </Text>
-                  <Text variant="caption" tone="muted">
-                    Không cần chụp lại trừ khi bạn muốn bổ sung.
-                  </Text>
                 </View>
               </Card>
             ) : null}
             <OrganThreeTierSection
-              question="Đợt này bạn đang có biểu hiện nào ở da?"
-              symptoms={SKIN_SYMPTOMS.map((label) => ({ label }))}
-              historyTitle="Tiền sử bệnh da liên quan"
-              histories={SKIN_HISTORIES}
+              question={getQuestionText(tpl, 'CAP_A2_TRIEU_CHUNG', 'Đợt này bạn đang có biểu hiện nào ở da?')}
+              symptoms={skinSymptoms.map((label) => ({ label }))}
+              historyTitle={getQuestionText(tpl, 'CAP_A2_TIEN_SU', 'Tiền sử bệnh da liên quan')}
+              histories={skinHistories}
               value={draft.acute.skin}
               onChange={(skin) => patchAcute((p) => ({ ...p, skin }))}
             />
@@ -405,10 +524,10 @@ export function AcuteStepScreen() {
 
         {current.id === 'A.3' && (
           <OrganThreeTierSection
-            question="Bạn có triệu chứng hô hấp nào không?"
-            symptoms={RESPIRATORY_SYMPTOMS}
-            historyTitle="Tiền sử bệnh hô hấp"
-            histories={RESPIRATORY_HISTORIES}
+            question={getQuestionText(tpl, 'CAP_A3_TRIEU_CHUNG', 'Bạn có triệu chứng hô hấp nào không?')}
+            symptoms={respiratorySymptoms}
+            historyTitle={getQuestionText(tpl, 'CAP_A3_TIEN_SU', 'Tiền sử bệnh hô hấp')}
+            histories={respiratoryHistories}
             value={draft.acute.respiratory}
             onChange={(respiratory) => patchAcute((p) => ({ ...p, respiratory }))}
             dangerBannerText="Chọn triệu chứng hô hấp sẽ kích hoạt lại cảnh báo phản vệ Bước 0."
@@ -418,10 +537,10 @@ export function AcuteStepScreen() {
 
         {current.id === 'A.4' && (
           <OrganThreeTierSection
-            question="Bạn có biểu hiện tuần hoàn nào không?"
-            symptoms={CARDIO_SYMPTOMS}
-            historyTitle="Tiền sử tim mạch liên quan"
-            histories={CARDIO_HISTORIES}
+            question={getQuestionText(tpl, 'CAP_A4_TRIEU_CHUNG', 'Bạn có biểu hiện tuần hoàn nào không?')}
+            symptoms={cardioSymptoms}
+            historyTitle={getQuestionText(tpl, 'CAP_A4_TIEN_SU', 'Tiền sử tim mạch liên quan')}
+            histories={[]}
             value={draft.acute.cardiovascular}
             onChange={(cardiovascular) => patchAcute((p) => ({ ...p, cardiovascular }))}
             dangerBannerText="Dấu hiệu chóng mặt, tức ngực, sắp ngất có thể là cảnh báo sốc phản vệ."
@@ -431,10 +550,10 @@ export function AcuteStepScreen() {
 
         {current.id === 'A.5' && (
           <OrganThreeTierSection
-            question="Bạn có biểu hiện tiêu hóa nào không?"
-            symptoms={GI_SYMPTOMS}
-            historyTitle="Tiền sử bệnh tiêu hóa"
-            histories={GI_HISTORIES}
+            question={getQuestionText(tpl, 'CAP_A5_TRIEU_CHUNG', 'Bạn có biểu hiện tiêu hóa nào không?')}
+            symptoms={giSymptoms}
+            historyTitle={getQuestionText(tpl, 'CAP_A5_TIEN_SU', 'Tiền sử bệnh tiêu hóa')}
+            histories={[]}
             value={draft.acute.gastrointestinal}
             onChange={(gastrointestinal) => patchAcute((p) => ({ ...p, gastrointestinal }))}
             dangerBannerText="Đau bụng quặn hoặc nôn mửa liên tục có thể là biểu hiện phản vệ."
@@ -478,8 +597,9 @@ export function AcuteStepScreen() {
               }
             />
             <TextField
-              label="Biểu hiện nhiễm trùng khác (nếu có)"
+              label={getQuestionText(tpl, 'CAP_A6_KHAC', 'Biểu hiện nhiễm trùng khác (nếu có)')}
               placeholder="Sốt, tiêu chảy nhiễm trùng, sâu răng..."
+              multiline
               value={draft.acute.infectionOtherDetail}
               onChange={(infectionOtherDetail) =>
                 patchAcute((p) => ({ ...p, infectionOtherDetail }))
@@ -491,14 +611,14 @@ export function AcuteStepScreen() {
         {current.id === 'A.7' && (
           <View className="gap-4">
             {renderYesNoChoices(
-              'Bạn đã tự điều trị hoặc dùng thuốc gì cho đợt này chưa?',
+              getQuestionText(tpl, 'CAP_A7_DA_DIEU_TRI', 'Bạn đã dùng thuốc gì cho đợt này chưa?'),
               draft.acute.treatmentBeforeVisit,
               (treatmentBeforeVisit) => patchAcute((p) => ({ ...p, treatmentBeforeVisit })),
             )}
             {draft.acute.treatmentBeforeVisit === 'yes' && (
               <TextField
-                label="Tên thuốc / cách điều trị đã dùng"
-                placeholder="VD: Loratadine 10mg, thuốc bôi..."
+                label={getQuestionText(tpl, 'CAP_A7_CHI_TIET', 'Tên thuốc / cách điều trị đã dùng')}
+                placeholder="VD: Loratadine 10mg, 1 viên/ngày, đỡ một phần..."
                 multiline
                 value={draft.acute.treatmentDetails}
                 onChange={(treatmentDetails) => patchAcute((p) => ({ ...p, treatmentDetails }))}
@@ -510,7 +630,7 @@ export function AcuteStepScreen() {
         {current.id === 'A.8' && (
           <View className="gap-4">
             <Text variant="h1" className="text-[22px] leading-[30px]">
-              Xác nhận tiền sử bản thân
+              Tiền sử bản thân
             </Text>
             <Card padding="md" className="gap-2 border-primary/40 bg-primary-soft/55">
               <Text variant="caption" weight="bold" tone="primary">
@@ -519,7 +639,13 @@ export function AcuteStepScreen() {
               <Text className="text-[15px]">
                 • Dị ứng thuốc/thức ăn:{' '}
                 {draft.risk.hasAllergyHistory === 'yes'
-                  ? [draft.risk.foodAllergyDetail, draft.risk.medicationAllergyDetail, draft.risk.allergyHistoryDetail].filter(Boolean).join(', ') || 'Có'
+                  ? [
+                      draft.risk.foodAllergyDetail,
+                      draft.risk.medicationAllergyDetail,
+                      draft.risk.allergyHistoryDetail,
+                    ]
+                      .filter(Boolean)
+                      .join(', ') || 'Có'
                   : draft.risk.hasAllergyHistory === 'no'
                     ? 'Không'
                     : 'Chưa khai báo'}
@@ -539,26 +665,57 @@ export function AcuteStepScreen() {
                   : 'Không có'}
               </Text>
             </Card>
-            <TextField
-              label="Ghi chú thêm về tiền sử bản thân (không bắt buộc)"
-              multiline
-              placeholder="Bệnh lý khác nếu có..."
-              value={draft.acute.selfHistoryNotes}
-              onChange={(selfHistoryNotes) => patchAcute((p) => ({ ...p, selfHistoryNotes }))}
-            />
+
+            <Card padding="lg" className="gap-3.5">
+              <TextField
+                label={getQuestionText(tpl, 'CAP_A8_SO_LAN', 'Trước đây từng bị mày đay cấp bao nhiêu lần?')}
+                placeholder="VD: 2 lần / Chưa từng"
+                value={draft.acute.a8PreviousCount ?? ''}
+                onChange={(a8PreviousCount) => patchAcute((p) => ({ ...p, a8PreviousCount }))}
+              />
+              <TextField
+                label={getQuestionText(tpl, 'CAP_A8_TUOI_LAN_DAU', 'Bị mày đay lần đầu năm bao nhiêu tuổi?')}
+                placeholder="VD: 24 tuổi"
+                value={draft.acute.a8FirstAge ?? ''}
+                onChange={(a8FirstAge) => patchAcute((p) => ({ ...p, a8FirstAge }))}
+              />
+              <TextField
+                label={getQuestionText(tpl, 'CAP_A8_DOT_GAN_NHAT', 'Đợt mày đay gần nhất trước đây cách bao lâu?')}
+                placeholder="VD: 6 tháng trước"
+                value={draft.acute.a8LastEpisodeAgo ?? ''}
+                onChange={(a8LastEpisodeAgo) => patchAcute((p) => ({ ...p, a8LastEpisodeAgo }))}
+              />
+              <TextField
+                label={getQuestionText(tpl, 'CAP_A8_THOI_GIAN_KEO_DAI', 'Mỗi đợt thường kéo dài trung bình bao lâu?')}
+                placeholder="VD: 3–5 ngày"
+                value={draft.acute.a8AvgDuration ?? ''}
+                onChange={(a8AvgDuration) => patchAcute((p) => ({ ...p, a8AvgDuration }))}
+              />
+              <TextField
+                label="Ghi chú thêm (không bắt buộc)"
+                multiline
+                placeholder="Bệnh lý khác nếu có..."
+                value={draft.acute.selfHistoryNotes}
+                onChange={(selfHistoryNotes) => patchAcute((p) => ({ ...p, selfHistoryNotes }))}
+              />
+            </Card>
           </View>
         )}
 
         {current.id === 'A.9' && (
           <View className="gap-4">
             {renderYesNoChoices(
-              'Trong gia đình có ai từng mắc mày đay, dị ứng hoặc bệnh cơ địa không?',
+              getQuestionText(
+                tpl,
+                'CAP_A9_TIEN_SU_GIA_DINH',
+                'Trong gia đình có ai từng mắc mày đay hoặc bệnh dị ứng tương tự không?',
+              ),
               draft.acute.familyHistoryHas,
               (familyHistoryHas) => patchAcute((p) => ({ ...p, familyHistoryHas })),
             )}
             {draft.acute.familyHistoryHas === 'yes' && (
               <TextField
-                label="Ghi rõ người thân & bệnh lý"
+                label="Ghi rõ thành viên — bệnh lý — diễn biến"
                 multiline
                 placeholder="VD: Mẹ bị viêm mũi dị ứng..."
                 value={draft.acute.familyHistoryDetail}
@@ -571,41 +728,43 @@ export function AcuteStepScreen() {
         )}
       </View>
 
-      <ContentModal
+      <BottomSheet
         visible={redAlertPopup}
         title="Cảnh báo dấu hiệu nguy hiểm"
         onClose={() => setRedAlertPopup(false)}
-      >
-        <View className="gap-4 pb-2">
-          <View className="items-center gap-2 rounded-card bg-danger-soft p-4">
-            <View className="h-11 w-11 items-center justify-center rounded-full bg-danger">
-              <Icon as={AlertTriangle} size={22} color="on-primary" />
-            </View>
-            <Text variant="h3" tone="danger" align="center">
-              Triệu chứng bạn vừa chọn thuộc nhóm Báo động đỏ
-            </Text>
-            <Text align="center" className="text-[15px] leading-[22px]">
-              Khuyến cáo dừng khai báo và mở màn hướng dẫn sơ cứu / gọi cấp cứu 115 ngay nếu đang khó thở, sưng họng hoặc chóng mặt.
-            </Text>
+        footer={
+          <View className="gap-2.5">
+            <Button
+              title="Mở màn Sàng lọc & Gọi 115"
+              variant="danger"
+              leftIcon={PhoneCall}
+              fullWidth
+              onPress={() => {
+                setRedAlertPopup(false);
+                router.push('/patient/triage');
+              }}
+            />
+            <Button
+              title="Tôi đã an toàn, tiếp tục khai báo"
+              variant="outline"
+              fullWidth
+              onPress={() => setRedAlertPopup(false)}
+            />
           </View>
-          <Button
-            title="Mở màn Sàng lọc & Gọi 115"
-            variant="danger"
-            leftIcon={PhoneCall}
-            fullWidth
-            onPress={() => {
-              setRedAlertPopup(false);
-              router.push('/triage');
-            }}
-          />
-          <Button
-            title="Tôi đã an toàn, tiếp tục khai báo"
-            variant="outline"
-            fullWidth
-            onPress={() => setRedAlertPopup(false)}
-          />
+        }
+      >
+        <View className="items-center gap-2.5 rounded-card bg-danger-soft p-4">
+          <View className="h-11 w-11 items-center justify-center rounded-full bg-danger">
+            <Icon as={AlertTriangle} size={22} color="on-primary" />
+          </View>
+          <Text variant="h3" tone="danger" align="center">
+            Triệu chứng bạn vừa chọn thuộc nhóm Báo động đỏ
+          </Text>
+          <Text align="center" className="text-[15px] leading-[22px]">
+            Khuyến cáo dừng khai báo và mở màn hướng dẫn sơ cứu / gọi cấp cứu 115 ngay nếu đang khó thở, sưng họng hoặc chóng mặt.
+          </Text>
         </View>
-      </ContentModal>
+      </BottomSheet>
     </Screen>
   );
 }

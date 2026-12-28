@@ -7,9 +7,14 @@ import { Button, Card, Icon, Screen, Text } from '@/shared/ui';
 
 import { AlertBannerCard } from '../components/AlertBannerCard';
 import { RiskSummary } from '../components/RiskSummary';
-import { evaluateRiskScreen } from '../rules/riskRules';
 import { StepProgressHeader } from '../components/StepProgressHeader';
 import { AcuteAdviceWebView } from '../components/web/AcuteAdviceWebView';
+import {
+  CAP_TEMPLATE_CODE,
+  getQuestionText,
+  useIntakeTemplate,
+} from '../hooks/useIntakeTemplate';
+import { evaluateRiskScreen } from '../rules/riskRules';
 import { usePatientIntake } from '../store/PatientIntakeContext';
 
 const RETURN_TO_HOSPITAL_SIGNS = [
@@ -24,6 +29,12 @@ export function AcuteAdviceScreen() {
   const { isDesktopWeb } = useLayoutMode();
   const { draft, lastSavedAt, setLastRoute } = usePatientIntake();
   const evaluation = evaluateRiskScreen(draft);
+  const templateQuery = useIntakeTemplate(CAP_TEMPLATE_CODE);
+  const adviceDescription = getQuestionText(
+    templateQuery.data,
+    'CAP_A0_TU_VAN',
+    'Bạn có thể theo dõi tại nhà và dùng thuốc theo hướng dẫn nếu đã có đơn trước đó.',
+  );
 
   const handleStartDetails = () => {
     const target = '/patient/intake/acute/map';
@@ -50,6 +61,7 @@ export function AcuteAdviceScreen() {
   if (isDesktopWeb) {
     return (
       <AcuteAdviceWebView
+        adviceDescription={adviceDescription}
         signs={RETURN_TO_HOSPITAL_SIGNS}
         lastSavedAt={lastSavedAt}
         onStartDetails={handleStartDetails}
@@ -94,7 +106,7 @@ export function AcuteAdviceScreen() {
           variant="primary"
           eyebrow="KẾT QUẢ SÀNG LỌC"
           title="Mày đay cấp thông thường"
-          description="Bạn có thể theo dõi tại nhà và dùng thuốc theo hướng dẫn nếu đã có đơn trước đó."
+          description={adviceDescription}
         />
 
         <View className="gap-2.5">
@@ -112,12 +124,6 @@ export function AcuteAdviceScreen() {
             </Card>
           ))}
         </View>
-
-        <Card padding="md" className="bg-surface-2">
-          <Text variant="caption" tone="muted" className="text-[14px] leading-[20px]">
-            Nội dung tư vấn thuốc không kê đơn (OTC) chi tiết sẽ được bác sĩ xác nhận thêm sau khi tiếp nhận hồ sơ của bạn.
-          </Text>
-        </Card>
       </View>
     </Screen>
   );

@@ -336,7 +336,6 @@ export function ChronicStepWebView({
         { label: currentId },
       ]}
       title={headerTitle}
-      subtitle="Bệnh án mày đay mạn tính (≥ 6 tuần) — mọi thay đổi được lưu tự động."
       stepLabel="NHÁNH B · MÀY ĐAY MẠN"
       refTag={`${stepIndex + 1}/${activeSections.length}`}
       progress={progress}

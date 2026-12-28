@@ -1,5 +1,5 @@
 import { Activity, Bell, CalendarDays, CheckCircle2 } from 'lucide-react-native';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useWatch, type UseFormReturn } from 'react-hook-form';
 import { Pressable, ScrollView, View } from 'react-native';
 
@@ -213,12 +213,22 @@ export function Uas7WebView({
   historyLoading,
   historyError,
   onRetryHistory,
-  visibleCount,
-  onLoadMoreHistory,
   onNavigateHome,
   onNavigateTracking,
   onNavigateAas7,
 }: Uas7WebViewProps) {
+  const [historyPage, setHistoryPage] = useState(1);
+  const HISTORY_PAGE_SIZE = 10;
+  const historyTotalPages = Math.max(1, Math.ceil(history.length / HISTORY_PAGE_SIZE));
+  const safeHistoryPage = Math.min(historyPage, historyTotalPages);
+  const pagedHistory = useMemo(
+    () =>
+      history.slice(
+        (safeHistoryPage - 1) * HISTORY_PAGE_SIZE,
+        safeHistoryPage * HISTORY_PAGE_SIZE,
+      ),
+    [history, safeHistoryPage],
+  );
   const [watchedHss, watchedIss] = useWatch({
     control: form.control,
     name: ['hss7', 'iss7'],
@@ -311,7 +321,6 @@ export function Uas7WebView({
               { label: 'Nhật ký UAS7' },
             ]}
             title="Nhật ký UAS7 (7 ngày)"
-            subtitle="Chấm điểm sẩn phù (HSS) và mức độ ngứa (ISS) hằng ngày để theo dõi diễn biến mày đay theo chu kỳ 7 ngày."
             actions={
               <Button
                 title="Mở nhật ký AAS7"
@@ -693,7 +702,7 @@ export function Uas7WebView({
                 <Text variant="h2">Lịch sử chấm điểm UAS7</Text>
                 <WebDataTable
                   columns={historyColumns}
-                  data={history.slice(0, visibleCount)}
+                  data={pagedHistory}
                   keyExtractor={(item) => String(item.id)}
                   loading={historyLoading}
                   skeletonRows={5}
@@ -703,9 +712,12 @@ export function Uas7WebView({
                   emptyIcon={Activity}
                   emptyTitle="Chưa có dữ liệu UAS7"
                   emptyDescription="Các lần chấm điểm hằng ngày sẽ được lưu và hiển thị tại đây."
-                  hasMore={history.length > visibleCount}
-                  onLoadMore={onLoadMoreHistory}
-                  loadMoreLabel={`Xem thêm lịch sử (còn ${Math.max(0, history.length - visibleCount)} ngày)`}
+                  pagination={{
+                    page: safeHistoryPage,
+                    totalPages: historyTotalPages,
+                    pageSize: HISTORY_PAGE_SIZE,
+                    onPageChange: setHistoryPage,
+                  }}
                   totalCount={history.length}
                   minTableWidth={760}
                 />

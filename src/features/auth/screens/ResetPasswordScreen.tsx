@@ -1,6 +1,7 @@
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { Lock } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
+import { useFormState } from 'react-hook-form';
 import { View, type TextInputInstance } from 'react-native';
 
 import { applyFieldErrors } from '@/core/api';
@@ -31,7 +32,8 @@ export function ResetPasswordScreen() {
   const form = useZodForm(resetPasswordSchema, {
     defaultValues: { otp: '', new_password: '', confirm_password: '' },
   });
-  const { confirmDialog, allowExit, guardAction } = useUnsavedChangesGuard(form.formState.isDirty);
+  const { isDirty } = useFormState({ control: form.control });
+  const { confirmDialog, allowExit, guardAction } = useUnsavedChangesGuard(isDirty);
 
   useEffect(() => {
     if (cooldown <= 0) return;

@@ -51,6 +51,10 @@ function extractExpectedOptionValues(rawCondition: unknown): string[] {
       const optionValues = (parsed as { option_values?: unknown }).option_values;
       if (Array.isArray(optionValues)) return optionValues.map(String);
     }
+    if ('in' in parsed) {
+      const inValues = (parsed as { in?: unknown }).in;
+      if (Array.isArray(inValues)) return inValues.map(String);
+    }
     if ('value' in parsed) {
       const val = (parsed as { value?: unknown }).value;
       if (Array.isArray(val)) return val.map(String);

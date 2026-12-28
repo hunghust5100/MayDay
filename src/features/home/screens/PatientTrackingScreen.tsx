@@ -98,7 +98,7 @@ export function PatientTrackingScreen() {
           icon={Activity}
           tone="amber"
           title="Nhật ký AAS7 (Phù mạch)"
-          description="Theo dõi sưng phù 7 ngày liên tiếp (Bản xem trước)"
+          description="Ghi nhận sưng phù 7 ngày liên tiếp, hỗ trợ điền bù hôm qua"
           onPress={() => router.push('/patient/aas7' as Href)}
         />
         <TrackingCard

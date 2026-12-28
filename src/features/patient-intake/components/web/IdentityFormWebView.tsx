@@ -99,8 +99,7 @@ export function IdentityFormWebView({
         { label: 'Khai báo bệnh án' },
         { label: 'Thông tin định danh' },
       ]}
-      title="Thông tin định danh bệnh nhân"
-      subtitle="Kiểm tra và bổ sung nhanh các thông tin cơ bản trước khi khai báo triệu chứng."
+      title="Thông tin hành chính"
       stepLabel="BƯỚC 1/4 · ĐỊNH DANH"
       progress={0.25}
       contentMaxWidth={840}
@@ -131,9 +130,6 @@ export function IdentityFormWebView({
           </View>
           <View className="min-w-0 flex-1">
             <Text variant="h3">Thông tin cá nhân</Text>
-            <Text className="text-[14.5px] text-muted">
-              Kiểm tra thông tin đã điền sẵn và chỉnh sửa nếu cần.
-            </Text>
           </View>
         </View>
 

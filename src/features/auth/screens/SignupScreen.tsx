@@ -1,6 +1,7 @@
 import { Redirect, useRouter } from 'expo-router';
 import { Lock, UserRound } from 'lucide-react-native';
 import { useRef } from 'react';
+import { useFormState } from 'react-hook-form';
 import { View, type TextInputInstance } from 'react-native';
 
 import { applyFieldErrors } from '@/core/api';
@@ -48,7 +49,8 @@ export function SignupScreen() {
       year_of_birth: draft.identity.yearOfBirth ?? null,
     },
   });
-  const { confirmDialog, allowExit, guardAction } = useUnsavedChangesGuard(form.formState.isDirty);
+  const { isDirty } = useFormState({ control: form.control });
+  const { confirmDialog, allowExit, guardAction } = useUnsavedChangesGuard(isDirty);
 
   const submit = form.handleSubmit(({ gender, year_of_birth, username, ...values }) => {
     if (signup.isPending || login.isPending) return;
@@ -65,7 +67,7 @@ export function SignupScreen() {
           const phone = user.phone_number ?? user.phone ?? values.phone_number;
           await saveRegisteredIdentity(user.user_id, {
             ...draft.identity,
-            hisPatientCode: draft.identity.visitMode === 'with_his' ? draft.identity.hisPatientCode.trim() : '',
+            hisPatientCode: draft.identity.hisPatientCode.trim(),
             fullName: values.full_name,
             phoneNumber: phone,
             gender: gender === 'Nam' || gender === 'Nu' ? gender : null,

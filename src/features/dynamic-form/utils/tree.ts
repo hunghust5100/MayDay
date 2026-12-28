@@ -3,7 +3,7 @@ import type { ConditionRules, ShowIfAnswer, TemplateQuestion } from '../types';
 export const byOrder = <T extends { order: number }>(items: readonly T[] | null | undefined): T[] =>
   Array.isArray(items) ? [...items].sort((a, b) => a.order - b.order) : [];
 
-/** Chuẩn hóa mọi định dạng `show_if_answer` BE có thể trả về (`{ option_values }`, `{ value }`, JSON string...) */
+/** Chuẩn hóa mọi định dạng `show_if_answer` BE có thể trả về (`{ option_values }`, `{ value }`, `{ in }`, JSON string...) */
 export function extractShowIfOptionValues(raw: unknown): string[] | null {
   if (raw == null || raw === '') return null;
   let parsed: unknown = raw;
@@ -23,6 +23,10 @@ export function extractShowIfOptionValues(raw: unknown): string[] | null {
     if ('option_values' in parsed) {
       const optionValues = (parsed as { option_values?: unknown }).option_values;
       if (Array.isArray(optionValues)) return optionValues.map(String).filter(Boolean);
+    }
+    if ('in' in parsed) {
+      const inValues = (parsed as { in?: unknown }).in;
+      if (Array.isArray(inValues)) return inValues.map(String).filter(Boolean);
     }
     if ('value' in parsed) {
       const value = (parsed as { value?: unknown }).value;

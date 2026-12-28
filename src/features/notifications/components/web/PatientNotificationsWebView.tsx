@@ -328,36 +328,33 @@ export function PatientNotificationsWebView({
 
                   {(totalPages > 1 || hasNextPage) ? (
                     <View className="flex-row flex-wrap items-center justify-between gap-3 pt-2">
-                      {totalPages > 1 ? (
-                        <View className="flex-row items-center gap-1.5">
-                          <Button
-                            title="Trước"
-                            size="sm"
-                            variant="outline"
-                            disabled={page <= 1}
-                            onPress={() => setPage(page - 1)}
-                          />
-                          <Text variant="caption" tone="muted" className="px-2">
-                            Trang {page} / {totalPages}
-                          </Text>
-                          <Button
-                            title="Sau"
-                            size="sm"
-                            variant="outline"
-                            disabled={page >= totalPages}
-                            onPress={() => setPage(page + 1)}
-                          />
-                        </View>
-                      ) : <View />}
-                      {hasNextPage ? (
+                      <Text variant="caption" tone="muted">
+                        Trang {page} / {totalPages}
+                      </Text>
+                      <View className="flex-row items-center gap-1.5">
                         <Button
-                          title="Tải thêm dữ liệu"
+                          title="Trước"
                           size="sm"
-                          variant="soft"
-                          loading={isFetchingNextPage}
-                          onPress={onLoadMore}
+                          variant="outline"
+                          disabled={page <= 1}
+                          onPress={() => setPage(page - 1)}
                         />
-                      ) : null}
+                        <Button
+                          title="Sau"
+                          size="sm"
+                          variant="outline"
+                          loading={isFetchingNextPage}
+                          disabled={page >= totalPages && !hasNextPage}
+                          onPress={() => {
+                            if (page < totalPages) {
+                              setPage(page + 1);
+                            } else if (hasNextPage && !isFetchingNextPage) {
+                              onLoadMore();
+                              setPage(page + 1);
+                            }
+                          }}
+                        />
+                      </View>
                     </View>
                   ) : null}
                 </View>

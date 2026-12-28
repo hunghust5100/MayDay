@@ -316,7 +316,6 @@ export function PatientHomeWebView({
         <View className="mx-auto w-full max-w-[1360px] gap-6">
           <WebPageHeader
             title={user?.display_name ? `Xin chào, ${user.display_name}` : 'Trang chủ bệnh nhân'}
-            subtitle="Theo dõi bệnh án, dặn dò của bác sĩ, nhật ký triệu chứng hằng ngày và đơn thuốc của bạn."
             actions={
               <>
                 <Button

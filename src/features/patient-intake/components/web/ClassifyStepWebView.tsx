@@ -91,13 +91,6 @@ export function ClassifyStepWebView({
             ? 'Chụp hoặc tải ảnh tổn thương của bạn lên'
             : 'Thời gian diễn biến & Phân nhánh bệnh án'
       }
-      subtitle={
-        subStep === 1
-          ? 'Chọn hình ảnh gần giống nhất với biểu hiện bạn gặp phải.'
-          : subStep === 2
-            ? 'Ảnh này sẽ được dùng lại để đối chiếu tiến triển ở Bước 3 và trong bệnh án chi tiết.'
-            : 'Trả lời 2 câu ngắn để hệ thống tự động đưa bạn vào nhánh Cấp (< 6 tuần) hoặc Mạn (≥ 6 tuần).'
-      }
       stepLabel={stepMeta.label}
       progress={stepMeta.progress}
       steps={wizardSteps}

@@ -51,6 +51,8 @@ export function PatientRecordsWebView({
   const [search, setSearch] = useState('');
   const [recordType, setRecordType] = useState<'' | RecordType>('');
   const [status, setStatus] = useState<'' | MedicalRecordStatus>('');
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 10;
 
   const query = useRecords({ status: status || undefined }, patientId);
 
@@ -74,12 +76,20 @@ export function PatientRecordsWebView({
     });
   }, [query.items, recordType, search]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedItems = useMemo(
+    () => filteredItems.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filteredItems, safePage],
+  );
+
   const hasFilters = Boolean(search.trim()) || Boolean(recordType) || Boolean(status);
 
   const resetFilters = () => {
     setSearch('');
     setRecordType('');
     setStatus('');
+    setPage(1);
   };
 
   const columns = useMemo<readonly WebTableColumn<MedicalRecord>[]>(
@@ -182,7 +192,6 @@ export function PatientRecordsWebView({
               { label: 'Hồ sơ bệnh án' },
             ]}
             title="Hồ sơ bệnh án của tôi"
-            subtitle="Theo dõi toàn bộ hồ sơ bệnh án cấp tính, mạn tính, dặn dò bác sĩ và kết quả khám."
             badge={
               query.total > 0 ? <Badge label={`${query.total} bệnh án`} tone="primary" /> : undefined
             }
@@ -242,7 +251,7 @@ export function PatientRecordsWebView({
 
           <WebDataTable
             columns={columns}
-            data={filteredItems}
+            data={pagedItems}
             keyExtractor={(item) => String(item.medical_record_id)}
             onRowPress={(item) => onOpenRecord(item.medical_record_id)}
             loading={query.listProps.isLoading}
@@ -258,12 +267,13 @@ export function PatientRecordsWebView({
             }
             emptyActionLabel={hasFilters ? 'Xóa bộ lọc' : 'Khai báo bệnh án mới'}
             onEmptyAction={hasFilters ? resetFilters : onStartIntake}
-            hasMore={query.listProps.hasNextPage}
-            loadingMore={query.listProps.isFetchingNextPage}
-            onLoadMore={query.listProps.fetchNextPage}
-            totalCount={
-              search.trim() || recordType ? filteredItems.length : query.total || undefined
-            }
+            pagination={{
+              page: safePage,
+              totalPages,
+              pageSize: PAGE_SIZE,
+              onPageChange: setPage,
+            }}
+            totalCount={filteredItems.length}
             minTableWidth={900}
           />
         </View>

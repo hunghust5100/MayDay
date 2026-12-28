@@ -25,7 +25,9 @@ export type QuestionOption = {
   option_text: string;
   option_value: string;
   order: number;
+  has_text_input?: Flag;
   trigger_image_upload: Flag;
+  image_upload_label?: string | null;
 };
 
 /** Dạng câu hỏi trong tree tmpl03 không lặp lại section_id. */

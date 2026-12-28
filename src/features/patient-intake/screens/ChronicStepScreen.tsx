@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { AlertTriangle, PhoneCall } from 'lucide-react-native';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
@@ -10,69 +10,37 @@ import { ImagePickerField, NumberField, Stepper, TextField } from '@/shared/form
 import { useLayoutMode } from '@/shared/hooks';
 import {
   Badge,
+  BottomSheet,
   Button,
   Card,
-  ContentModal,
+  ErrorState,
   Icon,
   Screen,
   SegmentedControl,
+  Spinner,
   Text,
   toast,
 } from '@/shared/ui';
 import { cn } from '@/shared/utils';
 
 import { submitChronicIntake } from '../api/submitIntake';
-import { HistoryDetails, TriggerRecap } from '../components/IntakeHistoryFields';
 import { DynamicCardList } from '../components/DynamicCardList';
+import { HistoryDetails, TriggerRecap } from '../components/IntakeHistoryFields';
 import { SelectableOptionCard } from '../components/SelectableOptionCard';
 import { StepProgressHeader } from '../components/StepProgressHeader';
 import { ChronicStepWebView } from '../components/web/ChronicStepWebView';
+import {
+  findTemplateSectionByOrder,
+  getQuestionOptions,
+  getQuestionText,
+  MAN_TEMPLATE_CODE,
+  useIntakeTemplate,
+} from '../hooks/useIntakeTemplate';
 import { usePatientIntake } from '../store/PatientIntakeContext';
 import type { LesionKind, WhealMorphologyCard, YesNoUnknown } from '../types';
 import { CHRONIC_SECTIONS, visibleChronicSectionIds } from './ChronicMapScreen';
 
-const B3_TRIGGERS = [
-  'Gãi, chà xát',
-  'Nước nóng, thể dục, ăn cay',
-  'Tì đè, đồ chật',
-  'Tiếp xúc lạnh',
-  'Tiếp xúc nóng',
-  'Rung, lắc',
-  'Ra nắng',
-  'Tiếp xúc nước',
-  'Vật cụ thể (ghi rõ)',
-  'Khác (ghi rõ)',
-];
-
-const B3_AGGRAVATING = ['Stress / lo âu', 'Thiếu ngủ', 'Nhiễm trùng', 'Kinh nguyệt', 'Thức ăn / rượu bia', 'Thuốc (NSAIDs...)'];
-
-const B4_CONTEXTS_GENERAL = [
-  'Ngẫu nhiên',
-  'Sau áp lực, tì đè — đứng lâu, bê nặng, đồ chật',
-  'Sau khi ngủ dậy',
-  'Sau khi tiếp xúc lạnh',
-];
-
-const B4_CONTEXTS_MEDS = [
-  'Thuốc giảm đau kháng viêm (NSAIDs)',
-  'Thuốc ức chế men chuyển',
-  'Opioids',
-  'Thuốc khác (ghi rõ)',
-];
-
-const B4_LOCATIONS = [
-  { label: 'Môi', danger: false },
-  { label: 'Mí mắt', danger: false },
-  { label: 'Lưỡi', danger: false },
-  { label: 'Vùng khác trên mặt', danger: false },
-  { label: 'Họng – thanh quản', danger: true },
-  { label: 'Bàn tay', danger: false },
-  { label: 'Bàn chân', danger: false },
-  { label: 'Bộ phận sinh dục', danger: false },
-];
-
-const B4_DUR_NO_MED = ['<1h', '1–6h', '6–12h', '12–24h', '24–48h', '48–72h', '>72h'];
-const B4_DUR_WITH_MED = ['<1h', '1–6h', '6–12h', '12–24h', '24–48h', '>48h'];
+const B4_MED_OPTION_VALUES = new Set(['nsaids', 'ace', 'opioids', 'thuoc_khac']);
 
 function YesNoPills({
   value,
@@ -128,14 +96,98 @@ export function ChronicStepScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [redAlertPopup, setRedAlertPopup] = useState(false);
 
+  const templateQuery = useIntakeTemplate(MAN_TEMPLATE_CODE);
+  const tpl = templateQuery.data;
+
+  const b3Triggers = useMemo(
+    () =>
+      getQuestionOptions(tpl, 'MAN_B3_HOAN_CANH')
+        .filter((o) => o.option_value !== 'ngau_nhien')
+        .map((o) => o.option_text),
+    [tpl],
+  );
+  const b3SpontaneousLabel = useMemo(
+    () =>
+      getQuestionOptions(tpl, 'MAN_B3_HOAN_CANH').find((o) => o.option_value === 'ngau_nhien')
+        ?.option_text ?? 'Ngẫu nhiên, không rõ nguyên nhân',
+    [tpl],
+  );
+  const b3Aggravating = useMemo(
+    () => getQuestionOptions(tpl, 'MAN_B3_YEU_TO_NANG').map((o) => o.option_text),
+    [tpl],
+  );
+  const b3ShapeOptions = useMemo(
+    () =>
+      getQuestionOptions(
+        tpl,
+        b3MatrixTab === 'no_med' ? 'MAN_B3_DANG_KT' : 'MAN_B3_DANG_CT',
+      ),
+    [tpl, b3MatrixTab],
+  );
+  const b3DurationOptions = useMemo(
+    () =>
+      getQuestionOptions(
+        tpl,
+        b3MatrixTab === 'no_med' ? 'MAN_B3_TON_TAI_KT' : 'MAN_B3_TON_TAI_CT',
+      ),
+    [tpl, b3MatrixTab],
+  );
+  const b3TimeOptions = useMemo(
+    () =>
+      getQuestionOptions(
+        tpl,
+        b3MatrixTab === 'no_med' ? 'MAN_B3_THOI_DIEM_KT' : 'MAN_B3_THOI_DIEM_CT',
+      ),
+    [tpl, b3MatrixTab],
+  );
+  const b4ContextOptions = useMemo(() => getQuestionOptions(tpl, 'MAN_B4_HOAN_CANH'), [tpl]);
+  const b4ContextsGeneral = useMemo(
+    () =>
+      b4ContextOptions
+        .filter((o) => !B4_MED_OPTION_VALUES.has(o.option_value))
+        .map((o) => o.option_text),
+    [b4ContextOptions],
+  );
+  const b4ContextsMeds = useMemo(
+    () =>
+      b4ContextOptions
+        .filter((o) => B4_MED_OPTION_VALUES.has(o.option_value))
+        .map((o) => o.option_text),
+    [b4ContextOptions],
+  );
+  const b4Locations = useMemo(
+    () =>
+      getQuestionOptions(tpl, 'MAN_B4_VI_TRI').map((o) => ({
+        label: o.option_text,
+        danger: o.option_value === 'thanh_quan',
+      })),
+    [tpl],
+  );
+  const b4DurNoMed = useMemo(
+    () => getQuestionOptions(tpl, 'MAN_B4_TON_TAI_KT').map((o) => o.option_text),
+    [tpl],
+  );
+  const b4DurWithMed = useMemo(
+    () => getQuestionOptions(tpl, 'MAN_B4_TON_TAI_CT').map((o) => o.option_text),
+    [tpl],
+  );
+
   const manifestation = chronic.b2Manifestation ?? draft.classify.lesionKind;
   const activeIds = visibleChronicSectionIds(manifestation).filter(
     (id) => id !== 'B.9' && id !== 'B.10',
   );
   const currentId = (step || 'B.1') as (typeof activeIds)[number];
   const stepIndex = Math.max(0, activeIds.indexOf(currentId));
+  const resolvedSections = useMemo(
+    () =>
+      CHRONIC_SECTIONS.map((sec) => ({
+        id: sec.id,
+        title: findTemplateSectionByOrder(tpl, sec.order)?.title ?? sec.title,
+      })),
+    [tpl],
+  );
   const sectionMeta =
-    CHRONIC_SECTIONS.find((s) => s.id === currentId) ?? CHRONIC_SECTIONS[0];
+    resolvedSections.find((s) => s.id === currentId) ?? resolvedSections[0];
   const isFinalStep = stepIndex === activeIds.length - 1;
 
   const finishChronic = async (completedSteps: string[]) => {
@@ -217,8 +269,8 @@ export function ChronicStepScreen() {
   };
 
   const activeSections = activeIds
-    .map((id) => CHRONIC_SECTIONS.find((s) => s.id === id))
-    .filter((s): s is (typeof CHRONIC_SECTIONS)[number] => Boolean(s));
+    .map((id) => resolvedSections.find((s) => s.id === id))
+    .filter((s): s is (typeof resolvedSections)[number] => Boolean(s));
 
   const handleJumpToStep = (id: string) => {
     setB3Sub(1);
@@ -227,6 +279,45 @@ export function ChronicStepScreen() {
     setLastRoute(target);
     router.replace(target as Href);
   };
+
+  if (templateQuery.isLoading && !tpl) {
+    return (
+      <Screen
+        header={
+          <StepProgressHeader
+            stepLabel={headerTitle}
+            progress={(stepIndex + 1) / activeIds.length}
+            onBack={handleBack}
+          />
+        }
+        scroll={false}
+      >
+        <Spinner fill />
+      </Screen>
+    );
+  }
+
+  if (templateQuery.isError && !tpl) {
+    return (
+      <Screen
+        header={
+          <StepProgressHeader
+            stepLabel={headerTitle}
+            progress={(stepIndex + 1) / activeIds.length}
+            onBack={handleBack}
+          />
+        }
+        scroll={false}
+      >
+        <ErrorState
+          fill
+          title="Chưa tải được mẫu phiếu mày đay mạn"
+          description={getErrorMessage(templateQuery.error)}
+          onRetry={() => void templateQuery.refetch()}
+        />
+      </Screen>
+    );
+  }
 
   if (isDesktopWeb) {
     return (
@@ -241,13 +332,13 @@ export function ChronicStepScreen() {
         b3MatrixTab={b3MatrixTab}
         b4Sub={b4Sub}
         draft={draft}
-        b3Triggers={B3_TRIGGERS}
-        b3Aggravating={B3_AGGRAVATING}
-        b4ContextsGeneral={B4_CONTEXTS_GENERAL}
-        b4ContextsMeds={B4_CONTEXTS_MEDS}
-        b4Locations={B4_LOCATIONS}
-        b4DurNoMed={B4_DUR_NO_MED}
-        b4DurWithMed={B4_DUR_WITH_MED}
+        b3Triggers={b3Triggers}
+        b3Aggravating={b3Aggravating}
+        b4ContextsGeneral={b4ContextsGeneral}
+        b4ContextsMeds={b4ContextsMeds}
+        b4Locations={b4Locations}
+        b4DurNoMed={b4DurNoMed}
+        b4DurWithMed={b4DurWithMed}
         submitting={submitting}
         redAlertPopup={redAlertPopup}
         lastSavedAt={lastSavedAt}
@@ -509,22 +600,30 @@ export function ChronicStepScreen() {
             </Text>
             <SelectableOptionCard
               mode="multi"
-              title="Ngẫu nhiên, không rõ nguyên nhân"
-              selected={chronic.b3Triggers.includes('spontaneous')}
+              title={b3SpontaneousLabel}
+              selected={
+                chronic.b3Triggers.includes('ngau_nhien') ||
+                chronic.b3Triggers.includes('spontaneous')
+              }
               onPress={() =>
-                patchChronic((p) => ({
-                  ...p,
-                  b3Triggers: p.b3Triggers.includes('spontaneous')
-                    ? p.b3Triggers.filter((x) => x !== 'spontaneous')
-                    : [...p.b3Triggers, 'spontaneous'],
-                }))
+                patchChronic((p) => {
+                  const has =
+                    p.b3Triggers.includes('ngau_nhien') || p.b3Triggers.includes('spontaneous');
+                  const cleaned = p.b3Triggers.filter(
+                    (x) => x !== 'ngau_nhien' && x !== 'spontaneous',
+                  );
+                  return {
+                    ...p,
+                    b3Triggers: has ? cleaned : [...cleaned, 'ngau_nhien'],
+                  };
+                })
               }
             />
             <Text variant="tiny" weight="bold" tone="muted" className="uppercase tracking-[0.5px]">
               Có yếu tố kích thích (chọn nhiều)
             </Text>
             <View className="flex-row flex-wrap gap-2">
-              {B3_TRIGGERS.map((trig) => {
+              {b3Triggers.map((trig) => {
                 const active = chronic.b3Triggers.includes(trig);
                 return (
                   <Pressable
@@ -549,7 +648,7 @@ export function ChronicStepScreen() {
                 );
               })}
             </View>
-            {chronic.b3Triggers.includes('Vật cụ thể (ghi rõ)') && (
+            {chronic.b3Triggers.some((t) => t.toLowerCase().includes('vật cụ thể')) && (
               <TextField
                 label="Vật cụ thể gây kích thích"
                 placeholder="VD: Dây thắt lưng, quai túi..."
@@ -559,7 +658,7 @@ export function ChronicStepScreen() {
                 }
               />
             )}
-            {chronic.b3Triggers.includes('Khác (ghi rõ)') && (
+            {chronic.b3Triggers.some((t) => t.toLowerCase().includes('khác')) && (
               <TextField
                 label="Hoàn cảnh kích thích khác"
                 placeholder="Ghi rõ..."
@@ -635,91 +734,57 @@ export function ChronicStepScreen() {
               }
               renderItem={(cardItem, idx) => (
                 <View className="gap-3">
-                  <TextField
-                    label="Dạng tổn thương"
-                    placeholder="VD: Hình vòng, mảng lớn, chấm nhỏ..."
-                    value={cardItem.shape}
-                    onChange={(shape) =>
-                      setMatrixCards((cards) =>
-                        cards.map((c, i) => (i === idx ? { ...c, shape } : c)),
-                      )
-                    }
-                  />
-                  <View className="flex-row gap-3">
-                    <View className="flex-1 gap-1.5">
-                      <Text variant="caption" weight="semibold" tone="muted">
-                        Kích thước
-                      </Text>
-                      <View className="flex-row gap-1.5">
-                        {(
-                          [
-                            { v: 'le_5mm', l: '≤5mm' },
-                            { v: 'gt_5mm', l: '>5mm' },
-                          ] as const
-                        ).map((sz) => {
-                          const active = cardItem.size === sz.v;
-                          return (
-                            <Pressable
-                              key={sz.v}
-                              onPress={() =>
-                                setMatrixCards((cards) =>
-                                  cards.map((c, i) => (i === idx ? { ...c, size: sz.v } : c)),
-                                )
-                              }
-                              className={cn(
-                                'min-h-[40px] flex-1 items-center justify-center rounded-input border-[1.5px]',
-                                active ? 'border-primary bg-primary-soft' : 'border-border bg-bg',
-                              )}
-                            >
-                              <Text variant="caption" weight="semibold" tone={active ? 'primary' : 'default'}>
-                                {sz.l}
-                              </Text>
-                            </Pressable>
-                          );
-                        })}
-                      </View>
-                    </View>
-                    <View className="flex-1">
-                      <TextField
-                        label="Tồn tại"
-                        placeholder="VD: 2–6 giờ"
-                        value={cardItem.duration}
-                        onChange={(duration) =>
-                          setMatrixCards((cards) =>
-                            cards.map((c, i) => (i === idx ? { ...c, duration } : c)),
-                          )
-                        }
-                      />
-                    </View>
-                  </View>
                   <View className="gap-1.5">
                     <Text variant="caption" weight="semibold" tone="muted">
-                      Hay xuất hiện
+                      Dạng tổn thương
+                    </Text>
+                    <View className="flex-row flex-wrap gap-1.5">
+                      {b3ShapeOptions.map((opt) => {
+                        const active =
+                          cardItem.shape === opt.option_value ||
+                          cardItem.shape === opt.option_text;
+                        return (
+                          <Pressable
+                            key={opt.option_value}
+                            onPress={() =>
+                              setMatrixCards((cards) =>
+                                cards.map((c, i) =>
+                                  i === idx ? { ...c, shape: opt.option_value } : c,
+                                ),
+                              )
+                            }
+                            className={cn(
+                              'min-h-[36px] items-center justify-center rounded-input border-[1.5px] px-2.5 py-1.5',
+                              active ? 'border-primary bg-primary-soft' : 'border-border bg-bg',
+                            )}
+                          >
+                            <Text variant="caption" weight="semibold" tone={active ? 'primary' : 'default'}>
+                              {opt.option_text}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+
+                  <View className="gap-1.5">
+                    <Text variant="caption" weight="semibold" tone="muted">
+                      Kích thước
                     </Text>
                     <View className="flex-row gap-2">
                       {(
                         [
-                          { v: 'morning', l: 'Sáng' },
-                          { v: 'afternoon', l: 'Chiều' },
-                          { v: 'night', l: 'Đêm' },
+                          { v: 'le_5mm', l: '≤ 5 mm' },
+                          { v: 'gt_5mm', l: '> 5 mm' },
                         ] as const
-                      ).map((t) => {
-                        const active = cardItem.commonTimes.includes(t.v);
+                      ).map((sz) => {
+                        const active = cardItem.size === sz.v;
                         return (
                           <Pressable
-                            key={t.v}
+                            key={sz.v}
                             onPress={() =>
                               setMatrixCards((cards) =>
-                                cards.map((c, i) =>
-                                  i === idx
-                                    ? {
-                                        ...c,
-                                        commonTimes: active
-                                          ? c.commonTimes.filter((x) => x !== t.v)
-                                          : [...c.commonTimes, t.v],
-                                      }
-                                    : c,
-                                ),
+                                cards.map((c, i) => (i === idx ? { ...c, size: sz.v } : c)),
                               )
                             }
                             className={cn(
@@ -728,7 +793,78 @@ export function ChronicStepScreen() {
                             )}
                           >
                             <Text variant="caption" weight="semibold" tone={active ? 'primary' : 'default'}>
-                              {t.l}
+                              {sz.l}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+
+                  <View className="gap-1.5">
+                    <Text variant="caption" weight="semibold" tone="muted">
+                      Thời gian tồn tại
+                    </Text>
+                    <View className="flex-row flex-wrap gap-1.5">
+                      {b3DurationOptions.map((opt) => {
+                        const active =
+                          cardItem.duration === opt.option_value ||
+                          cardItem.duration === opt.option_text;
+                        return (
+                          <Pressable
+                            key={opt.option_value}
+                            onPress={() =>
+                              setMatrixCards((cards) =>
+                                cards.map((c, i) =>
+                                  i === idx ? { ...c, duration: opt.option_value } : c,
+                                ),
+                              )
+                            }
+                            className={cn(
+                              'min-h-[36px] items-center justify-center rounded-input border-[1.5px] px-2.5 py-1.5',
+                              active ? 'border-primary bg-primary-soft' : 'border-border bg-bg',
+                            )}
+                          >
+                            <Text variant="caption" weight="semibold" tone={active ? 'primary' : 'default'}>
+                              {opt.option_text}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+
+                  <View className="gap-1.5">
+                    <Text variant="caption" weight="semibold" tone="muted">
+                      Hay xuất hiện
+                    </Text>
+                    <View className="flex-row flex-wrap gap-1.5">
+                      {b3TimeOptions.map((opt) => {
+                        const active = cardItem.commonTimes.includes(opt.option_value);
+                        return (
+                          <Pressable
+                            key={opt.option_value}
+                            onPress={() =>
+                              setMatrixCards((cards) =>
+                                cards.map((c, i) =>
+                                  i === idx
+                                    ? {
+                                        ...c,
+                                        commonTimes: active
+                                          ? c.commonTimes.filter((x) => x !== opt.option_value)
+                                          : [...c.commonTimes, opt.option_value],
+                                      }
+                                    : c,
+                                ),
+                              )
+                            }
+                            className={cn(
+                              'min-h-[36px] items-center justify-center rounded-input border-[1.5px] px-3 py-1.5',
+                              active ? 'border-primary bg-primary-soft' : 'border-border bg-bg',
+                            )}
+                          >
+                            <Text variant="caption" weight="semibold" tone={active ? 'primary' : 'default'}>
+                              {opt.option_text}
                             </Text>
                           </Pressable>
                         );
@@ -744,12 +880,12 @@ export function ChronicStepScreen() {
         {currentId === 'B.3' && b3Sub === 4 && (
           <View className="gap-3">
             <Text variant="h1" className="text-[22px] leading-[30px]">
-              Điều gì thường khiến sẩn phù nặng hơn?
+              {getQuestionText(tpl, 'MAN_B3_YEU_TO_NANG', 'Điều gì thường khiến sẩn phù nặng hơn?')}
             </Text>
             <Text variant="caption" tone="muted">
               Có thể chọn nhiều yếu tố
             </Text>
-            {B3_AGGRAVATING.map((factor) => {
+            {b3Aggravating.map((factor) => {
               const selected = chronic.b3AggravatingFactors.includes(factor);
               return (
                 <SelectableOptionCard
@@ -776,9 +912,9 @@ export function ChronicStepScreen() {
           <View className="gap-3">
             <TriggerRecap />
             <Text variant="h1" className="text-[22px] leading-[30px]">
-              Phù mạch xuất hiện trong hoàn cảnh nào?
+              {getQuestionText(tpl, 'MAN_B4_HOAN_CANH', 'Phù mạch xuất hiện trong hoàn cảnh nào?')}
             </Text>
-            {B4_CONTEXTS_GENERAL.map((ctx) => {
+            {b4ContextsGeneral.map((ctx) => {
               const active = chronic.b4Contexts.includes(ctx);
               return (
                 <SelectableOptionCard
@@ -800,7 +936,7 @@ export function ChronicStepScreen() {
             <Text variant="tiny" weight="bold" tone="muted" className="mt-1 uppercase tracking-[0.5px]">
               Sau khi dùng thuốc
             </Text>
-            {B4_CONTEXTS_MEDS.map((ctx) => {
+            {b4ContextsMeds.map((ctx) => {
               const active = chronic.b4Contexts.includes(ctx);
               return (
                 <SelectableOptionCard
@@ -819,9 +955,9 @@ export function ChronicStepScreen() {
                 />
               );
             })}
-            {chronic.b4Contexts.includes('Thuốc khác (ghi rõ)') && (
+            {chronic.b4Contexts.some((c) => c.toLowerCase().includes('khác')) && (
               <TextField
-                label="Tên thuốc nghi ngờ khác"
+                label="Tên thuốc / hoàn cảnh nghi ngờ khác"
                 value={chronic.b4OtherContext}
                 onChange={(b4OtherContext) => patchChronic((p) => ({ ...p, b4OtherContext }))}
               />
@@ -832,10 +968,10 @@ export function ChronicStepScreen() {
         {currentId === 'B.4' && b4Sub === 2 && (
           <View className="gap-4">
             <Text variant="h1" className="text-[22px] leading-[30px]">
-              Bạn bị sưng ở vị trí nào?
+              {getQuestionText(tpl, 'MAN_B4_VI_TRI', 'Bạn bị sưng ở vị trí nào?')}
             </Text>
             <View className="flex-row flex-wrap gap-2">
-              {B4_LOCATIONS.map((loc) => {
+              {b4Locations.map((loc) => {
                 const active = chronic.b4Locations.includes(loc.label);
                 return (
                   <Pressable
@@ -941,7 +1077,7 @@ export function ChronicStepScreen() {
                 Khi KHÔNG dùng thuốc
               </Text>
               <View className="flex-row flex-wrap gap-2">
-                {B4_DUR_NO_MED.map((d) => {
+                {b4DurNoMed.map((d) => {
                   const active = chronic.b4DurationNoMed === d;
                   return (
                     <Pressable
@@ -966,7 +1102,7 @@ export function ChronicStepScreen() {
                 Khi CÓ dùng thuốc
               </Text>
               <View className="flex-row flex-wrap gap-2">
-                {B4_DUR_WITH_MED.map((d) => {
+                {b4DurWithMed.map((d) => {
                   const active = chronic.b4DurationWithMed === d;
                   return (
                     <Pressable
@@ -1069,6 +1205,17 @@ export function ChronicStepScreen() {
                 />
               )}
             </View>
+
+            <TextField
+              label={getQuestionText(
+                tpl,
+                'MAN_B5_CACH_DAY',
+                'Đợt gần nhất trước đây cách đợt bệnh hiện tại bao lâu?',
+              )}
+              placeholder="VD: 6 tháng trước"
+              value={chronic.b5LastEpisodeAgo ?? ''}
+              onChange={(b5LastEpisodeAgo) => patchChronic((p) => ({ ...p, b5LastEpisodeAgo }))}
+            />
 
             <TextField
               label="Mô tả thêm diễn biến các đợt trước (không bắt buộc)"
@@ -1395,41 +1542,43 @@ export function ChronicStepScreen() {
         )}
       </View>
 
-      <ContentModal
+      <BottomSheet
         visible={redAlertPopup}
         title="Cảnh báo vị trí nguy hiểm"
         onClose={() => setRedAlertPopup(false)}
-      >
-        <View className="gap-4 pb-2">
-          <View className="items-center gap-2 rounded-card bg-danger-soft p-4">
-            <View className="h-11 w-11 items-center justify-center rounded-full bg-danger">
-              <Icon as={AlertTriangle} size={22} color="on-primary" />
-            </View>
-            <Text variant="h3" tone="danger" align="center">
-              Phù nề vùng Họng – Thanh quản có nguy cơ gây nghẽn thở
-            </Text>
-            <Text align="center" className="text-[15px] leading-[22px]">
-              Nếu đang khó thở hoặc nuốt vướng, hãy mở màn hình Sàng lọc &amp; Gọi 115 ngay lập tức.
-            </Text>
+        footer={
+          <View className="gap-2.5">
+            <Button
+              title="Mở màn Sàng lọc & Gọi 115"
+              variant="danger"
+              leftIcon={PhoneCall}
+              fullWidth
+              onPress={() => {
+                setRedAlertPopup(false);
+                router.push('/patient/triage');
+              }}
+            />
+            <Button
+              title="Tôi không khó thở, tiếp tục khai báo"
+              variant="outline"
+              fullWidth
+              onPress={() => setRedAlertPopup(false)}
+            />
           </View>
-          <Button
-            title="Mở màn Sàng lọc & Gọi 115"
-            variant="danger"
-            leftIcon={PhoneCall}
-            fullWidth
-            onPress={() => {
-              setRedAlertPopup(false);
-              router.push('/triage');
-            }}
-          />
-          <Button
-            title="Tôi không khó thở, tiếp tục khai báo"
-            variant="outline"
-            fullWidth
-            onPress={() => setRedAlertPopup(false)}
-          />
+        }
+      >
+        <View className="items-center gap-2.5 rounded-card bg-danger-soft p-4">
+          <View className="h-11 w-11 items-center justify-center rounded-full bg-danger">
+            <Icon as={AlertTriangle} size={22} color="on-primary" />
+          </View>
+          <Text variant="h3" tone="danger" align="center">
+            Phù nề vùng Họng – Thanh quản có nguy cơ gây nghẽn thở
+          </Text>
+          <Text align="center" className="text-[15px] leading-[22px]">
+            Nếu đang khó thở hoặc nuốt vướng, hãy mở màn hình Sàng lọc &amp; Gọi 115 ngay lập tức.
+          </Text>
         </View>
-      </ContentModal>
+      </BottomSheet>
     </Screen>
   );
 }
