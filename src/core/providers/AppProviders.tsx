@@ -17,7 +17,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { api, queryClient } from '@/core/api';
 import { session, useSession } from '@/core/auth';
 import { initialTriage } from '@/core/storage';
-import { ScreenNoticeContext, Text, ToastHost } from '@/shared/ui';
+import { AppLoadingScreen, ScreenNoticeContext, Text, ToastHost } from '@/shared/ui';
 
 import { startConnectivity, syncConnectivity, useOnline } from './connectivity';
 import { restoreOfflineCache, startOfflineCache } from './offline-cache';
@@ -119,8 +119,10 @@ export function AppProviders({ children }: { children: ReactNode }) {
 
   useAppFocusRefetch();
 
-  // Giữ splash tới khi font + phiên đăng nhập sẵn sàng.
-  if (!ready) return null;
+  // Giữ native splash trên Mobile; trên Web hiển thị màn hình loading MayDay liền mạch.
+  if (!ready) {
+    return Platform.OS === 'web' ? <AppLoadingScreen /> : null;
+  }
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>

@@ -34,6 +34,19 @@ type ChronicSectionItem = {
   readonly title: string;
 };
 
+type TemplateChoiceOption = {
+  readonly option_value: string;
+  readonly option_text: string;
+};
+
+type ChronicQuestionTexts = {
+  readonly b3Context: string;
+  readonly b3Aggravating: string;
+  readonly b4Context: string;
+  readonly b4Location: string;
+  readonly b5LastEpisodeAgo: string;
+};
+
 function pairItems<T>(items: readonly T[]): T[][] {
   const rows: T[][] = [];
   for (let i = 0; i < items.length; i += 2) {
@@ -93,13 +106,18 @@ export type ChronicStepWebViewProps = {
   b3MatrixTab: 'no_med' | 'with_med';
   b4Sub: 1 | 2 | 3;
   draft: PatientIntakeDraft;
+  b3SpontaneousLabel: string;
   b3Triggers: readonly string[];
+  b3ShapeOptions: readonly TemplateChoiceOption[];
+  b3DurationOptions: readonly TemplateChoiceOption[];
+  b3TimeOptions: readonly TemplateChoiceOption[];
   b3Aggravating: readonly string[];
   b4ContextsGeneral: readonly string[];
   b4ContextsMeds: readonly string[];
   b4Locations: readonly { label: string; danger: boolean }[];
   b4DurNoMed: readonly string[];
   b4DurWithMed: readonly string[];
+  questionTexts: ChronicQuestionTexts;
   submitting: boolean;
   redAlertPopup: boolean;
   lastSavedAt: string | null;
@@ -134,13 +152,18 @@ export function ChronicStepWebView({
   b3MatrixTab,
   b4Sub,
   draft,
+  b3SpontaneousLabel,
   b3Triggers,
+  b3ShapeOptions,
+  b3DurationOptions,
+  b3TimeOptions,
   b3Aggravating,
   b4ContextsGeneral,
   b4ContextsMeds,
   b4Locations,
   b4DurNoMed,
   b4DurWithMed,
+  questionTexts,
   submitting,
   redAlertPopup,
   lastSavedAt,
@@ -626,20 +649,29 @@ export function ChronicStepWebView({
               <View className="gap-4">
                 <TriggerRecap />
                 <Text variant="h2" className="text-[20px]">
-                  Sẩn phù thường xuất hiện trong hoàn cảnh nào?
+                  {questionTexts.b3Context}
                 </Text>
 
                 <SelectableOptionCard
                   mode="multi"
-                  title="Ngẫu nhiên, không rõ nguyên nhân"
-                  selected={chronic.b3Triggers.includes('spontaneous')}
+                  title={b3SpontaneousLabel}
+                  selected={
+                    chronic.b3Triggers.includes('ngau_nhien') ||
+                    chronic.b3Triggers.includes('spontaneous')
+                  }
                   onPress={() =>
-                    onPatchChronic((p) => ({
-                      ...p,
-                      b3Triggers: p.b3Triggers.includes('spontaneous')
-                        ? p.b3Triggers.filter((x) => x !== 'spontaneous')
-                        : [...p.b3Triggers, 'spontaneous'],
-                    }))
+                    onPatchChronic((p) => {
+                      const has =
+                        p.b3Triggers.includes('ngau_nhien') ||
+                        p.b3Triggers.includes('spontaneous');
+                      const cleaned = p.b3Triggers.filter(
+                        (x) => x !== 'ngau_nhien' && x !== 'spontaneous',
+                      );
+                      return {
+                        ...p,
+                        b3Triggers: has ? cleaned : [...cleaned, 'ngau_nhien'],
+                      };
+                    })
                   }
                 />
 
@@ -680,7 +712,7 @@ export function ChronicStepWebView({
                   })}
                 </View>
 
-                {chronic.b3Triggers.includes('Vật cụ thể (ghi rõ)') ? (
+                {chronic.b3Triggers.some((t) => t.toLowerCase().includes('vật cụ thể')) ? (
                   <TextField
                     label="Vật cụ thể gây kích thích"
                     placeholder="VD: Dây thắt lưng, quai túi..."
@@ -691,7 +723,7 @@ export function ChronicStepWebView({
                   />
                 ) : null}
 
-                {chronic.b3Triggers.includes('Khác (ghi rõ)') ? (
+                {chronic.b3Triggers.some((t) => t.toLowerCase().includes('khác')) ? (
                   <TextField
                     label="Hoàn cảnh kích thích khác"
                     placeholder="Ghi rõ..."
@@ -783,36 +815,87 @@ export function ChronicStepWebView({
                     setMatrixCards((cards) => cards.filter((_, i) => i !== idx))
                   }
                   renderItem={(cardItem, idx) => (
-                    <View className="gap-3.5">
-                      <View className="flex-row items-start gap-4">
-                        <View className="min-w-0 flex-1">
-                          <TextField
-                            label="Dạng tổn thương"
-                            placeholder="VD: Hình vòng, mảng lớn, chấm nhỏ..."
-                            value={cardItem.shape}
-                            onChange={(shape) =>
-                              setMatrixCards((cards) =>
-                                cards.map((c, i) => (i === idx ? { ...c, shape } : c)),
-                              )
-                            }
-                          />
+                    <View className="gap-4">
+                      <View className="gap-2">
+                        <Text variant="caption" weight="semibold" tone="muted">
+                          Dạng tổn thương
+                        </Text>
+                        <View className="flex-row flex-wrap gap-2">
+                          {b3ShapeOptions.map((opt) => {
+                            const active =
+                              cardItem.shape === opt.option_value ||
+                              cardItem.shape === opt.option_text;
+                            return (
+                              <Pressable
+                                key={opt.option_value}
+                                onPress={() =>
+                                  setMatrixCards((cards) =>
+                                    cards.map((c, i) =>
+                                      i === idx ? { ...c, shape: opt.option_value } : c,
+                                    ),
+                                  )
+                                }
+                                className={cn(
+                                  'min-h-[40px] items-center justify-center rounded-input border-[1.5px] px-3.5 py-2',
+                                  active
+                                    ? 'border-primary bg-primary-soft'
+                                    : 'border-border bg-bg hover:border-primary/45',
+                                )}
+                              >
+                                <Text
+                                  className="text-[14px]"
+                                  weight="semibold"
+                                  tone={active ? 'primary' : 'default'}
+                                >
+                                  {opt.option_text}
+                                </Text>
+                              </Pressable>
+                            );
+                          })}
                         </View>
-                        <View className="min-w-0 flex-1">
-                          <TextField
-                            label="Thời gian tồn tại"
-                            placeholder="VD: 2–6 giờ"
-                            value={cardItem.duration}
-                            onChange={(duration) =>
-                              setMatrixCards((cards) =>
-                                cards.map((c, i) => (i === idx ? { ...c, duration } : c)),
-                              )
-                            }
-                          />
+                      </View>
+
+                      <View className="gap-2">
+                        <Text variant="caption" weight="semibold" tone="muted">
+                          Thời gian tồn tại
+                        </Text>
+                        <View className="flex-row flex-wrap gap-2">
+                          {b3DurationOptions.map((opt) => {
+                            const active =
+                              cardItem.duration === opt.option_value ||
+                              cardItem.duration === opt.option_text;
+                            return (
+                              <Pressable
+                                key={opt.option_value}
+                                onPress={() =>
+                                  setMatrixCards((cards) =>
+                                    cards.map((c, i) =>
+                                      i === idx ? { ...c, duration: opt.option_value } : c,
+                                    ),
+                                  )
+                                }
+                                className={cn(
+                                  'min-h-[40px] items-center justify-center rounded-input border-[1.5px] px-3.5 py-2',
+                                  active
+                                    ? 'border-primary bg-primary-soft'
+                                    : 'border-border bg-bg hover:border-primary/45',
+                                )}
+                              >
+                                <Text
+                                  className="text-[14px]"
+                                  weight="semibold"
+                                  tone={active ? 'primary' : 'default'}
+                                >
+                                  {opt.option_text}
+                                </Text>
+                              </Pressable>
+                            );
+                          })}
                         </View>
                       </View>
 
                       <View className="flex-row items-start gap-4">
-                        <View className="min-w-0 flex-1 gap-1.5">
+                        <View className="min-w-0 flex-1 gap-2">
                           <Text variant="caption" weight="semibold" tone="muted">
                             Kích thước
                           </Text>
@@ -838,7 +921,7 @@ export function ChronicStepWebView({
                                     'min-h-[42px] flex-1 items-center justify-center rounded-input border-[1.5px]',
                                     active
                                       ? 'border-primary bg-primary-soft'
-                                      : 'border-border bg-bg',
+                                      : 'border-border bg-bg hover:border-primary/45',
                                   )}
                                 >
                                   <Text
@@ -854,22 +937,16 @@ export function ChronicStepWebView({
                           </View>
                         </View>
 
-                        <View className="min-w-0 flex-1 gap-1.5">
+                        <View className="min-w-0 flex-1 gap-2">
                           <Text variant="caption" weight="semibold" tone="muted">
-                            Hay xuất hiện vào buổi
+                            Hay xuất hiện
                           </Text>
-                          <View className="flex-row gap-2">
-                            {(
-                              [
-                                { v: 'morning', l: 'Sáng' },
-                                { v: 'afternoon', l: 'Chiều' },
-                                { v: 'night', l: 'Đêm' },
-                              ] as const
-                            ).map((t) => {
-                              const active = cardItem.commonTimes.includes(t.v);
+                          <View className="flex-row flex-wrap gap-2">
+                            {b3TimeOptions.map((opt) => {
+                              const active = cardItem.commonTimes.includes(opt.option_value);
                               return (
                                 <Pressable
-                                  key={t.v}
+                                  key={opt.option_value}
                                   onPress={() =>
                                     setMatrixCards((cards) =>
                                       cards.map((c, i) =>
@@ -877,18 +954,20 @@ export function ChronicStepWebView({
                                           ? {
                                               ...c,
                                               commonTimes: active
-                                                ? c.commonTimes.filter((x) => x !== t.v)
-                                                : [...c.commonTimes, t.v],
+                                                ? c.commonTimes.filter(
+                                                    (x) => x !== opt.option_value,
+                                                  )
+                                                : [...c.commonTimes, opt.option_value],
                                             }
                                           : c,
                                       ),
                                     )
                                   }
                                   className={cn(
-                                    'min-h-[42px] flex-1 items-center justify-center rounded-input border-[1.5px]',
+                                    'min-h-[42px] items-center justify-center rounded-input border-[1.5px] px-3.5 py-2',
                                     active
                                       ? 'border-primary bg-primary-soft'
-                                      : 'border-border bg-bg',
+                                      : 'border-border bg-bg hover:border-primary/45',
                                   )}
                                 >
                                   <Text
@@ -896,7 +975,7 @@ export function ChronicStepWebView({
                                     weight="semibold"
                                     tone={active ? 'primary' : 'default'}
                                   >
-                                    {t.l}
+                                    {opt.option_text}
                                   </Text>
                                 </Pressable>
                               );
@@ -914,7 +993,7 @@ export function ChronicStepWebView({
               <View className="gap-3.5">
                 <View className="gap-0.5">
                   <Text variant="h2" className="text-[20px]">
-                    Điều gì thường khiến sẩn phù nặng hơn?
+                    {questionTexts.b3Aggravating}
                   </Text>
                   <Text className="text-[14.5px] text-muted">Có thể chọn nhiều yếu tố.</Text>
                 </View>
@@ -989,7 +1068,7 @@ export function ChronicStepWebView({
               <View className="gap-4">
                 <TriggerRecap />
                 <Text variant="h2" className="text-[20px]">
-                  Phù mạch xuất hiện trong hoàn cảnh nào?
+                  {questionTexts.b4Context}
                 </Text>
 
                 <View className="gap-3">
@@ -1052,9 +1131,9 @@ export function ChronicStepWebView({
                   ))}
                 </View>
 
-                {chronic.b4Contexts.includes('Thuốc khác (ghi rõ)') ? (
+                {chronic.b4Contexts.some((c) => c.toLowerCase().includes('khác')) ? (
                   <TextField
-                    label="Tên thuốc nghi ngờ khác"
+                    label="Tên thuốc / hoàn cảnh nghi ngờ khác"
                     value={chronic.b4OtherContext}
                     onChange={(b4OtherContext) =>
                       onPatchChronic((p) => ({ ...p, b4OtherContext }))
@@ -1068,7 +1147,7 @@ export function ChronicStepWebView({
               <View className="gap-5">
                 <View className="gap-2.5">
                   <Text variant="h2" className="text-[20px]">
-                    Bạn bị sưng ở vị trí nào?
+                    {questionTexts.b4Location}
                   </Text>
                   <View className="flex-row flex-wrap gap-2.5">
                     {b4Locations.map((loc) => {
@@ -1111,7 +1190,7 @@ export function ChronicStepWebView({
                   </View>
                 </View>
 
-                {chronic.b4Locations.includes('Họng – thanh quản') ? (
+                {b4Locations.some((l) => l.danger && chronic.b4Locations.includes(l.label)) ? (
                   <Card padding="md" className="border-danger bg-danger-soft">
                     <Text weight="semibold" tone="danger" className="text-[14.5px] leading-[21px]">
                       Chọn họng – thanh quản kèm khó thở hoặc khó nuốt sẽ kích hoạt lại cảnh báo phản vệ Bước 0.
@@ -1355,6 +1434,15 @@ export function ChronicStepWebView({
                 />
               ) : null}
             </View>
+
+            <TextField
+              label={questionTexts.b5LastEpisodeAgo}
+              placeholder="VD: 6 tháng trước"
+              value={chronic.b5LastEpisodeAgo ?? ''}
+              onChange={(b5LastEpisodeAgo) =>
+                onPatchChronic((p) => ({ ...p, b5LastEpisodeAgo }))
+              }
+            />
 
             <TextField
               label="Mô tả thêm diễn biến các đợt trước (không bắt buộc)"

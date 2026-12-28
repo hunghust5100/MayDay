@@ -1,10 +1,10 @@
 import { StatusBar } from 'expo-status-bar';
-import { ChevronLeft, HeartPulse } from 'lucide-react-native';
+import { ChevronLeft } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { APP_NAME } from '@/shared/constants';
-import { Card, Icon, IconButton, Screen, Text } from '@/shared/ui';
+import { BrandLogo, Card, IconButton, Screen, Text } from '@/shared/ui';
 
 type AuthScaffoldProps = {
   title: string;
@@ -19,11 +19,9 @@ export function AuthScaffold({ title, subtitle, onBack, children, footer }: Auth
     <Screen contentClassName="justify-center py-4 roomy:py-8">
       <StatusBar style="dark" />
       <View className="w-full max-w-[460px] self-center gap-4 roomy:gap-6">
-        <View className="flex-row items-center gap-2">
+        <View className="flex-row items-center gap-2.5">
           {onBack && <IconButton icon={ChevronLeft} accessibilityLabel="Quay lại" onPress={onBack} />}
-          <View className="h-[40px] w-[40px] items-center justify-center rounded-input bg-primary">
-            <Icon as={HeartPulse} size={23} color="on-primary" />
-          </View>
+          <BrandLogo size={40} variant="filled" />
           <Text variant="h2" tone="primary">
             {APP_NAME}
           </Text>

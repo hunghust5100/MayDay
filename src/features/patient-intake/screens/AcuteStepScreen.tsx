@@ -231,7 +231,11 @@ export function AcuteStepScreen() {
   const isLast = index === sections.length - 1;
 
   const skinSymptoms = useMemo(
-    () => getQuestionOptions(tpl, 'CAP_A2_TRIEU_CHUNG').map((o) => o.option_text),
+    () =>
+      getQuestionOptions(tpl, 'CAP_A2_TRIEU_CHUNG').map((o) => ({
+        label: o.option_text,
+        hasTextInput: o.has_text_input === 1,
+      })),
     [tpl],
   );
   const skinHistories = useMemo(
@@ -275,6 +279,68 @@ export function AcuteStepScreen() {
         danger: o.option_value !== 'khong_co',
         hasTextInput: o.has_text_input === 1,
       })),
+    [tpl],
+  );
+  const questionTexts = useMemo(
+    () => ({
+      a1Onset: getQuestionText(tpl, 'CAP_A1_THOI_GIAN', 'Đợt này xuất hiện từ khi nào?'),
+      a2Symptom: getQuestionText(
+        tpl,
+        'CAP_A2_TRIEU_CHUNG',
+        'Đợt này bạn đang có biểu hiện nào ở da?',
+      ),
+      a2History: getQuestionText(tpl, 'CAP_A2_TIEN_SU', 'Tiền sử bệnh da liên quan'),
+      a3Symptom: getQuestionText(
+        tpl,
+        'CAP_A3_TRIEU_CHUNG',
+        'Bạn có triệu chứng hô hấp nào không?',
+      ),
+      a3History: getQuestionText(tpl, 'CAP_A3_TIEN_SU', 'Tiền sử bệnh hô hấp'),
+      a4Symptom: getQuestionText(
+        tpl,
+        'CAP_A4_TRIEU_CHUNG',
+        'Bạn có biểu hiện tuần hoàn nào không?',
+      ),
+      a4History: getQuestionText(tpl, 'CAP_A4_TIEN_SU', 'Tiền sử tim mạch liên quan'),
+      a5Symptom: getQuestionText(
+        tpl,
+        'CAP_A5_TRIEU_CHUNG',
+        'Bạn có biểu hiện tiêu hóa nào không?',
+      ),
+      a5History: getQuestionText(tpl, 'CAP_A5_TIEN_SU', 'Tiền sử bệnh tiêu hóa'),
+      a6Other: getQuestionText(tpl, 'CAP_A6_KHAC', 'Biểu hiện nhiễm trùng khác (nếu có)'),
+      a7Treated: getQuestionText(
+        tpl,
+        'CAP_A7_DA_DIEU_TRI',
+        'Bạn đã dùng thuốc gì cho đợt này chưa?',
+      ),
+      a7Detail: getQuestionText(tpl, 'CAP_A7_CHI_TIET', 'Tên thuốc / cách điều trị đã dùng'),
+      a8Count: getQuestionText(
+        tpl,
+        'CAP_A8_SO_LAN',
+        'Trước đây từng bị mày đay cấp bao nhiêu lần?',
+      ),
+      a8FirstAge: getQuestionText(
+        tpl,
+        'CAP_A8_TUOI_LAN_DAU',
+        'Bị mày đay lần đầu năm bao nhiêu tuổi?',
+      ),
+      a8LastAgo: getQuestionText(
+        tpl,
+        'CAP_A8_DOT_GAN_NHAT',
+        'Đợt mày đay gần nhất trước đây cách bao lâu?',
+      ),
+      a8AvgDuration: getQuestionText(
+        tpl,
+        'CAP_A8_THOI_GIAN_KEO_DAI',
+        'Mỗi đợt thường kéo dài trung bình bao lâu?',
+      ),
+      a9Family: getQuestionText(
+        tpl,
+        'CAP_A9_TIEN_SU_GIA_DINH',
+        'Trong gia đình có ai từng mắc mày đay hoặc bệnh dị ứng tương tự không?',
+      ),
+    }),
     [tpl],
   );
 
@@ -410,13 +476,14 @@ export function AcuteStepScreen() {
         draft={draft}
         onsetChips={ONSET_CHIPS}
         skinSymptoms={skinSymptoms}
-        skinHistories={skinHistories.map((h) => h.label)}
+        skinHistories={skinHistories}
         respiratorySymptoms={respiratorySymptoms}
-        respiratoryHistories={respiratoryHistories.map((h) => h.label)}
+        respiratoryHistories={respiratoryHistories}
         cardioSymptoms={cardioSymptoms}
         cardioHistories={[]}
         giSymptoms={giSymptoms}
         giHistories={[]}
+        questionTexts={questionTexts}
         comorbidityLabels={COMORBIDITY_LABELS}
         submitting={submitting}
         redAlertPopup={redAlertPopup}
@@ -513,7 +580,7 @@ export function AcuteStepScreen() {
             ) : null}
             <OrganThreeTierSection
               question={getQuestionText(tpl, 'CAP_A2_TRIEU_CHUNG', 'Đợt này bạn đang có biểu hiện nào ở da?')}
-              symptoms={skinSymptoms.map((label) => ({ label }))}
+              symptoms={skinSymptoms}
               historyTitle={getQuestionText(tpl, 'CAP_A2_TIEN_SU', 'Tiền sử bệnh da liên quan')}
               histories={skinHistories}
               value={draft.acute.skin}

@@ -171,6 +171,32 @@ export function ChronicStepScreen() {
     () => getQuestionOptions(tpl, 'MAN_B4_TON_TAI_CT').map((o) => o.option_text),
     [tpl],
   );
+  const questionTexts = useMemo(
+    () => ({
+      b3Context: getQuestionText(
+        tpl,
+        'MAN_B3_HOAN_CANH',
+        'Sẩn phù thường xuất hiện trong hoàn cảnh nào?',
+      ),
+      b3Aggravating: getQuestionText(
+        tpl,
+        'MAN_B3_YEU_TO_NANG',
+        'Điều gì thường khiến sẩn phù nặng hơn?',
+      ),
+      b4Context: getQuestionText(
+        tpl,
+        'MAN_B4_HOAN_CANH',
+        'Phù mạch xuất hiện trong hoàn cảnh nào?',
+      ),
+      b4Location: getQuestionText(tpl, 'MAN_B4_VI_TRI', 'Bạn bị sưng ở vị trí nào?'),
+      b5LastEpisodeAgo: getQuestionText(
+        tpl,
+        'MAN_B5_CACH_DAY',
+        'Đợt gần nhất trước đây cách đợt bệnh hiện tại bao lâu?',
+      ),
+    }),
+    [tpl],
+  );
 
   const manifestation = chronic.b2Manifestation ?? draft.classify.lesionKind;
   const activeIds = visibleChronicSectionIds(manifestation).filter(
@@ -332,13 +358,18 @@ export function ChronicStepScreen() {
         b3MatrixTab={b3MatrixTab}
         b4Sub={b4Sub}
         draft={draft}
+        b3SpontaneousLabel={b3SpontaneousLabel}
         b3Triggers={b3Triggers}
+        b3ShapeOptions={b3ShapeOptions}
+        b3DurationOptions={b3DurationOptions}
+        b3TimeOptions={b3TimeOptions}
         b3Aggravating={b3Aggravating}
         b4ContextsGeneral={b4ContextsGeneral}
         b4ContextsMeds={b4ContextsMeds}
         b4Locations={b4Locations}
         b4DurNoMed={b4DurNoMed}
         b4DurWithMed={b4DurWithMed}
+        questionTexts={questionTexts}
         submitting={submitting}
         redAlertPopup={redAlertPopup}
         lastSavedAt={lastSavedAt}
@@ -1008,7 +1039,7 @@ export function ChronicStepScreen() {
               })}
             </View>
 
-            {chronic.b4Locations.includes('Họng – thanh quản') && (
+            {b4Locations.some((l) => l.danger && chronic.b4Locations.includes(l.label)) && (
               <Card padding="md" className="border-danger bg-danger-soft">
                 <Text variant="caption" weight="semibold" tone="danger" className="text-[14px]">
                   Chọn họng – thanh quản kèm khó thở hoặc khó nuốt sẽ kích hoạt lại cảnh báo phản vệ Bước 0.

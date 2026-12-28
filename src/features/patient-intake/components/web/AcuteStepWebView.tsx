@@ -37,9 +37,13 @@ const TIMING_RELATIONS: { value: TimingRelation; label: string }[] = [
   { value: 'none', label: 'Không' },
 ];
 
+function isNoneOption(label: string): boolean {
+  return label.trim().toLowerCase() === 'không có';
+}
+
 function toggleMultiWithNone(list: string[], item: string): string[] {
-  if (item === 'Không có') return ['Không có'];
-  const withoutNone = list.filter((x) => x !== 'Không có');
+  if (isNoneOption(item)) return [item];
+  const withoutNone = list.filter((x) => !isNoneOption(x));
   return withoutNone.includes(item)
     ? withoutNone.filter((x) => x !== item)
     : [...withoutNone, item];
@@ -53,6 +57,32 @@ function pairOptions<T>(items: readonly T[]): T[][] {
   return rows;
 }
 
+type AcuteOptionItem = {
+  readonly label: string;
+  readonly danger?: boolean;
+  readonly hasTextInput?: boolean;
+};
+
+type AcuteQuestionTexts = {
+  readonly a1Onset: string;
+  readonly a2Symptom: string;
+  readonly a2History: string;
+  readonly a3Symptom: string;
+  readonly a3History: string;
+  readonly a4Symptom: string;
+  readonly a4History: string;
+  readonly a5Symptom: string;
+  readonly a5History: string;
+  readonly a6Other: string;
+  readonly a7Treated: string;
+  readonly a7Detail: string;
+  readonly a8Count: string;
+  readonly a8FirstAge: string;
+  readonly a8LastAgo: string;
+  readonly a8AvgDuration: string;
+  readonly a9Family: string;
+};
+
 function OrganThreeTierWeb({
   question,
   symptoms,
@@ -64,15 +94,21 @@ function OrganThreeTierWeb({
   dangerBannerText,
 }: {
   question: string;
-  symptoms: { label: string; danger?: boolean }[];
+  symptoms: readonly AcuteOptionItem[];
   historyTitle: string;
-  histories: string[];
+  histories: readonly AcuteOptionItem[];
   value: OrganThreeTier;
   onChange: (next: OrganThreeTier) => void;
   onDangerSelected?: () => void;
   dangerBannerText?: string;
 }) {
   const hasDanger = symptoms.some((s) => s.danger && value.symptoms.includes(s.label));
+  const showSymptomExtra = symptoms.some(
+    (s) => s.hasTextInput && value.symptoms.includes(s.label),
+  );
+  const showHistoryOther = histories.some(
+    (h) => h.hasTextInput && value.history.includes(h.label),
+  );
   const symptomRows = pairOptions(symptoms);
 
   return (
@@ -112,6 +148,15 @@ function OrganThreeTierWeb({
             </View>
           ))}
         </View>
+
+        {showSymptomExtra ? (
+          <TextField
+            label="Ghi rõ thêm (số lần / mô tả)"
+            placeholder="Nhập chi tiết..."
+            value={value.historyOther ?? ''}
+            onChange={(historyOther) => onChange({ ...value, historyOther })}
+          />
+        ) : null}
       </View>
 
       {hasDanger && dangerBannerText ? (
@@ -129,30 +174,40 @@ function OrganThreeTierWeb({
           {historyTitle}
         </Text>
         {histories.length > 0 ? (
-          <View className="flex-row flex-wrap gap-2.5">
-            {histories.map((h) => {
-              const active = value.history.includes(h);
-              return (
-                <Pressable
-                  key={h}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: active }}
-                  onPress={() =>
-                    onChange({ ...value, history: toggleMultiWithNone(value.history, h) })
-                  }
-                  className={cn(
-                    'min-h-[44px] items-center justify-center rounded-full border-[1.5px] px-4 py-2 active:opacity-80',
-                    active
-                      ? 'border-primary bg-primary-soft'
-                      : 'border-border bg-surface hover:border-primary/45',
-                  )}
-                >
-                  <Text className="text-[14.5px]" weight="semibold" tone={active ? 'primary' : 'default'}>
-                    {h}
-                  </Text>
-                </Pressable>
-              );
-            })}
+          <View className="gap-3">
+            <View className="flex-row flex-wrap gap-2.5">
+              {histories.map((h) => {
+                const active = value.history.includes(h.label);
+                return (
+                  <Pressable
+                    key={h.label}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: active }}
+                    onPress={() =>
+                      onChange({ ...value, history: toggleMultiWithNone(value.history, h.label) })
+                    }
+                    className={cn(
+                      'min-h-[44px] items-center justify-center rounded-full border-[1.5px] px-4 py-2 active:opacity-80',
+                      active
+                        ? 'border-primary bg-primary-soft'
+                        : 'border-border bg-surface hover:border-primary/45',
+                    )}
+                  >
+                    <Text className="text-[14.5px]" weight="semibold" tone={active ? 'primary' : 'default'}>
+                      {h.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {showHistoryOther ? (
+              <TextField
+                label="Ghi rõ bệnh nền khác"
+                placeholder="Nhập tên bệnh..."
+                value={value.historyOther ?? ''}
+                onChange={(historyOther) => onChange({ ...value, historyOther })}
+              />
+            ) : null}
           </View>
         ) : (
           <TextField
@@ -318,14 +373,15 @@ export type AcuteStepWebViewProps = {
   isLast: boolean;
   draft: PatientIntakeDraft;
   onsetChips: readonly string[];
-  skinSymptoms: readonly string[];
-  skinHistories: readonly string[];
-  respiratorySymptoms: { label: string; danger?: boolean }[];
-  respiratoryHistories: readonly string[];
-  cardioSymptoms: { label: string; danger?: boolean }[];
-  cardioHistories: readonly string[];
-  giSymptoms: { label: string; danger?: boolean }[];
-  giHistories: readonly string[];
+  skinSymptoms: readonly AcuteOptionItem[];
+  skinHistories: readonly AcuteOptionItem[];
+  respiratorySymptoms: readonly AcuteOptionItem[];
+  respiratoryHistories: readonly AcuteOptionItem[];
+  cardioSymptoms: readonly AcuteOptionItem[];
+  cardioHistories: readonly AcuteOptionItem[];
+  giSymptoms: readonly AcuteOptionItem[];
+  giHistories: readonly AcuteOptionItem[];
+  questionTexts: AcuteQuestionTexts;
   comorbidityLabels: Record<string, string>;
   submitting: boolean;
   redAlertPopup: boolean;
@@ -361,6 +417,7 @@ export function AcuteStepWebView({
   cardioHistories,
   giSymptoms,
   giHistories,
+  questionTexts,
   comorbidityLabels,
   submitting,
   redAlertPopup,
@@ -488,7 +545,7 @@ export function AcuteStepWebView({
         {current.id === 'A.1' && (
           <View className="gap-5">
             <Text variant="h2" className="text-[20px] leading-[28px]">
-              Đợt này xuất hiện từ khi nào?
+              {questionTexts.a1Onset}
             </Text>
 
             <View className="flex-row flex-wrap gap-2.5">
@@ -554,10 +611,10 @@ export function AcuteStepWebView({
             ) : null}
 
             <OrganThreeTierWeb
-              question="Đợt này bạn đang có biểu hiện nào ở da?"
-              symptoms={skinSymptoms.map((label) => ({ label }))}
-              historyTitle="Tiền sử bệnh da liên quan"
-              histories={[...skinHistories]}
+              question={questionTexts.a2Symptom}
+              symptoms={skinSymptoms}
+              historyTitle={questionTexts.a2History}
+              histories={skinHistories}
               value={draft.acute.skin}
               onChange={(skin) => onPatchAcute((p) => ({ ...p, skin }))}
             />
@@ -566,10 +623,10 @@ export function AcuteStepWebView({
 
         {current.id === 'A.3' && (
           <OrganThreeTierWeb
-            question="Bạn có triệu chứng hô hấp nào không?"
+            question={questionTexts.a3Symptom}
             symptoms={respiratorySymptoms}
-            historyTitle="Tiền sử bệnh hô hấp"
-            histories={[...respiratoryHistories]}
+            historyTitle={questionTexts.a3History}
+            histories={respiratoryHistories}
             value={draft.acute.respiratory}
             onChange={(respiratory) => onPatchAcute((p) => ({ ...p, respiratory }))}
             dangerBannerText="Chọn triệu chứng hô hấp sẽ kích hoạt lại cảnh báo phản vệ Bước 0."
@@ -579,10 +636,10 @@ export function AcuteStepWebView({
 
         {current.id === 'A.4' && (
           <OrganThreeTierWeb
-            question="Bạn có biểu hiện tuần hoàn nào không?"
+            question={questionTexts.a4Symptom}
             symptoms={cardioSymptoms}
-            historyTitle="Tiền sử tim mạch liên quan"
-            histories={[...cardioHistories]}
+            historyTitle={questionTexts.a4History}
+            histories={cardioHistories}
             value={draft.acute.cardiovascular}
             onChange={(cardiovascular) => onPatchAcute((p) => ({ ...p, cardiovascular }))}
             dangerBannerText="Dấu hiệu chóng mặt, tức ngực, sắp ngất có thể là cảnh báo sốc phản vệ."
@@ -592,10 +649,10 @@ export function AcuteStepWebView({
 
         {current.id === 'A.5' && (
           <OrganThreeTierWeb
-            question="Bạn có biểu hiện tiêu hóa nào không?"
+            question={questionTexts.a5Symptom}
             symptoms={giSymptoms}
-            historyTitle="Tiền sử bệnh tiêu hóa"
-            histories={[...giHistories]}
+            historyTitle={questionTexts.a5History}
+            histories={giHistories}
             value={draft.acute.gastrointestinal}
             onChange={(gastrointestinal) => onPatchAcute((p) => ({ ...p, gastrointestinal }))}
             dangerBannerText="Đau bụng quặn hoặc nôn mửa liên tục có thể là biểu hiện phản vệ."
@@ -648,8 +705,9 @@ export function AcuteStepWebView({
             />
 
             <TextField
-              label="Biểu hiện nhiễm trùng khác (nếu có)"
+              label={questionTexts.a6Other}
               placeholder="Sốt, tiêu chảy nhiễm trùng, sâu răng..."
+              multiline
               value={draft.acute.infectionOtherDetail}
               onChange={(infectionOtherDetail) =>
                 onPatchAcute((p) => ({ ...p, infectionOtherDetail }))
@@ -661,7 +719,7 @@ export function AcuteStepWebView({
         {current.id === 'A.7' && (
           <View className="gap-4">
             <YesNoSegmentedWeb
-              question="Bạn đã tự điều trị hoặc dùng thuốc gì cho đợt này chưa?"
+              question={questionTexts.a7Treated}
               value={draft.acute.treatmentBeforeVisit}
               onChange={(treatmentBeforeVisit) =>
                 onPatchAcute((p) => ({ ...p, treatmentBeforeVisit }))
@@ -670,8 +728,8 @@ export function AcuteStepWebView({
 
             {draft.acute.treatmentBeforeVisit === 'yes' ? (
               <TextField
-                label="Tên thuốc / cách điều trị đã dùng"
-                placeholder="VD: Loratadine 10mg, thuốc bôi..."
+                label={questionTexts.a7Detail}
+                placeholder="VD: Loratadine 10mg, 1 viên/ngày, đỡ một phần..."
                 multiline
                 value={draft.acute.treatmentDetails}
                 onChange={(treatmentDetails) => onPatchAcute((p) => ({ ...p, treatmentDetails }))}
@@ -698,7 +756,13 @@ export function AcuteStepWebView({
                 • Dị ứng thuốc/thức ăn:{' '}
                 <Text weight="semibold">
                   {draft.risk.hasAllergyHistory === 'yes'
-                    ? draft.risk.allergyHistoryDetail || 'Có'
+                    ? [
+                        draft.risk.foodAllergyDetail,
+                        draft.risk.medicationAllergyDetail,
+                        draft.risk.allergyHistoryDetail,
+                      ]
+                        .filter(Boolean)
+                        .join(', ') || 'Có'
                     : draft.risk.hasAllergyHistory === 'no'
                       ? 'Không'
                       : 'Chưa khai báo'}
@@ -727,7 +791,7 @@ export function AcuteStepWebView({
             <View className="flex-row gap-4">
               <View className="min-w-0 flex-1">
                 <TextField
-                  label="Trước đây từng bị mày đay cấp bao nhiêu lần?"
+                  label={questionTexts.a8Count}
                   placeholder="VD: 2 lần / Chưa từng"
                   value={draft.acute.a8PreviousCount ?? ''}
                   onChange={(a8PreviousCount) => onPatchAcute((p) => ({ ...p, a8PreviousCount }))}
@@ -735,7 +799,7 @@ export function AcuteStepWebView({
               </View>
               <View className="min-w-0 flex-1">
                 <TextField
-                  label="Bị mày đay lần đầu khi bao nhiêu tuổi?"
+                  label={questionTexts.a8FirstAge}
                   placeholder="VD: 24 tuổi"
                   value={draft.acute.a8FirstAge ?? ''}
                   onChange={(a8FirstAge) => onPatchAcute((p) => ({ ...p, a8FirstAge }))}
@@ -746,7 +810,7 @@ export function AcuteStepWebView({
             <View className="flex-row gap-4">
               <View className="min-w-0 flex-1">
                 <TextField
-                  label="Đợt gần nhất trước đây cách bao lâu?"
+                  label={questionTexts.a8LastAgo}
                   placeholder="VD: 6 tháng trước"
                   value={draft.acute.a8LastEpisodeAgo ?? ''}
                   onChange={(a8LastEpisodeAgo) => onPatchAcute((p) => ({ ...p, a8LastEpisodeAgo }))}
@@ -754,7 +818,7 @@ export function AcuteStepWebView({
               </View>
               <View className="min-w-0 flex-1">
                 <TextField
-                  label="Mỗi đợt thường kéo dài trung bình bao lâu?"
+                  label={questionTexts.a8AvgDuration}
                   placeholder="VD: 3–5 ngày"
                   value={draft.acute.a8AvgDuration ?? ''}
                   onChange={(a8AvgDuration) => onPatchAcute((p) => ({ ...p, a8AvgDuration }))}
@@ -775,7 +839,7 @@ export function AcuteStepWebView({
         {current.id === 'A.9' && (
           <View className="gap-4">
             <YesNoSegmentedWeb
-              question="Trong gia đình có ai từng mắc mày đay, dị ứng hoặc bệnh cơ địa không?"
+              question={questionTexts.a9Family}
               value={draft.acute.familyHistoryHas}
               onChange={(familyHistoryHas) => onPatchAcute((p) => ({ ...p, familyHistoryHas }))}
             />

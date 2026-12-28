@@ -30,11 +30,9 @@ export type LesionsWebViewProps = {
   hasRecordData: boolean;
   writable: boolean;
   episodes: readonly LesionEpisode[];
-  visibleEpisodes: readonly LesionEpisode[];
   episodesLoading: boolean;
   episodesError: string | null;
   onRetryEpisodes: () => void;
-  onLoadMore: () => void;
   modalOpen: boolean;
   onOpenModal: () => void;
   onCloseModal: () => void;

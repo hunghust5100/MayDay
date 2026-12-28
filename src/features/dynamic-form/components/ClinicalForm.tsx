@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import type { ReactNode } from 'react';
 import { CheckboxGroup, DateField, NumberField, RadioGroup, TextField } from '@/shared/form';
 import { Text } from '@/shared/ui';
-import { formatDate } from '@/shared/utils';
+import { formatDate, removeDiacritics } from '@/shared/utils';
 import type { ClinicalTemplate, FormActor, FormQuestion, FormValues } from '@/shared/types/clinical-form';
 import { canFill, isRequired, ordered, questionVisible } from '../utils/form';
 
@@ -13,6 +13,7 @@ export function ClinicalForm({
   actor,
   readOnly = false,
   errors = {},
+  searchQuery,
   renderAttachments,
 }: {
   template: ClinicalTemplate;
@@ -21,17 +22,52 @@ export function ClinicalForm({
   actor: FormActor;
   readOnly?: boolean;
   errors?: Record<string, string>;
+  searchQuery?: string;
   renderAttachments?: (question: FormQuestion, editable: boolean) => ReactNode;
 }) {
   const allQuestions = template.sections.flatMap((s) => s.questions);
+  const queryKey = removeDiacritics((searchQuery ?? '').trim());
+
+  const renderedSections = ordered(template.sections)
+    .map((section) => {
+      const visible = ordered(section.questions).filter((q) =>
+        questionVisible(q, values, allQuestions),
+      );
+      if (!queryKey) return { section, questions: visible };
+      const sectionMatches = removeDiacritics(section.title).includes(queryKey);
+      const questions = sectionMatches
+        ? visible
+        : visible.filter((q) => {
+            const val = values[q.question_id];
+            const opts = ordered(q.options ?? []);
+            const answerText = (Array.isArray(val) ? val : [val])
+              .map((v) => opts.find((o) => o.option_value === v)?.option_text ?? v)
+              .filter((v) => v != null && v !== '')
+              .join(' ');
+            return removeDiacritics(
+              `${q.question_text} ${q.help_text ?? ''} ${answerText}`,
+            ).includes(queryKey);
+          });
+      return { section, questions };
+    })
+    .filter(({ questions }) => !queryKey || questions.length > 0);
+
+  if (queryKey && renderedSections.length === 0) {
+    return (
+      <View className="rounded-input bg-bg px-4 py-6">
+        <Text tone="muted" align="center">
+          Không tìm thấy câu hỏi hoặc câu trả lời phù hợp với “{searchQuery?.trim()}”.
+        </Text>
+      </View>
+    );
+  }
+
   return (
     <View className="gap-5">
-      {ordered(template.sections).map((section) => (
+      {renderedSections.map(({ section, questions }) => (
         <View key={section.section_id} className="gap-4">
           <Text variant="h3">{section.title}</Text>
-          {ordered(section.questions)
-            .filter((q) => questionVisible(q, values, allQuestions))
-            .map((q) => {
+          {questions.map((q) => {
               const value = values[q.question_id];
               const editable = !readOnly && canFill(section.filled_by, actor);
               const props = {

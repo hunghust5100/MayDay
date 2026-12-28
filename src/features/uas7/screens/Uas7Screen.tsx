@@ -277,8 +277,6 @@ export function Uas7Screen() {
           historyLoading={history.isLoading}
           historyError={history.isError}
           onRetryHistory={() => void history.refetch()}
-          visibleCount={visibleCount}
-          onLoadMoreHistory={() => setVisibleCount((c) => c + 14)}
           onNavigateHome={() => router.navigate('/patient')}
           onNavigateTracking={() => router.navigate('/patient/tracking')}
           onNavigateAas7={() => router.push('/patient/aas7' as Href)}

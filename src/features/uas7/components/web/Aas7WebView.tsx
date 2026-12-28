@@ -1,8 +1,9 @@
-import { Activity, CheckCircle2 } from 'lucide-react-native';
+import { Activity, Bell, CheckCircle2 } from 'lucide-react-native';
+import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { SevenDayDiaryStrip, type DiaryDayItem } from '@/features/patient-intake';
-import { getSeverityColor } from '@/shared/constants';
+import { APP_NAME, getSeverityColor } from '@/shared/constants';
 import {
   Button,
   Card,
@@ -11,14 +12,17 @@ import {
   ProgressBar,
   ScoreBarChart,
   Text,
+  WebDataTable,
   WebDetailLayout,
   WebPageHeader,
   WebStatusPill,
   type ScoreBar,
+  type WebTableColumn,
 } from '@/shared/ui';
 import { cn, formatDate, weekdayShort } from '@/shared/utils';
 
 import type { Aas7DayEntry } from '../../screens/Aas7Screen';
+import type { Aas7Score } from '../../types';
 
 const TIME_SLOTS = ['0h – 8h', '8h – 16h', '16h – 0h'] as const;
 
@@ -75,6 +79,9 @@ export type Aas7WebViewProps = {
   recordedDays: number;
   liveDailyScore: number;
   chartBars: readonly ScoreBar[];
+  history: readonly Aas7Score[];
+  historyError: boolean;
+  onRetryHistory: () => void;
   isLoading?: boolean;
   saving?: boolean;
   onSelectDate: (dateKey: string) => void;
@@ -98,6 +105,9 @@ export function Aas7WebView({
   recordedDays,
   liveDailyScore,
   chartBars,
+  history,
+  historyError,
+  onRetryHistory,
   isLoading,
   saving,
   onSelectDate,
@@ -108,6 +118,89 @@ export function Aas7WebView({
   onNavigateUas7,
 }: Aas7WebViewProps) {
   const isBackfillYesterday = selectedDateKey === yesterdayKey;
+  const [historyPage, setHistoryPage] = useState(1);
+  const HISTORY_PAGE_SIZE = 10;
+  const historyTotalPages = Math.max(1, Math.ceil(history.length / HISTORY_PAGE_SIZE));
+  const safeHistoryPage = Math.min(historyPage, historyTotalPages);
+  const pagedHistory = useMemo(
+    () =>
+      history.slice(
+        (safeHistoryPage - 1) * HISTORY_PAGE_SIZE,
+        safeHistoryPage * HISTORY_PAGE_SIZE,
+      ),
+    [history, safeHistoryPage],
+  );
+
+  const historyColumns = useMemo<readonly WebTableColumn<Aas7Score>[]>(
+    () => [
+      {
+        key: 'date',
+        header: 'Ngày ghi nhận',
+        width: 145,
+        render: (item) => (
+          <Text weight="semibold" className="text-[15px]">
+            {formatDate(item.tracking_date)}
+          </Text>
+        ),
+      },
+      {
+        key: 'episode',
+        header: 'Đợt sưng phù',
+        width: 145,
+        align: 'center',
+        render: (item) => (
+          <WebStatusPill
+            label={item.has_swelling_episode ? 'Có sưng phù' : 'Không có'}
+            tone={item.has_swelling_episode ? 'warning' : 'success'}
+            size="md"
+          />
+        ),
+      },
+      {
+        key: 'onset',
+        header: 'Khung giờ',
+        width: 150,
+        render: (item) => (
+          <Text className="text-[14.5px] text-muted" numberOfLines={1}>
+            {item.onset_at?.trim() || '—'}
+          </Text>
+        ),
+      },
+      {
+        key: 'breakdown',
+        header: 'Điểm thành phần (0–3đ)',
+        flex: 1.5,
+        minWidth: 220,
+        render: (item) => (
+          <Text className="text-[14.5px] text-muted" numberOfLines={2}>
+            {item.has_swelling_episode
+              ? `Khó chịu: ${item.discomfort_level ?? 0} · Sinh hoạt: ${item.activity_limitation ?? 0} · Ngoại hình: ${item.appearance_impact ?? 0} · Nặng: ${item.overall_severity ?? 0}`
+              : 'Không có triệu chứng phù mạch'}
+          </Text>
+        ),
+      },
+      {
+        key: 'score',
+        header: 'Tổng điểm',
+        width: 135,
+        align: 'center',
+        render: (item) => (
+          <WebStatusPill
+            label={`${item.daily_aas_score} / 12đ`}
+            tone={
+              item.daily_aas_score === 0
+                ? 'success'
+                : item.daily_aas_score <= 4
+                  ? 'warning'
+                  : 'danger'
+            }
+            size="md"
+          />
+        ),
+      },
+    ],
+    [],
+  );
 
   return (
     <View className="flex-1 bg-bg">
@@ -323,11 +416,26 @@ export function Aas7WebView({
                     onPress={onSave}
                   />
                 </Card>
+
+                {/* Ghi chú nhắc lịch mỗi tối trên app điện thoại */}
+                <Card padding="md" className="flex-row items-start gap-3 border-border bg-surface-2/75">
+                  <View className="mt-0.5 h-9 w-9 shrink-0 items-center justify-center rounded-input bg-primary-soft">
+                    <Icon as={Bell} size={18} color="primary" />
+                  </View>
+                  <View className="min-w-0 flex-1 gap-1">
+                    <Text weight="semibold" className="text-[15px]">
+                      Nhắc điền nhật ký mỗi tối
+                    </Text>
+                    <Text className="text-[14.5px] leading-[21px] text-muted">
+                      Thông báo nhắc lịch tự động mỗi tối chỉ hỗ trợ trên ứng dụng điện thoại {APP_NAME} (iOS / Android). Trên trình duyệt Web, bạn vẫn có thể chấm điểm hôm nay và điền bù ngày hôm qua bình thường.
+                    </Text>
+                  </View>
+                </Card>
               </>
             }
             aside={
               <>
-                {/* Tổng điểm tuần (/ 105) */}
+                {/* Tổng điểm tuần (/ 84) */}
                 <Card padding="lg" className="gap-3.5">
                   <View className="flex-row items-center justify-between gap-2">
                     <View className="flex-row items-center gap-2">
@@ -410,6 +518,32 @@ export function Aas7WebView({
               </>
             }
           />
+
+          {/* Bảng lịch sử chấm điểm AAS7 đầy đủ */}
+          <View className="gap-3">
+            <Text variant="h2">Lịch sử chấm điểm AAS7</Text>
+            <WebDataTable
+              columns={historyColumns}
+              data={pagedHistory}
+              keyExtractor={(item) => String(item.id)}
+              loading={Boolean(isLoading)}
+              skeletonRows={5}
+              error={historyError}
+              errorDescription="Chưa tải được lịch sử điểm AAS7."
+              onRetry={onRetryHistory}
+              emptyIcon={Activity}
+              emptyTitle="Chưa có dữ liệu AAS7"
+              emptyDescription="Các lần chấm điểm phù mạch hằng ngày sẽ được lưu và hiển thị tại đây."
+              pagination={{
+                page: safeHistoryPage,
+                totalPages: historyTotalPages,
+                pageSize: HISTORY_PAGE_SIZE,
+                onPageChange: setHistoryPage,
+              }}
+              totalCount={history.length}
+              minTableWidth={760}
+            />
+          </View>
         </View>
       </ScrollView>
     </View>

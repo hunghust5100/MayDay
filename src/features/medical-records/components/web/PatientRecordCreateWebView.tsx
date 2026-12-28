@@ -119,7 +119,6 @@ export function PatientRecordCreateWebView({
               { label: 'Tạo bệnh án mới' },
             ]}
             title="Tạo hồ sơ bệnh án mới"
-            subtitle="Điền thông tin triệu chứng hoặc chọn biểu mẫu khai báo để gửi hồ sơ cho bác sĩ."
             actions={
               <>
                 <Button

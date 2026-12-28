@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="432" height="432" viewBox="0 0 1024 1024">
+  <defs>
+    <mask id="cutout">
+      <rect width="1024" height="1024" fill="white"/>
+      <rect x="460" y="328" width="104" height="34" rx="17" fill="black"/>
+      <rect x="495" y="293" width="34" height="104" rx="17" fill="black"/>
+      <path
+        d="M 328 584 L 380 584 L 424 468 L 512 630 L 600 468 L 644 584 L 696 584"
+        fill="none"
+        stroke="black"
+        stroke-width="58"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </mask>
+  </defs>
+  <g transform="translate(512 512) scale(0.88) translate(-512 -512)">
+    <path d="M 512 204 C 604 204 692 234 750 272 C 765 282 774 298 774 316 L 774 498 C 774 652 662 758 532 814 C 519 820 505 820 492 814 C 362 758 250 652 250 498 L 250 316 C 250 298 259 282 274 272 C 332 234 420 204 512 204 Z" fill="#FFFFFF" mask="url(#cutout)"/>
+  </g>
+</svg>

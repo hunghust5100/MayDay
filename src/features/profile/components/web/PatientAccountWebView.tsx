@@ -96,24 +96,6 @@ export function PatientAccountWebView({
               { label: 'Hồ sơ & Tài khoản' },
             ]}
             title="Hồ sơ & Tài khoản"
-            subtitle="Quản lý thông tin hành chính, bảo hiểm y tế, liên hệ khẩn cấp, ảnh đại diện và bảo mật tài khoản."
-            actions={
-              <>
-                <Button
-                  title="Xem hồ sơ đầy đủ"
-                  variant="outline"
-                  size="sm"
-                  leftIcon={UserRoundPen}
-                  onPress={onNavigateProfile}
-                />
-                <Button
-                  title="Sửa hồ sơ"
-                  size="sm"
-                  leftIcon={Pencil}
-                  onPress={onEditProfile}
-                />
-              </>
-            }
           />
 
           <WebDetailLayout
@@ -241,9 +223,6 @@ export function PatientAccountWebView({
                     <Text variant="h3">Hồ sơ bệnh nhân</Text>
                   </View>
                   <Divider />
-                  <Text className="text-[15px] leading-[22px] text-muted">
-                    Xem hoặc cập nhật đầy đủ địa chỉ, bảo hiểm y tế và thông tin người thân liên hệ khi cần thiết.
-                  </Text>
                   <Button
                     title="Xem chi tiết hồ sơ"
                     variant="soft"
@@ -266,9 +245,6 @@ export function PatientAccountWebView({
                     <Text variant="h3">Bảo mật &amp; Phiên đăng nhập</Text>
                   </View>
                   <Divider />
-                  <Text className="text-[15px] leading-[22px] text-muted">
-                    Nên đổi mật khẩu định kỳ để bảo vệ thông tin bệnh án cá nhân của bạn.
-                  </Text>
                   <Button
                     title="Đổi mật khẩu"
                     variant="outline"

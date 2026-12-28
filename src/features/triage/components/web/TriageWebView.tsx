@@ -3,7 +3,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
-  HeartPulse,
+  LogIn,
   MapPin,
   PhoneCall,
   ShieldCheck,
@@ -14,9 +14,11 @@ import { Linking, Platform, Pressable, ScrollView, View } from 'react-native';
 import { APP_NAME } from '@/shared/constants';
 import { shadowStyle } from '@/shared/theme';
 import {
+  BrandLogo,
   Button,
   Card,
   Divider,
+  ErrorState,
   Icon,
   ProgressBar,
   Spinner,
@@ -30,6 +32,7 @@ import {
 import { cn, formatDateTime } from '@/shared/utils';
 
 import type { TriageQuestion, TriageScreening } from '../../types';
+import { cleanQuestionDescription } from '../../utils/description';
 
 export type TriageWebViewProps = {
   isSignedIn: boolean;
@@ -37,6 +40,8 @@ export type TriageWebViewProps = {
   answers: Record<string, boolean>;
   selectedCount: number;
   configLoading: boolean;
+  configError?: boolean;
+  configErrorMessage?: string;
   submitting: boolean;
   emergencyPhone: string;
   warningMessage: string;
@@ -44,13 +49,16 @@ export type TriageWebViewProps = {
   emergencyViewOpen: boolean;
   supportAckOpen: boolean;
   history: readonly TriageScreening[];
+  onRetryConfig?: () => void;
   onToggleAnswer: (fieldKey: string) => void;
   onSubmit: () => void;
+  onSubmitSafe: () => void;
   onOpenEmergencyView: () => void;
   onAckSupport: () => void;
   onWebEmergencyCall: () => void;
   onSendLocationHint: () => void;
   onNavigateHome: () => void;
+  onGoToLogin?: () => void;
 };
 
 async function copyTextToClipboard(text: string): Promise<boolean> {
@@ -90,6 +98,8 @@ export function TriageWebView({
   answers,
   selectedCount,
   configLoading,
+  configError = false,
+  configErrorMessage,
   submitting,
   emergencyPhone,
   warningMessage,
@@ -97,13 +107,16 @@ export function TriageWebView({
   emergencyViewOpen,
   supportAckOpen,
   history,
+  onRetryConfig,
   onToggleAnswer,
   onSubmit,
+  onSubmitSafe,
   onOpenEmergencyView,
   onAckSupport,
   onWebEmergencyCall,
   onSendLocationHint,
   onNavigateHome,
+  onGoToLogin,
 }: TriageWebViewProps) {
   const { isInDesktopShell } = useDesktopShell();
   const [callDialogOpen, setCallDialogOpen] = useState(false);
@@ -134,9 +147,7 @@ export function TriageWebView({
       style={shadowStyle.primary}
     >
       <View className="flex-row items-center gap-2.5">
-        <View className="h-8 w-8 items-center justify-center rounded-[10px] bg-surface">
-          <Icon as={HeartPulse} size={18} color="primary" strokeWidth={2.4} />
-        </View>
+        <BrandLogo size={32} variant="surface" />
         <Text className="font-sans-bold text-[16px] text-on-primary">{APP_NAME}</Text>
         <View className="h-1 w-1 rounded-full bg-white/45" />
         <Text className="font-sans-medium text-sm text-on-primary/90">
@@ -144,6 +155,16 @@ export function TriageWebView({
         </Text>
       </View>
 
+      {!isSignedIn && onGoToLogin ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onGoToLogin}
+          className="h-9 flex-row items-center gap-1.5 rounded-btn border border-white/30 bg-white/10 px-3.5 hover:bg-white/20 active:opacity-80"
+        >
+          <Icon as={LogIn} size={15} color="on-primary" />
+          <Text className="font-sans-semibold text-sm text-on-primary">Đăng nhập</Text>
+        </Pressable>
+      ) : null}
     </View>
   ) : null;
 
@@ -166,7 +187,6 @@ export function TriageWebView({
                   { label: 'Sàng lọc khẩn cấp' },
                 ]}
                 title="Hướng dẫn sơ cứu & Gọi cấp cứu"
-                subtitle="Không tiếp tục tự khai báo khi có dấu hiệu nghi ngờ phản vệ."
               />
             ) : null}
 
@@ -365,11 +385,27 @@ export function TriageWebView({
                 <View className="items-center py-8">
                   <Spinner />
                 </View>
+              ) : configError || questions.length === 0 ? (
+                <View className="gap-4 py-4">
+                  <ErrorState
+                    title="Chưa tải được danh sách sàng lọc"
+                    description={configErrorMessage ?? 'Không thể kết nối máy chủ.'}
+                    onRetry={onRetryConfig}
+                  />
+                  <Button
+                    title={`Gọi cấp cứu ${emergencyPhone} ngay`}
+                    variant="danger"
+                    leftIcon={PhoneCall}
+                    onPress={onOpenEmergencyView}
+                    className="self-center"
+                  />
+                </View>
               ) : (
                 /* 4 dấu hiệu chữ to, không icon trang trí phân tâm */
                 <View className="gap-3.5">
                   {questions.map((q) => {
                     const selected = Boolean(answers[q.field_key]);
+                    const cleanDesc = cleanQuestionDescription(q.label, q.description);
                     return (
                       <Pressable
                         key={q.field_key}
@@ -399,9 +435,9 @@ export function TriageWebView({
                           >
                             {q.label}
                           </Text>
-                          {q.description ? (
+                          {cleanDesc ? (
                             <Text className="text-[14.5px] leading-[21px] text-muted">
-                              {q.description}
+                              {cleanDesc}
                             </Text>
                           ) : null}
                         </View>
@@ -413,11 +449,21 @@ export function TriageWebView({
 
               <View className="flex-row flex-wrap items-center gap-3 pt-2">
                 <Button
-                  title={selectedCount ? 'Xác nhận dấu hiệu' : 'Tôi không có dấu hiệu nào'}
+                  title={selectedCount > 0 ? `Xác nhận (${selectedCount} dấu hiệu)` : 'Xác nhận'}
                   variant={selectedCount > 0 ? 'danger' : 'primary'}
-                  loading={submitting}
+                  leftIcon={selectedCount > 0 ? AlertTriangle : undefined}
+                  disabled={configLoading || questions.length === 0 || selectedCount === 0}
+                  loading={submitting && selectedCount > 0}
                   onPress={onSubmit}
                   className="min-h-[50px] min-w-[200px] flex-1"
+                />
+                <Button
+                  title="Tôi không có dấu hiệu nào"
+                  variant="outline"
+                  disabled={configLoading || questions.length === 0 || submitting}
+                  loading={submitting && selectedCount === 0}
+                  onPress={onSubmitSafe}
+                  className="min-h-[50px] min-w-[220px] flex-1"
                 />
               </View>
             </Card>
@@ -505,7 +551,6 @@ export function TriageWebView({
         visible={callDialogOpen}
         onClose={() => setCallDialogOpen(false)}
         title="Gọi cấp cứu khẩn cấp"
-        subtitle="Nếu trình gọi không mở, hãy gọi 115 trực tiếp trên điện thoại."
         size="sm"
         footer={
           <>

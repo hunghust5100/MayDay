@@ -11,7 +11,9 @@ import {
   FileText,
   FlaskConical,
   Pill,
+  Search,
   Stethoscope,
+  X,
 } from 'lucide-react-native';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -20,6 +22,7 @@ import { ClinicalForm, type ClinicalTemplate, type FormValues } from '@/features
 import { useExamDetail, useExamsList } from '@/features/exams';
 import { QuestionImageField, useMedia } from '@/features/media';
 import { usePrescriptions, useStopInstructions } from '@/features/prescriptions';
+import { TextField } from '@/shared/form';
 import type { ImageSelections } from '@/shared/types/clinical-form';
 import {
   Button,
@@ -198,6 +201,7 @@ export function PatientRecordDetailWebView({
 }: PatientRecordDetailWebViewProps) {
   const [activeTab, setActiveTab] = useState<DetailTab>('overview');
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const [templateSearch, setTemplateSearch] = useState('');
 
   const examsQuery = useExamsList(record.medical_record_id);
   const rxQuery = usePrescriptions(record.medical_record_id);
@@ -426,9 +430,30 @@ export function PatientRecordDetailWebView({
 
                   {template ? (
                     <Card padding="lg" className="gap-4">
-                      <View className="flex-row items-center gap-2">
-                        <Icon as={FileText} size={20} color="primary" />
-                        <Text variant="h3">{template.name}</Text>
+                      <View className="flex-row flex-wrap items-center justify-between gap-3">
+                        <View className="flex-row items-center gap-2">
+                          <Icon as={FileText} size={20} color="primary" />
+                          <Text variant="h3">{template.name}</Text>
+                        </View>
+                        <View className="w-full max-w-[320px] flex-row items-center gap-2">
+                          <View className="min-w-0 flex-1">
+                            <TextField
+                              leftIcon={Search}
+                              placeholder="Tìm phần, câu hỏi hoặc câu trả lời..."
+                              value={templateSearch}
+                              onChange={setTemplateSearch}
+                            />
+                          </View>
+                          {templateSearch.trim() ? (
+                            <Button
+                              title="Xóa"
+                              variant="ghost"
+                              size="sm"
+                              leftIcon={X}
+                              onPress={() => setTemplateSearch('')}
+                            />
+                          ) : null}
+                        </View>
                       </View>
                       <Divider />
                       <ClinicalForm
@@ -438,6 +463,7 @@ export function PatientRecordDetailWebView({
                         values={values}
                         onChange={editable ? onChangeValues : () => {}}
                         errors={errors}
+                        searchQuery={templateSearch}
                         renderAttachments={
                           linkedImagesLoading
                             ? undefined
@@ -768,26 +794,23 @@ export function PatientRecordDetailWebView({
                   <QuickAsideLink
                     icon={CalendarClock}
                     title="Dặn dò & Lịch tái khám"
-                    subtitle={followUpDate ? `Hẹn ${formatDate(followUpDate)}` : 'Xem lời dặn bác sĩ'}
+                    subtitle={followUpDate ? `Hẹn ${formatDate(followUpDate)}` : undefined}
                     onPress={onNavigateFollowUp}
                   />
                   <QuickAsideLink
                     icon={Pill}
                     title="Đơn thuốc của bệnh án"
-                    subtitle="Liều dùng & thuốc cần ngưng"
                     onPress={onNavigatePrescriptions}
                   />
                   <QuickAsideLink
                     icon={FlaskConical}
                     title="Kết quả xét nghiệm"
-                    subtitle="Chỉ số cận lâm sàng"
                     onPress={onNavigateLabs}
                   />
                   {record.record_type !== 'CAP' ? (
                     <QuickAsideLink
                       icon={Activity}
                       title="Tổn thương & vùng da"
-                      subtitle="Theo dõi diễn tiến mạn tính"
                       onPress={onNavigateLesions}
                     />
                   ) : null}

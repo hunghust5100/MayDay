@@ -129,23 +129,27 @@ export function Aas7Screen() {
 
   const todayKey = toApiDate(new Date());
   const yesterdayKey = toApiDate(addDays(parseApiDate(todayKey) ?? new Date(), -1));
-  const fromDateKey = toApiDate(addDays(parseApiDate(todayKey) ?? new Date(), -13));
 
   const eligibilityQuery = useUas7Eligibility(patientId > 0);
-  const historyQuery = useAas7History(patientId > 0 ? patientId : undefined, {
-    from_date: fromDateKey,
-    to_date: todayKey,
-  });
+  const historyQuery = useAas7History(patientId > 0 ? patientId : undefined);
   const createMutation = useCreateAas7Score();
   const updateMutation = useUpdateAas7Score();
 
+  const sortedHistory = useMemo(
+    () =>
+      [...(historyQuery.data ?? [])].sort((a, b) =>
+        b.tracking_date.localeCompare(a.tracking_date),
+      ),
+    [historyQuery.data],
+  );
+
   const entries = useMemo<Record<string, Aas7DayEntry>>(() => {
     const map: Record<string, Aas7DayEntry> = {};
-    for (const row of historyQuery.data ?? []) {
+    for (const row of sortedHistory) {
       if (row.tracking_date) map[row.tracking_date] = fromApiScore(row);
     }
     return map;
-  }, [historyQuery.data]);
+  }, [sortedHistory]);
 
   const [selectedDateKey, setSelectedDateKey] = useState(todayKey);
   const [draftOverrides, setDraftOverrides] = useState<Record<string, Aas7DayEntry>>({});
@@ -309,6 +313,9 @@ export function Aas7Screen() {
         recordedDays={recordedDays}
         liveDailyScore={computeDailyScore(draft)}
         chartBars={chartBars}
+        history={sortedHistory}
+        historyError={historyQuery.isError}
+        onRetryHistory={() => void historyQuery.refetch()}
         isLoading={historyQuery.isLoading}
         saving={saving}
         onSelectDate={selectDate}

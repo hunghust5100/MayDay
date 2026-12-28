@@ -64,13 +64,11 @@ export function LesionsScreen() {
           hasRecordData={Boolean(record.data)}
           writable={writable}
           episodes={episodeRows}
-          visibleEpisodes={visibleEpisodes}
           episodesLoading={episodes.isLoading}
           episodesError={episodes.isError ? episodes.error.message : null}
           onRetryEpisodes={() => {
             void episodes.refetch();
           }}
-          onLoadMore={() => setVisibleCount((c) => c + 12)}
           modalOpen={open}
           onOpenModal={() => {
             setModalDirty(false);

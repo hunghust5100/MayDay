@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
-  HeartPulse,
   MapPin,
   PhoneCall,
   ShieldAlert,
@@ -23,6 +22,7 @@ import {
   AppHeader,
   Badge,
   BottomSheet,
+  BrandLogo,
   Button,
   Card,
   Divider,
@@ -143,7 +143,9 @@ export function TriageScreen() {
         answers={answers}
         selectedCount={selectedCount}
         configLoading={configQuery.isLoading}
-        submitting={submitMutation.isPending || configQuery.isLoading}
+        configError={configQuery.isError}
+        configErrorMessage={configQuery.error ? getErrorMessage(configQuery.error) : undefined}
+        submitting={submitMutation.isPending}
         emergencyPhone={emergencyPhone}
         warningMessage={
           cfg?.emergency_warning_message ??
@@ -153,6 +155,7 @@ export function TriageScreen() {
         emergencyViewOpen={emergencyViewOpen}
         supportAckOpen={supportAckOpen}
         history={historyQuery.data ?? []}
+        onRetryConfig={() => void configQuery.refetch()}
         onToggleAnswer={(fieldKey) =>
           !submitMutation.isPending &&
           setAnswers((prev) => ({
@@ -161,6 +164,7 @@ export function TriageScreen() {
           }))
         }
         onSubmit={() => submitAnswers(false)}
+        onSubmitSafe={() => submitAnswers(true)}
         onOpenEmergencyView={() => {
           setPopupOpen(false);
           setEmergencyViewOpen(true);
@@ -177,6 +181,7 @@ export function TriageScreen() {
           )
         }
         onNavigateHome={() => router.navigate('/patient')}
+        onGoToLogin={() => router.replace('/login')}
       />
     );
   }
@@ -292,9 +297,7 @@ export function TriageScreen() {
         }
       >
         <View className="grow items-center justify-center gap-5 py-10">
-          <View className="h-20 w-20 items-center justify-center rounded-[22px] bg-primary">
-            <Icon as={HeartPulse} size={40} color="on-primary" />
-          </View>
+          <BrandLogo size={82} variant="filled" />
           <View className="items-center gap-2 px-2">
             <Text variant="tiny" weight="bold" tone="primary" className="uppercase tracking-[1px]">
               {APP_NAME}
@@ -321,10 +324,8 @@ export function TriageScreen() {
           />
         ) : (
           <View className="flex-row items-center justify-between py-2.5">
-            <View className="flex-row items-center gap-2">
-              <View className="h-9 w-9 items-center justify-center rounded-input bg-primary">
-                <Icon as={HeartPulse} size={20} color="on-primary" />
-              </View>
+            <View className="flex-row items-center gap-2.5">
+              <BrandLogo size={36} variant="filled" />
               <Text variant="h3" tone="primary">
                 {APP_NAME}
               </Text>

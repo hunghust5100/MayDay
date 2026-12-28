@@ -53,11 +53,9 @@ export type LocationDetailWebViewProps = {
   hasRecordData: boolean;
   writable: boolean;
   photos: readonly LesionPhoto[];
-  visiblePhotos: readonly LesionPhoto[];
   photosLoading: boolean;
   photosError: string | null;
   onRetryPhotos: () => void;
-  onLoadMorePhotos: () => void;
   modal: 'location' | 'photo' | null;
   photoDraft?: LesionPhoto;
   defaultMilestone: Milestone;
@@ -182,11 +180,7 @@ export function LocationDetailWebView({
               { label: location?.body_part ?? 'Vị trí tổn thương' },
             ]}
             title={location?.body_part ?? 'Vị trí tổn thương'}
-            subtitle={
-              episode?.name
-                ? `Thuộc đợt: ${episode.name} — So sánh ảnh theo 3 mốc Khởi phát, Đỉnh điểm và Trở lại bình thường.`
-                : 'So sánh ảnh theo 3 mốc Khởi phát, Đỉnh điểm và Trở lại bình thường.'
-            }
+            subtitle={episode?.name ? `Thuộc đợt: ${episode.name}` : undefined}
             actions={
               location && episode && writable ? (
                 <>
@@ -271,14 +265,7 @@ export function LocationDetailWebView({
 
               {/* So sánh 3 mốc xếp 3 cột cạnh nhau */}
               <View className="gap-3">
-                <View className="flex-row flex-wrap items-center justify-between gap-2">
-                  <View className="gap-0.5">
-                    <Text variant="h2">So sánh 3 mốc tiến triển</Text>
-                    <Text className="text-[14.5px] text-muted">
-                      Đặt cạnh nhau 3 mốc Khởi phát · Đỉnh điểm · Trở lại bình thường. Bấm vào ảnh để xem phóng to.
-                    </Text>
-                  </View>
-                </View>
+                <Text variant="h2">So sánh 3 mốc tiến triển</Text>
 
                 <View className="flex-row items-stretch gap-4">
                   {MILESTONES.map((milestone) => {

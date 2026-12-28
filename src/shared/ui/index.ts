@@ -2,6 +2,8 @@
 export { AppHeader, type AppHeaderProps } from './app-header/AppHeader';
 export { Avatar, type AvatarProps } from './avatar/Avatar';
 export { Badge, StatusBadge, type BadgeProps } from './badge/Badge';
+export { AppLoadingScreen, type AppLoadingScreenProps } from './brand/AppLoadingScreen';
+export { BrandLogo, type BrandLogoProps, type BrandLogoVariant } from './brand/BrandLogo';
 export { BottomSheet, type BottomSheetProps } from './bottom-sheet/BottomSheet';
 export { Button, type ButtonProps } from './button/Button';
 export { Calendar, type CalendarProps } from './calendar/Calendar';

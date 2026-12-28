@@ -104,7 +104,7 @@ export function EpisodeDetailWebView({
             subtitle={
               episode?.occurred_at
                 ? `Xuất hiện lúc ${formatDateTime(episode.occurred_at)}`
-                : 'Theo dõi các vị trí tổn thương và hình ảnh tiến triển thuộc đợt này.'
+                : undefined
             }
             badge={
               hasRecordData ? (

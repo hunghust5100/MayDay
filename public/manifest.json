@@ -1,0 +1,29 @@
+{
+  "name": "MayDay — Quản lý & Theo dõi Mày đay",
+  "short_name": "MayDay",
+  "description": "Nền tảng hỗ trợ khám và theo dõi bệnh mày đay & phù mạch",
+  "lang": "vi",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#08665D",
+  "background_color": "#F4F7F6",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

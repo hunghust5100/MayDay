@@ -181,13 +181,6 @@ export function PreVisitFollowUpWebView({
             ? 'Tác dụng phụ, mức đáp ứng & Câu hỏi gửi bác sĩ'
             : 'Thư viện ảnh tổn thương qua từng lần khám'
       }
-      subtitle={
-        step === 1
-          ? 'Thông tin tuân thủ giúp bác sĩ đánh giá đúng hiệu quả đơn thuốc trước.'
-          : step === 2
-            ? 'Ghi nhận tác dụng phụ bạn gặp phải và chuẩn bị sẵn câu hỏi cho buổi khám.'
-            : 'Xếp ảnh theo mốc khám giúp bác sĩ thấy rõ tiến triển điều trị qua từng đợt.'
-      }
       stepLabel={stepMeta.label}
       refTag="Trước tái khám"
       progress={stepMeta.progress}
@@ -384,7 +377,7 @@ export function PreVisitFollowUpWebView({
                   })}
                 </View>
 
-                {sideEffects.includes('Khác (ghi rõ)') ? (
+                {sideEffects.some((c) => c.toLowerCase().includes('khác')) ? (
                   <TextField
                     label="Tác dụng phụ khác"
                     required

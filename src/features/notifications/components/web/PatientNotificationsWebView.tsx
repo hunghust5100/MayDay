@@ -138,11 +138,6 @@ export function PatientNotificationsWebView({
               { label: 'Thông báo' },
             ]}
             title="Hộp thư thông báo"
-            subtitle={
-              roleGroup === 'patient'
-                ? 'Theo dõi thông báo lịch tái khám, kết quả xét nghiệm và đơn thuốc mới nhất.'
-                : undefined
-            }
             badge={
               unreadCount > 0 ? (
                 <Badge label={`${unreadCount} chưa đọc`} tone="primary" />

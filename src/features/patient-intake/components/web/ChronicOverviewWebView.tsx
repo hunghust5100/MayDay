@@ -81,12 +81,7 @@ export function ChronicOverviewWebView({
       />
 
       <Card padding="lg" className="gap-4">
-        <View className="gap-0.5">
-          <Text variant="h3">Thang điểm theo dõi tương ứng</Text>
-          <Text className="text-[14.5px] text-muted">
-            Các thang điểm được bác sĩ sử dụng để đánh giá mức độ kiểm soát bệnh trong quá trình điều trị.
-          </Text>
-        </View>
+        <Text variant="h3">Thang điểm theo dõi tương ứng</Text>
 
         <View className="gap-3">
           {scaleRows.map((row, idx) => (

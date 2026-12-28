@@ -2,7 +2,6 @@ import { StatusBar } from 'expo-status-bar';
 import {
   ArrowLeft,
   ClipboardCheck,
-  HeartPulse,
   ShieldCheck,
   Stethoscope,
   UserCheck,
@@ -14,6 +13,7 @@ import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-nativ
 import { APP_NAME } from '@/shared/constants';
 import { colors, shadowStyle } from '@/shared/theme';
 import {
+  BrandLogo,
   Button,
   Icon,
   ScreenNoticeContext,
@@ -65,21 +65,21 @@ function IdentifyBackdrop() {
       <Defs>
         <LinearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
           <Stop offset="0%" stopColor={colors.primary.strong} />
-          <Stop offset="55%" stopColor={colors.primary.DEFAULT} />
-          <Stop offset="100%" stopColor="#0A7C71" />
+          <Stop offset="60%" stopColor={colors.primary.DEFAULT} />
+          <Stop offset="100%" stopColor={colors.primary.strong} />
         </LinearGradient>
       </Defs>
       <Rect x="0" y="0" width="600" height="900" fill={`url(#${gradientId})`} />
-      <Circle cx="520" cy="110" r="190" fill="#FFFFFF" fillOpacity={0.055} />
-      <Circle cx="70" cy="790" r="220" fill="#FFFFFF" fillOpacity={0.05} />
+      <Circle cx="520" cy="110" r="190" fill={colors['on-primary']} fillOpacity={0.055} />
+      <Circle cx="70" cy="790" r="220" fill={colors['on-primary']} fillOpacity={0.05} />
       <Path
         d="M0 540 C 160 470, 340 620, 600 520 L 600 900 L 0 900 Z"
-        fill="#FFFFFF"
+        fill={colors['on-primary']}
         fillOpacity={0.045}
       />
       <Path
         d="M0 660 C 190 600, 380 730, 600 640 L 600 900 L 0 900 Z"
-        fill="#FFFFFF"
+        fill={colors['on-primary']}
         fillOpacity={0.05}
       />
     </Svg>
@@ -110,9 +110,7 @@ export function IdentifyStepWebView({
             showsVerticalScrollIndicator={false}
           >
             <View className="flex-row items-center gap-3">
-              <View className="h-11 w-11 items-center justify-center rounded-input border border-white/25 bg-white/15">
-                <Icon as={HeartPulse} size={24} color="on-primary" />
-              </View>
+              <BrandLogo size={44} variant="glass" />
               <View>
                 <Text variant="h2" tone="inverse" className="tracking-[-0.3px]">
                   {APP_NAME}

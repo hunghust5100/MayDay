@@ -107,7 +107,6 @@ export function PatientProfileEditWebView({
               { label: 'Chỉnh sửa hồ sơ' },
             ]}
             title="Chỉnh sửa hồ sơ cá nhân"
-            subtitle="Cập nhật thông tin hành chính, địa chỉ, bảo hiểm y tế và người liên hệ khẩn cấp."
             actions={
               <Button
                 title="Quay lại"
@@ -134,12 +133,9 @@ export function PatientProfileEditWebView({
               </View>
             </Pressable>
 
-            <View className="min-w-0 flex-1 gap-1.5">
+            <View className="min-w-0 flex-1 gap-2">
               <Text variant="h3">{profile.full_name}</Text>
-              <Text className="text-[15px] text-muted">
-                Cập nhật ảnh đại diện giúp bác sĩ và nhân viên y tế dễ dàng nhận diện hồ sơ của bạn.
-              </Text>
-              <View className="mt-1 flex-row flex-wrap items-center gap-2">
+              <View className="flex-row flex-wrap items-center gap-2">
                 <Button
                   title={avatarPending ? 'Đang cập nhật…' : 'Đổi ảnh đại diện'}
                   size="sm"

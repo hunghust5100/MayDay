@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="fg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0E9084"/>
+      <stop offset="55%" stop-color="#08665D"/>
+      <stop offset="100%" stop-color="#054640"/>
+    </linearGradient>
+    <linearGradient id="sg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E6F5F1"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#fg)"/>
+  <path
+    d="M 32 10 C 39.2 10 46.2 12.4 50.8 15.4 C 52 16.2 52.7 17.5 52.7 18.9 L 52.7 32.5 C 52.7 44.5 43.9 52.4 33.6 56.8 C 32.6 57.2 31.4 57.2 30.4 56.8 C 20.1 52.4 11.3 44.5 11.3 32.5 L 11.3 18.9 C 11.3 17.5 12 16.2 13.2 15.4 C 17.8 12.4 24.8 10 32 10 Z"
+    fill="url(#sg)"
+  />
+  <rect x="28" y="19.5" width="8" height="2.8" rx="1.4" fill="#08665D"/>
+  <rect x="30.6" y="16.9" width="2.8" height="8" rx="1.4" fill="#08665D"/>
+  <path
+    d="M 17.5 38.2 L 21.6 38.2 L 25.1 29.2 L 32 42 L 38.9 29.2 L 42.4 38.2 L 46.5 38.2"
+    fill="none"
+    stroke="#07534D"
+    stroke-width="4.4"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <circle cx="38.9" cy="29.2" r="1.4" fill="#14B8A6"/>
+</svg>

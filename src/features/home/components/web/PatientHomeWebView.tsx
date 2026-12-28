@@ -7,7 +7,6 @@ import {
   CalendarClock,
   ChevronRight,
   ClipboardPlus,
-  Eye,
   FlaskConical,
   NotebookPen,
   Pill,
@@ -25,7 +24,7 @@ import type { ExamItem } from '@/features/exams';
 import type { MedicalRecord } from '@/features/medical-records';
 import { useNotifications } from '@/features/notifications';
 import { usePrescriptions, useStopInstructions } from '@/features/prescriptions';
-import { useUas7Eligibility, useUas7History } from '@/features/uas7';
+import { useAas7History, useUas7Eligibility, useUas7History } from '@/features/uas7';
 import { shadowStyle } from '@/shared/theme';
 import {
   Button,
@@ -48,7 +47,6 @@ import {
   addDays,
   cn,
   formatDate,
-  formatDateTime,
   formatRelative,
   parseApiDate,
   toApiDate,
@@ -58,7 +56,6 @@ import {
 type QuickActionItem = {
   key: string;
   label: string;
-  description: string;
   icon: LucideIcon;
   tone: IconTileTone;
   onPress: () => void;
@@ -126,6 +123,7 @@ export function PatientHomeWebView({
   const patientId = user ? (user.person_id ?? user.user_id) : undefined;
   const uas7Eligibility = useUas7Eligibility(Boolean(patientId));
   const uas7History = useUas7History(patientId);
+  const aas7History = useAas7History(patientId);
   const rxQuery = usePrescriptions(latest?.medical_record_id ?? null);
   const latestRx = rxQuery.data?.[0] ?? null;
   const stopQuery = useStopInstructions(latestRx?.id ?? null);
@@ -157,6 +155,28 @@ export function PatientHomeWebView({
     Boolean(uas7Eligibility.data?.scored_today) ||
     last7Days.some((d) => d.isToday && d.score !== null);
 
+  const aas7Summary = useMemo(() => {
+    const todayDate = parseApiDate(todayKey) ?? new Date();
+    const scoreMap = new Map(
+      (aas7History.data ?? []).map((item) => [item.tracking_date.slice(0, 10), item]),
+    );
+    let recorded = 0;
+    let total = 0;
+    for (let i = -6; i <= 0; i++) {
+      const key = toApiDate(addDays(todayDate, i));
+      const found = scoreMap.get(key);
+      if (found) {
+        recorded++;
+        total += found.daily_aas_score;
+      }
+    }
+    return {
+      recorded,
+      total,
+      scoredToday: scoreMap.has(todayKey),
+    };
+  }, [aas7History.data, todayKey]);
+
   const stopItems = stopQuery.data?.instructions ?? [];
   const stopTextFallback = latestRx?.medications_to_stop_before_follow_up?.trim() || null;
   const hasStopWarning = stopItems.length > 0 || Boolean(stopTextFallback);
@@ -166,7 +186,6 @@ export function PatientHomeWebView({
       {
         key: 'intake',
         label: 'Khai báo bệnh án',
-        description: 'Ghi nhận triệu chứng và ảnh tổn thương',
         icon: ClipboardPlus,
         tone: 'teal',
         onPress: onStartIntake,
@@ -174,7 +193,6 @@ export function PatientHomeWebView({
       {
         key: 'uas7',
         label: 'Chấm UAS7 hằng ngày',
-        description: 'Theo dõi sẩn phù & ngứa 7 ngày',
         icon: NotebookPen,
         tone: 'indigo',
         onPress: onNavigateUas7,
@@ -182,7 +200,6 @@ export function PatientHomeWebView({
       {
         key: 'lesions',
         label: 'Tổn thương da',
-        description: 'Lưu ảnh & theo dõi vị trí trên cơ thể',
         icon: ScanFace,
         tone: 'teal',
         onPress: onNavigateLesions,
@@ -190,7 +207,6 @@ export function PatientHomeWebView({
       {
         key: 'prescriptions',
         label: 'Đơn thuốc',
-        description: 'Xem liều dùng & thuốc cần ngưng',
         icon: Pill,
         tone: 'amber',
         onPress: onNavigatePrescriptions,
@@ -198,7 +214,6 @@ export function PatientHomeWebView({
       {
         key: 'labs',
         label: 'Kết quả xét nghiệm',
-        description: 'Tra cứu chỉ số cận lâm sàng',
         icon: FlaskConical,
         tone: 'indigo',
         onPress: onNavigateLabs,
@@ -206,7 +221,6 @@ export function PatientHomeWebView({
       {
         key: 'triage',
         label: 'Sàng lọc khẩn cấp',
-        description: 'Kiểm tra dấu hiệu phản vệ nguy hiểm',
         icon: ShieldAlert,
         tone: 'rose',
         onPress: onNavigateTriage,
@@ -225,39 +239,33 @@ export function PatientHomeWebView({
   const recordColumns = useMemo<readonly WebTableColumn<MedicalRecord>[]>(
     () => [
       {
-        key: 'id',
-        header: 'Mã BA',
-        width: 100,
+        key: 'record',
+        header: 'Bệnh án',
+        width: 145,
         render: (item) => (
-          <View className="self-start rounded-md bg-surface-2 px-2.5 py-1">
-            <Text className="font-sans-bold text-[15px] text-primary-strong">
+          <View className="gap-1">
+            <Text className="font-sans-bold text-[14.5px] text-primary-strong">
               #{item.medical_record_id}
             </Text>
+            {item.record_type === 'CAP' ? (
+              <WebStatusPill label="Mày đay cấp" tone="warning" size="sm" />
+            ) : item.record_type === 'MAN' ? (
+              <WebStatusPill label="Mày đay mạn" tone="info" size="sm" />
+            ) : (
+              <WebStatusPill label="Chưa phân loại" tone="neutral" size="sm" />
+            )}
           </View>
         ),
       },
       {
-        key: 'type',
-        header: 'Phân loại',
-        width: 150,
-        render: (item) =>
-          item.record_type === 'CAP' ? (
-            <WebStatusPill label="Mày đay cấp" tone="warning" size="md" />
-          ) : item.record_type === 'MAN' ? (
-            <WebStatusPill label="Mày đay mạn" tone="info" size="md" />
-          ) : (
-            <WebStatusPill label="Chưa phân loại" tone="neutral" size="md" />
-          ),
-      },
-      {
         key: 'diagnosis',
-        header: 'Chẩn đoán / Nội dung',
+        header: 'Chẩn đoán / Biểu mẫu',
         flex: 1.5,
-        minWidth: 200,
+        minWidth: 165,
         render: (item) => (
           <Text
-            className="text-[15px] leading-[22px] text-text"
-            numberOfLines={1}
+            className="text-[14.5px] leading-[21px] text-text"
+            numberOfLines={2}
           >
             {item.initial_clinic_diagnosis ||
               item.referral_diagnosis ||
@@ -268,40 +276,22 @@ export function PatientHomeWebView({
       {
         key: 'status',
         header: 'Trạng thái',
-        width: 145,
-        render: (item) => <WebRecordStatusPill status={item.status} size="md" />,
+        width: 120,
+        render: (item) => <WebRecordStatusPill status={item.status} size="sm" />,
       },
       {
         key: 'created_at',
         header: 'Ngày tạo',
-        width: 155,
+        width: 110,
+        align: 'right',
         render: (item) => (
-          <Text className="text-[15px] text-muted" numberOfLines={1}>
-            {item.created_at ? formatDateTime(item.created_at) : '—'}
+          <Text className="text-[14px] text-muted" numberOfLines={1}>
+            {item.created_at ? formatDate(item.created_at) : '—'}
           </Text>
         ),
       },
-      {
-        key: 'actions',
-        header: 'Thao tác',
-        width: 105,
-        align: 'right',
-        render: (item) => (
-          <Button
-            title="Xem"
-            size="sm"
-            variant="soft"
-            leftIcon={Eye}
-            onPress={(e) => {
-              e.stopPropagation();
-              onOpenRecord(item.medical_record_id);
-            }}
-            className="min-h-[34px] px-3"
-          />
-        ),
-      },
     ],
-    [onOpenRecord],
+    [],
   );
 
   const recentNotifications = notifications.items.slice(0, 3);
@@ -470,33 +460,27 @@ export function PatientHomeWebView({
 
                 {/* Lưới thao tác nhanh 3 cột */}
                 <View className="gap-3">
-                  <View className="flex-row items-center justify-between">
-                    <Text variant="h2">Thao tác nhanh</Text>
-                    <Text className="text-[15px] text-muted">
-                      Chọn nhanh chức năng bạn cần sử dụng
-                    </Text>
-                  </View>
+                  <Text variant="h2">Thao tác nhanh</Text>
 
                   <View className="-mx-2 flex-row flex-wrap">
                     {quickActions.map((action) => (
-                      <View key={action.key} className="mb-4 w-1/3 px-2">
+                      <View key={action.key} className="mb-3.5 w-1/3 px-2">
                         <Pressable
                           accessibilityRole="button"
                           accessibilityLabel={action.label}
                           onPress={action.onPress}
-                          className="min-h-[84px] flex-1 flex-row items-center gap-3.5 rounded-card border border-border bg-surface p-4 hover:border-primary/45 hover:bg-primary-soft/15 active:opacity-85"
+                          className="min-h-[68px] flex-1 flex-row items-center gap-3 rounded-card border border-border bg-surface px-4 py-3.5 hover:border-primary/45 hover:bg-primary-soft/15 active:opacity-85"
                           style={shadowStyle.card}
                         >
                           <IconTile icon={action.icon} tone={action.tone} size="md" />
-                          <View className="min-w-0 flex-1 gap-0.5">
-                            <Text weight="semibold" className="text-[15.5px] leading-[22px]" numberOfLines={1}>
-                              {action.label}
-                            </Text>
-                            <Text className="text-[14px] leading-[20px] text-muted" numberOfLines={2}>
-                              {action.description}
-                            </Text>
-                          </View>
-                          <Icon as={ChevronRight} size={18} color="subtle" />
+                          <Text
+                            weight="semibold"
+                            className="min-w-0 flex-1 text-[15px] leading-[21px]"
+                            numberOfLines={2}
+                          >
+                            {action.label}
+                          </Text>
+                          <Icon as={ChevronRight} size={17} color="subtle" />
                         </Pressable>
                       </View>
                     ))}
@@ -531,7 +515,7 @@ export function PatientHomeWebView({
                     emptyDescription="Bấm Khai báo bệnh án để bắt đầu tạo hồ sơ mới."
                     emptyActionLabel="Khai báo bệnh án"
                     onEmptyAction={onStartIntake}
-                    minTableWidth={700}
+                    minTableWidth={540}
                   />
                 </View>
               </>
@@ -618,6 +602,31 @@ export function PatientHomeWebView({
                       fullWidth
                       onPress={onNavigateUas7}
                     />
+
+                    <Divider className="my-1" />
+
+                    <View className="gap-2 rounded-input border border-border bg-bg/60 p-3">
+                      <View className="flex-row items-center justify-between gap-2">
+                        <Text weight="semibold" className="text-[14.5px]">
+                          Nhật ký phù mạch AAS7
+                        </Text>
+                        <WebStatusPill
+                          label={aas7Summary.scoredToday ? 'Đã chấm hôm nay' : `${aas7Summary.recorded}/7 ngày`}
+                          tone={aas7Summary.scoredToday ? 'success' : 'neutral'}
+                          size="sm"
+                        />
+                      </View>
+                      <View className="flex-row items-center justify-between">
+                        <Text className="text-[14px] text-muted">
+                          {aas7History.isLoading ? 'Đang tải...' : `7 ngày gần nhất`}
+                        </Text>
+                        <Text weight="bold" tone="primary" className="text-[15px]">
+                          {aas7Summary.recorded ? `${aas7Summary.total} / 84 điểm` : '— / 84 điểm'}
+                        </Text>
+                      </View>
+                      <ProgressBar value={aas7Summary.recorded / 7} tone="warning" />
+                    </View>
+
                     <Button
                       title="Mở nhật ký phù mạch AAS7"
                       variant="outline"

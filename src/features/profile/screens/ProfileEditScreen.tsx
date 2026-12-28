@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { Camera, Phone, UserRound } from 'lucide-react-native';
 import { useRef, useState } from 'react';
+import { useFormState } from 'react-hook-form';
 import { Pressable, View, type TextInputInstance } from 'react-native';
 import { z } from 'zod';
 
@@ -68,7 +69,8 @@ function EditForm({ profile }: { profile: PatientProfile }) {
   const [avatarSheet, setAvatarSheet] = useState(false);
   const form = useZodForm(schema, { defaultValues: toForm(profile) });
   const { control } = form;
-  const { confirmDialog, allowExit } = useUnsavedChangesGuard(form.formState.isDirty);
+  const { isDirty } = useFormState({ control });
+  const { confirmDialog, allowExit } = useUnsavedChangesGuard(isDirty);
   const refs = useRef<Partial<Record<keyof FormValues, TextInputInstance | null>>>({});
   const setRef = (key: keyof FormValues) => (node: TextInputInstance | null) => {
     refs.current[key] = node;
@@ -91,7 +93,7 @@ function EditForm({ profile }: { profile: PatientProfile }) {
       <PatientProfileEditWebView
         profile={profile}
         control={control}
-        isDirty={form.formState.isDirty}
+        isDirty={isDirty}
         isSubmitting={update.isPending}
         avatarPending={updateAvatar.isPending}
         avatarModalOpen={avatarSheet}

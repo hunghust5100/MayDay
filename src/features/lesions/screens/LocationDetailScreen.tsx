@@ -115,13 +115,11 @@ export function LocationDetailScreen() {
           hasRecordData={Boolean(record.data)}
           writable={writable}
           photos={rows}
-          visiblePhotos={visibleRows}
           photosLoading={photos.isLoading}
           photosError={photos.isError ? photos.error.message : null}
           onRetryPhotos={() => {
             void photos.refetch();
           }}
-          onLoadMorePhotos={() => setVisibleCount((c) => c + 12)}
           modal={modal}
           photoDraft={photoDraft}
           defaultMilestone={defaultMilestone}

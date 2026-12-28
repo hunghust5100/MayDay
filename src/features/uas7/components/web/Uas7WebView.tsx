@@ -4,7 +4,7 @@ import { useWatch, type UseFormReturn } from 'react-hook-form';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { SevenDayDiaryStrip, type DiaryDayItem } from '@/features/patient-intake';
-import { getSeverityColor } from '@/shared/constants';
+import { APP_NAME, getSeverityColor } from '@/shared/constants';
 import { FormField, TextField, type ScoreLevel } from '@/shared/form';
 import type { Tone } from '@/shared/types';
 import {
@@ -61,8 +61,6 @@ export type Uas7WebViewProps = {
   historyLoading: boolean;
   historyError: boolean;
   onRetryHistory: () => void;
-  visibleCount: number;
-  onLoadMoreHistory: () => void;
   onNavigateHome: () => void;
   onNavigateTracking: () => void;
   onNavigateAas7: () => void;
@@ -575,7 +573,7 @@ export function Uas7WebView({
                           Nhắc điền nhật ký mỗi tối
                         </Text>
                         <Text className="text-[14.5px] leading-[21px] text-muted">
-                          Thông báo nhắc lịch tự động mỗi tối chỉ hỗ trợ trên ứng dụng điện thoại DrMayDay (iOS / Android). Trên trình duyệt Web, bạn vẫn có thể chấm điểm hôm nay và điền bù ngày hôm qua bình thường.
+                          Thông báo nhắc lịch tự động mỗi tối chỉ hỗ trợ trên ứng dụng điện thoại {APP_NAME} (iOS / Android). Trên trình duyệt Web, bạn vẫn có thể chấm điểm hôm nay và điền bù ngày hôm qua bình thường.
                         </Text>
                       </View>
                     </Card>

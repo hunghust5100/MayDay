@@ -2,7 +2,6 @@ import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import {
   ChevronDown,
-  HeartPulse,
   PanelLeftClose,
   PanelLeftOpen,
   type LucideIcon,
@@ -15,6 +14,7 @@ import { APP_NAME } from '@/shared/constants';
 import { colors, shadowStyle } from '@/shared/theme';
 import { cn, getInitials } from '@/shared/utils';
 
+import { BrandLogo } from '../brand/BrandLogo';
 import { Divider } from '../divider/Divider';
 import { Icon } from '../icon/Icon';
 import { ScreenNoticeContext } from '../screen/Screen';
@@ -230,9 +230,7 @@ export function DesktopAppShell({
             disabled={!onBrandPress}
             className="flex-row items-center gap-2.5 rounded-btn py-1 pr-2 hover:opacity-95 active:opacity-80"
           >
-            <View className="h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-surface">
-              <Icon as={HeartPulse} size={18} color="primary" strokeWidth={2.4} />
-            </View>
+            <BrandLogo size={32} variant="surface" />
             <View className="flex-row items-center gap-2">
               <Text className="font-sans-bold text-[15.5px] tracking-[-0.2px] text-on-primary">
                 {APP_NAME}

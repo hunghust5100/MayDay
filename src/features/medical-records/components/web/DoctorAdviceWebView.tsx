@@ -98,7 +98,6 @@ export function DoctorAdviceWebView({
               { label: 'Dặn dò & Tái khám' },
             ]}
             title="Dặn dò & Tái khám"
-            subtitle="Xem lịch hẹn tái khám, lời dặn chăm sóc của bác sĩ và danh sách thuốc cần ngưng trước khi khám lại."
             actions={
               recordId !== null ? (
                 <>

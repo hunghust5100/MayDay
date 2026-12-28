@@ -87,25 +87,14 @@ export function PatientProfileWebView({
               { label: 'Hồ sơ cá nhân' },
             ]}
             title="Hồ sơ cá nhân"
-            subtitle="Thông tin hành chính, địa chỉ liên hệ, bảo hiểm y tế và người liên hệ khẩn cấp."
             actions={
-              <>
-                <Button
-                  title="Quay lại"
-                  variant="outline"
-                  size="sm"
-                  leftIcon={ArrowLeft}
-                  onPress={onBack}
-                />
-                {profile ? (
-                  <Button
-                    title="Sửa hồ sơ"
-                    size="sm"
-                    leftIcon={Pencil}
-                    onPress={onEditProfile}
-                  />
-                ) : null}
-              </>
+              <Button
+                title="Quay lại"
+                variant="outline"
+                size="sm"
+                leftIcon={ArrowLeft}
+                onPress={onBack}
+              />
             }
           />
 

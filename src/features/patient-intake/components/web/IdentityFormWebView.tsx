@@ -142,7 +142,7 @@ export function IdentityFormWebView({
               value={hisPatientCode}
               onChange={onChangeHisCode}
               placeholder="VD: DL-2026-01234"
-              hint="Lưu cục bộ cùng bản nháp khai báo để đối chiếu tại quầy."
+              hint="Nhập nếu đã có mã tại bệnh viện (không bắt buộc)."
             />
           ) : null}
 
@@ -219,18 +219,13 @@ export function IdentityFormWebView({
             options={[...OCCUPATION_OPTIONS]}
           />
 
-          <View className="flex-row items-start gap-2.5 rounded-input bg-surface-2 p-3.5">
-            <View className="mt-0.5 shrink-0">
+          <View className="flex-row items-center gap-2.5 rounded-input bg-surface-2 p-3.5">
+            <View className="shrink-0">
               <Icon as={Info} size={17} color="primary" />
             </View>
-            <View className="min-w-0 flex-1 gap-1">
-              <Text className="text-[15px] leading-[22px] text-text">
-                Kiểm tra thông tin trước khi tiếp tục.
-              </Text>
-              <Text className="text-[13.5px] leading-[19px] text-muted">
-                Chiều cao, cân nặng và mã HIS hiện được lưu cục bộ trên phiên khai báo của bạn.
-              </Text>
-            </View>
+            <Text className="min-w-0 flex-1 text-[14.5px] leading-[21px] text-muted">
+              Kiểm tra kỹ thông tin cá nhân trước khi tiếp tục sang bước khai báo bệnh án.
+            </Text>
           </View>
         </View>
       </Card>

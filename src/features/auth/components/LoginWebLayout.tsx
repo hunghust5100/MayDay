@@ -2,7 +2,6 @@ import { StatusBar } from 'expo-status-bar';
 import {
   Activity,
   ArrowLeft,
-  HeartPulse,
   Stethoscope,
   type LucideIcon,
 } from 'lucide-react-native';
@@ -12,7 +11,7 @@ import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-nativ
 
 import { APP_NAME } from '@/shared/constants';
 import { colors, shadowStyle } from '@/shared/theme';
-import { Divider, Icon, ScreenNoticeContext, Text } from '@/shared/ui';
+import { BrandLogo, Divider, Icon, ScreenNoticeContext, Text } from '@/shared/ui';
 import { cn } from '@/shared/utils';
 
 type LoginWebLayoutProps = {
@@ -169,9 +168,7 @@ export function LoginWebLayout({
             showsVerticalScrollIndicator={false}
           >
             <View className="flex-row items-center gap-3">
-              <View className="h-11 w-11 items-center justify-center rounded-input border border-white/25 bg-white/15">
-                <Icon as={HeartPulse} size={24} color="on-primary" />
-              </View>
+              <BrandLogo size={44} variant="glass" />
               <View>
                 <Text variant="h2" tone="inverse" className="tracking-[-0.3px]">
                   {APP_NAME}
@@ -268,11 +265,7 @@ export function LoginWebLayout({
                   )}
 
                   <View className="flex-row items-center gap-3">
-                    {!badgeLabel && (
-                      <View className="h-10 w-10 shrink-0 items-center justify-center rounded-input bg-primary-soft">
-                        <Icon as={HeartPulse} size={20} color="primary" />
-                      </View>
-                    )}
+                    {!badgeLabel && <BrandLogo size={40} variant="filled" />}
                     <Text variant="h1" accessibilityRole="header" className="flex-1">
                       {title}
                     </Text>
