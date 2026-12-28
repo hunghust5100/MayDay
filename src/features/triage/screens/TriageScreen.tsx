@@ -1,10 +1,18 @@
 import { useRouter } from 'expo-router';
 import {
+  Activity,
+  AlertCircle,
   AlertTriangle,
+  Check,
   CheckCircle2,
+  HeartPulse,
   MapPin,
   PhoneCall,
+  ShieldAlert,
   ShieldCheck,
+  Stethoscope,
+  Wind,
+  type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking, Pressable, ScrollView, View } from 'react-native';
@@ -12,22 +20,24 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getErrorMessage } from '@/core/api';
 import { useSession } from '@/core/auth';
-import { resolvePostTriageRoute, SelectableOptionCard } from '@/features/patient-intake';
+import { initialTriage } from '@/core/storage';
+import { resolvePostTriageRoute } from '@/features/patient-intake';
+import { APP_NAME } from '@/shared/constants';
 import { useLayoutMode } from '@/shared/hooks';
 import {
+  AppHeader,
   Badge,
   Button,
   Card,
   ContentModal,
   Divider,
   Icon,
-  ProgressBar,
   Screen,
   Spinner,
   Text,
   toast,
 } from '@/shared/ui';
-import { formatDateTime } from '@/shared/utils';
+import { cn, formatDateTime } from '@/shared/utils';
 
 import { TriageWebView } from '../components/web/TriageWebView';
 import {
@@ -37,6 +47,7 @@ import {
   useTriageHistory,
 } from '../hooks/useTriage';
 import type { TriageQuestion, TriageScreening } from '../types';
+import { cleanQuestionDescription } from '../utils/description';
 
 const FALLBACK_QUESTIONS: readonly TriageQuestion[] = [
   {
@@ -56,6 +67,13 @@ const FALLBACK_QUESTIONS: readonly TriageQuestion[] = [
     label: 'Đau bụng quặn hoặc nôn mửa liên tục',
   },
 ];
+
+const QUESTION_META: Record<string, { icon: LucideIcon; tag: string }> = {
+  has_breathing_difficulty: { icon: Wind, tag: 'Hô hấp' },
+  has_dizziness_or_chest_tightness: { icon: Activity, tag: 'Tuần hoàn' },
+  has_lip_tongue_or_throat_swelling: { icon: AlertCircle, tag: 'Phù nề đường thở' },
+  has_abdominal_pain_or_persistent_vomiting: { icon: Stethoscope, tag: 'Tiêu hóa' },
+};
 
 export function TriageScreen() {
   const { isDesktopWeb } = useLayoutMode();
@@ -81,11 +99,17 @@ export function TriageScreen() {
   const emergencyPhone = cfg?.default_emergency_phone?.trim() || '115';
 
   const proceedAfterSafe = async () => {
+    await initialTriage.markSeen();
     if (isSignedIn) {
       toast.success('Không ghi nhận dấu hiệu nguy hiểm.');
     }
     const nextRoute = await resolvePostTriageRoute();
     router.push(nextRoute);
+  };
+
+  const skipToLogin = async () => {
+    await initialTriage.markSeen();
+    router.replace('/login');
   };
 
   const submitWithAnswers = () => {
@@ -271,36 +295,88 @@ export function TriageScreen() {
 
   return (
     <Screen
+      header={
+        isSignedIn ? (
+          <AppHeader
+            title="Sàng lọc Báo động đỏ"
+            onBack={() => (router.canGoBack() ? router.back() : router.replace('/patient'))}
+          />
+        ) : (
+          <View className="flex-row items-center justify-between py-2.5">
+            <View className="flex-row items-center gap-2">
+              <View className="h-9 w-9 items-center justify-center rounded-input bg-primary">
+                <Icon as={HeartPulse} size={20} color="on-primary" />
+              </View>
+              <Text variant="h3" tone="primary">
+                {APP_NAME}
+              </Text>
+            </View>
+            <View className="rounded-full bg-surface-2 px-3 py-1">
+              <Text variant="tiny" weight="semibold" tone="muted">
+                Kiểm tra nhanh · &lt; 30 giây
+              </Text>
+            </View>
+          </View>
+        )
+      }
       footer={
-        <View className="gap-2.5">
+        <View className="gap-2">
+          {selectedCount > 0 && (
+            <View className="flex-row items-center justify-center gap-1.5 rounded-input bg-danger-soft px-3 py-1.5">
+              <Icon as={AlertTriangle} size={14} color="danger" />
+              <Text variant="caption" weight="semibold" tone="danger">
+                Đã chọn {selectedCount} dấu hiệu cần lưu ý khẩn cấp
+              </Text>
+            </View>
+          )}
           <Button
-            title={selectedCount ? 'Xác nhận dấu hiệu' : 'Tôi không có dấu hiệu nào'}
+            title={
+              selectedCount > 0
+                ? `Xác nhận ${selectedCount} dấu hiệu nguy hiểm`
+                : 'Tôi không có dấu hiệu nào · Tiếp tục'
+            }
             fullWidth
             variant={selectedCount > 0 ? 'danger' : 'primary'}
+            leftIcon={selectedCount > 0 ? AlertTriangle : CheckCircle2}
             disabled={configQuery.isLoading}
             loading={submitMutation.isPending}
             onPress={submitWithAnswers}
           />
+          {!isSignedIn && (
+            <Pressable
+              accessibilityRole="button"
+              disabled={submitMutation.isPending}
+              onPress={() => void skipToLogin()}
+              className="min-h-[36px] items-center justify-center py-1 active:opacity-70"
+            >
+              <Text variant="caption" tone="muted">
+                Đã có tài khoản?{' '}
+                <Text variant="caption" weight="bold" tone="primary">
+                  Đăng nhập ngay
+                </Text>
+              </Text>
+            </Pressable>
+          )}
         </View>
       }
     >
-      <View className="gap-4 pb-6 pt-2">
-        <View className="gap-2">
-          <ProgressBar value={0.25} tone="primary" />
-          <View className="flex-row items-center justify-between gap-2 pt-1">
-            <Badge label="KIỂM TRA NHANH" tone="danger" dot={false} />
-            <Badge label="Mục tiêu < 30 giây" tone="neutral" dot={false} />
+      <View className="gap-4 pb-6 pt-1">
+        {/* Hero hướng dẫn chuẩn y khoa */}
+        <Card padding="md" className="gap-3 border-border bg-surface">
+          <View className="flex-row items-start gap-3">
+            <View className="h-11 w-11 shrink-0 items-center justify-center rounded-tile bg-danger-soft">
+              <Icon as={ShieldAlert} size={22} color="danger" />
+            </View>
+            <View className="min-w-0 flex-1 gap-1">
+              <Text variant="h2" className="text-[20px] leading-[27px]">
+                Kiểm tra nhanh dấu hiệu khẩn cấp
+              </Text>
+              <Text variant="caption" tone="muted" className="text-[14px] leading-[20px]">
+                Chọn nếu bạn đang gặp bất kỳ triệu chứng nào dưới đây. Nếu không có, nhấn tiếp tục ở bên dưới.
+              </Text>
+            </View>
           </View>
-        </View>
-
-        <View className="gap-1.5">
-          <Text variant="h1" className="text-[24px] leading-[32px]">
-            Bạn có đang gặp phải tình trạng nào sau đây không?
-          </Text>
-          <Text tone="muted" className="text-[15px] leading-[22px]">
-            Chọn tất cả nếu có. Nếu không có dấu hiệu nào, bấm “Tôi không có dấu hiệu nào”.
-          </Text>
-        </View>
+        </Card>
 
         {supportAckOpen && (
           <Card padding="md" className="gap-1.5 border-warning bg-warning-soft">
@@ -313,31 +389,89 @@ export function TriageScreen() {
           </Card>
         )}
 
+        {/* Danh sách 4 dấu hiệu — thẻ trắng sạch, chỉ đổi sang đỏ khi người dùng chọn */}
         {configQuery.isLoading && !cfg ? (
-          <Spinner className="my-6" />
+          <Spinner className="my-8" />
         ) : (
-          <View className="gap-3">
-            {questions.map((q) => (
-              <SelectableOptionCard
-                key={q.field_key}
-                mode="multi"
-                tone="danger"
-                title={q.label}
-                description={q.description}
-                selected={Boolean(answers[q.field_key])}
-                onPress={() =>
-                  !submitMutation.isPending && setAnswers((prev) => ({
-                    ...prev,
-                    [q.field_key]: !prev[q.field_key],
-                  }))
-                }
-              />
-            ))}
+          <View className="gap-2.5">
+            {questions.map((q) => {
+              const selected = Boolean(answers[q.field_key]);
+              const meta = QUESTION_META[q.field_key] ?? { icon: AlertTriangle, tag: 'Dấu hiệu đỏ' };
+              const cleanDesc = cleanQuestionDescription(q.label, q.description);
+
+              return (
+                <Pressable
+                  key={q.field_key}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: selected }}
+                  onPress={() =>
+                    !submitMutation.isPending &&
+                    setAnswers((prev) => ({
+                      ...prev,
+                      [q.field_key]: !prev[q.field_key],
+                    }))
+                  }
+                  className={cn(
+                    'flex-row items-center gap-3 rounded-card border px-3.5 py-3.5 active:opacity-85',
+                    selected
+                      ? 'border-danger bg-danger-soft'
+                      : 'border-border bg-surface',
+                  )}
+                >
+                  <View
+                    className={cn(
+                      'h-10 w-10 shrink-0 items-center justify-center rounded-tile',
+                      selected ? 'bg-danger' : 'bg-surface-2',
+                    )}
+                  >
+                    <Icon
+                      as={meta.icon}
+                      size={19}
+                      color={selected ? 'on-primary' : 'muted'}
+                    />
+                  </View>
+
+                  <View className="min-w-0 flex-1 gap-0.5">
+                    <Text
+                      variant="tiny"
+                      weight="semibold"
+                      tone={selected ? 'danger' : 'subtle'}
+                      className="uppercase tracking-[0.4px]"
+                    >
+                      {meta.tag}
+                    </Text>
+                    <Text
+                      weight="semibold"
+                      tone={selected ? 'danger' : 'default'}
+                      className="text-[15px] leading-[21px]"
+                    >
+                      {q.label}
+                    </Text>
+                    {cleanDesc ? (
+                      <Text variant="caption" tone="muted" className="mt-0.5 text-[13px] leading-[18px]">
+                        {cleanDesc}
+                      </Text>
+                    ) : null}
+                  </View>
+
+                  <View
+                    className={cn(
+                      'h-6 w-6 shrink-0 items-center justify-center rounded-md border-[1.5px]',
+                      selected
+                        ? 'border-danger bg-danger'
+                        : 'border-border bg-surface',
+                    )}
+                  >
+                    {selected && <Icon as={Check} size={14} color="on-primary" />}
+                  </View>
+                </Pressable>
+              );
+            })}
           </View>
         )}
 
         {isSignedIn && (historyQuery.data?.length ?? 0) > 0 && (
-          <Card padding="md" className="mt-2 gap-2">
+          <Card padding="md" className="mt-1 gap-2">
             <View className="flex-row items-center gap-2">
               <Icon as={ShieldCheck} size={18} color="primary" />
               <Text variant="h3">Lịch sử sàng lọc gần đây</Text>

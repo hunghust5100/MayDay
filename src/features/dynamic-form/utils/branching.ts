@@ -1,4 +1,5 @@
 import type { ConditionRule, TemplateDetail, TemplateQuestion } from '../types';
+import { extractShowIfOptionValues } from './tree';
 
 export type Answer = string | number | string[] | null;
 export type Answers = Record<string, Answer | undefined>;
@@ -50,9 +51,15 @@ export function evaluateBranching(template: TemplateDetail, answers: Answers) {
       const parent = q.parent_question_id ? questions.get(q.parent_question_id)?.question : undefined;
       const answer = q.parent_question_id ? answers[q.parent_question_id] : undefined;
       const selected = Array.isArray(answer) ? answer : [answer];
-      result = Boolean(parent && ['radio', 'checkbox'].includes(parent.type_question) && selected.some((value) => typeof value === 'string' && q.show_if_answer!.option_values.includes(value)));
+      const expectedValues = extractShowIfOptionValues(q.show_if_answer) ?? [];
+      result = Boolean(
+        parent &&
+          ['radio', 'checkbox'].includes(parent.type_question) &&
+          expectedValues.length > 0 &&
+          selected.some((value) => typeof value === 'string' && expectedValues.includes(value)),
+      );
     }
-    if (result && q.condition_rules) {
+    if (result && q.condition_rules && Array.isArray(q.condition_rules.rules)) {
       const rules = q.condition_rules.rules.map((rule) => resolve(rule.question_id) && evaluateRule(rule, answers[rule.question_id]));
       result = q.condition_rules.logic === 'AND' ? rules.every(Boolean) : rules.some(Boolean);
     }
@@ -75,7 +82,7 @@ export function previewErrors(template: TemplateDetail, answers: Answers, imageC
   const { visible } = evaluateBranching(template, answers);
   const errors: Record<string, string> = {};
   for (const q of template.sections.flatMap((s) => s.questions)) {
-    if (!visible[q.question_id]) continue;
+    if (!visible[q.question_id] || q.type_question === 'label') continue;
     const hasImage = (imageCounts[q.question_id] ?? 0) > 0;
     if (q.is_required === 1 && !(q.type_question === 'image_upload' ? hasImage : isAnswered(answers[q.question_id]))) errors[q.question_id] = 'Vui lòng trả lời câu hỏi này.';
     if (q.type_question === 'number' && isAnswered(answers[q.question_id]) && (typeof answers[q.question_id] !== 'number' || !Number.isFinite(answers[q.question_id]))) errors[q.question_id] = 'Vui lòng nhập một số hợp lệ.';

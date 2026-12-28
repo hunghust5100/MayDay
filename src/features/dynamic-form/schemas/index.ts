@@ -56,7 +56,7 @@ export const conditionRulesSchema = z.object({
 export const questionSchema = z.object({
   question_id: questionIdSchema,
   question_text: required('nội dung câu hỏi'),
-  type_question: z.enum(['text', 'number', 'date', 'radio', 'checkbox', 'image_upload']),
+  type_question: z.enum(['text', 'number', 'date', 'radio', 'checkbox', 'image_upload', 'label']),
   order: orderSchema,
   placeholder: z.string().trim(),
   help_text: z.string().trim(),
@@ -91,7 +91,7 @@ export function questionSchemaForTemplate(template: TemplateDetail, sectionId: n
     if (question.parent_question_id && !parent) issue('parent_question_id', 'Câu hỏi cha phải tồn tại trong cùng phần.');
     if (question.show_if_answer && parent) {
       if (!['radio', 'checkbox'].includes(parent.type_question)) issue('show_if_answer', 'Câu hỏi cha phải thuộc loại chọn một hoặc chọn nhiều.');
-      if (question.show_if_answer.option_values.some((value) => !parent.options.some((option) => option.option_value === value))) {
+      if ((question.show_if_answer.option_values ?? []).some((value) => !parent.options.some((option) => option.option_value === value))) {
         issue('show_if_answer', 'Đáp án điều kiện không thuộc lựa chọn của câu hỏi cha.');
       }
     }
@@ -107,7 +107,10 @@ export function questionSchemaForTemplate(template: TemplateDetail, sectionId: n
     }
     // Editing a parent must not leave existing show-if children with invalid options/type.
     for (const child of section.questions.filter((item) => item.parent_question_id === editingId && item.show_if_answer)) {
-      if (!['radio', 'checkbox'].includes(question.type_question) || child.show_if_answer!.option_values.some((value) => !question.options.some((option) => option.option_value === value))) {
+      const childOptionValues = Array.isArray(child.show_if_answer?.option_values)
+        ? child.show_if_answer.option_values
+        : [];
+      if (!['radio', 'checkbox'].includes(question.type_question) || childOptionValues.some((value) => !question.options.some((option) => option.option_value === value))) {
         issue('options', `Câu hỏi “${child.question_text}” vẫn đang dùng lựa chọn cũ làm điều kiện. Hãy sửa điều kiện của câu đó trước.`);
       }
     }

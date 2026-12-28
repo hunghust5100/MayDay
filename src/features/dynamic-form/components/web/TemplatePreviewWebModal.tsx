@@ -13,7 +13,7 @@ import {
   type Answer,
   type Answers,
 } from '../../utils/branching';
-import { byOrder, FILLED_BY_LABELS, questionTree } from '../../utils/tree';
+import { byOrder, getFilledByLabel, questionTree } from '../../utils/tree';
 import { PreviewImageField } from '../PreviewImageField';
 
 function PreviewQuestion({
@@ -48,6 +48,14 @@ function PreviewQuestion({
 
   return (
     <View className="gap-3 border-t border-border pt-4">
+      {q.type_question === 'label' && (
+        <View className="rounded-input border border-info/30 bg-info-soft/50 px-3.5 py-2.5">
+          <Text weight="semibold" className="text-info-strong">{q.question_text}</Text>
+          {Boolean(q.help_text) && (
+            <Text variant="caption" tone="muted" className="mt-1">{q.help_text}</Text>
+          )}
+        </View>
+      )}
       {q.type_question === 'text' && (
         <TextField
           {...props}
@@ -234,7 +242,7 @@ export function TemplatePreviewWebModal({
                   {idx + 1}. {section.title}
                 </Text>
                 <Text variant="caption" tone="muted">
-                  {FILLED_BY_LABELS[section.filled_by]} ·{' '}
+                  {getFilledByLabel(section.filled_by)} ·{' '}
                   {section.is_required === 1 ? 'Phần bắt buộc' : 'Phần không bắt buộc'}
                 </Text>
               </View>

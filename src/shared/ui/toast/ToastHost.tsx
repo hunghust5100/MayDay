@@ -1,19 +1,11 @@
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useSyncExternalStore } from 'react';
-import { Pressable, View } from 'react-native';
-import Animated, {
-  FadeIn,
-  FadeOut,
-  FadeOutDown,
-  LinearTransition,
-  ReduceMotion,
-  SlideInDown,
-} from 'react-native-reanimated';
+import { Platform, Pressable, View } from 'react-native';
+import Animated, { FadeIn, FadeInUp, FadeOut, FadeOutUp, ReduceMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { shadowStyle } from '@/shared/theme';
 
-import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
 import { Icon, type IconColor } from '../icon/Icon';
 import { Text } from '../text/Text';
 import { dismissToast, getToasts, subscribeToasts, type ToastItem, type ToastType } from './toast-store';
@@ -31,21 +23,20 @@ function ToastView({ item }: { item: ToastItem }) {
   useEffect(() => {
     const timer = setTimeout(() => dismissToast(item.id), item.duration);
     return () => clearTimeout(timer);
-  }, [item.id, item.duration]);
+  }, [item.id, item.duration, item.updatedAt]);
 
   return (
     <Animated.View
       entering={
         item.motion === 'fade'
           ? FadeIn.duration(160).reduceMotion(ReduceMotion.System)
-          : SlideInDown.springify().damping(18)
+          : FadeInUp.duration(200).reduceMotion(ReduceMotion.System)
       }
       exiting={
         item.motion === 'fade'
           ? FadeOut.duration(120).reduceMotion(ReduceMotion.System)
-          : FadeOutDown
+          : FadeOutUp.duration(150).reduceMotion(ReduceMotion.System)
       }
-      layout={item.motion === 'fade' ? undefined : LinearTransition}
       className="w-full max-w-[380px]">
       <Pressable
         accessibilityRole="alert"
@@ -63,19 +54,20 @@ function ToastView({ item }: { item: ToastItem }) {
   );
 }
 
-/** Vùng hiển thị toast — đặt một lần ở gốc ứng dụng (AppProviders), nổi phía trên thanh tab dưới đáy. */
+/**
+ * Vùng hiển thị toast — đặt cố định ở đỉnh màn hình ngay dưới thanh trạng thái
+ * để không bị bàn phím ảo hay TabBar ẩn/hiện làm nhảy vị trí trên Android/iOS.
+ */
 export function ToastHost() {
   const items = useSyncExternalStore(subscribeToasts, getToasts, getToasts);
   const insets = useSafeAreaInsets();
-  const { keyboardHeight } = useKeyboardHeight();
-
-  const bottomOffset = keyboardHeight > 0 ? keyboardHeight + 12 : Math.max(insets.bottom, 12) + 74;
+  const topOffset = Platform.OS === 'web' ? 16 : Math.max(insets.top, 12) + 8;
 
   return (
     <View
       pointerEvents="box-none"
       className="absolute left-4 right-4 z-50 items-center gap-2"
-      style={{ bottom: bottomOffset }}>
+      style={{ top: topOffset }}>
       {items.map((item) => (
         <ToastView key={item.id} item={item} />
       ))}

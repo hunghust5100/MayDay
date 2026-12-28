@@ -54,7 +54,7 @@ export function describeRule(rule: ConditionRule, questions: TemplateQuestion[])
     if (question?.type_question === 'date' && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return v.split('-').reverse().join('/');
     return String(v);
   }).join(', ');
-  return `${question?.question_text ?? 'Câu hỏi không còn tồn tại'} — ${operatorLabels(question)[rule.operator].toLowerCase()}: ${display}`;
+  return `${question?.question_text ?? 'Câu hỏi không còn tồn tại'} — ${(operatorLabels(question)[rule.operator] ?? rule.operator).toLowerCase()}: ${display}`;
 }
 
 /** Non-security identifiers: generated once on creation, never changed when renaming. */

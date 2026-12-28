@@ -135,11 +135,7 @@ export function LoginScreen() {
   return (
     <AuthScaffold
       title="Đăng nhập"
-      onBack={
-        router.canGoBack()
-          ? () => router.back()
-          : () => router.replace('/triage')
-      }
+      onBack={router.canGoBack() ? () => router.back() : undefined}
       footer={footerContent}
     >
       {formContent}

@@ -4,8 +4,10 @@ import {
   Check,
   CheckSquare,
   ChevronRight,
+  FileText,
   Hash,
   Image,
+  Info,
   Layers,
   PenLine,
   Plus,
@@ -19,7 +21,13 @@ import { cn } from '@/shared/utils';
 
 import type { TemplateDetail, TemplateQuestion, TemplateSection } from '../types';
 import { describeRule } from '../utils/rule-editor';
-import { byOrder, FILLED_BY_LABELS, QUESTION_LABELS, questionTree } from '../utils/tree';
+import {
+  byOrder,
+  extractShowIfOptionValues,
+  getFilledByLabel,
+  getQuestionLabel,
+  questionTree,
+} from '../utils/tree';
 
 const QUESTION_ICONS: Record<TemplateQuestion['type_question'], LucideIcon> = {
   text: PenLine,
@@ -28,6 +36,7 @@ const QUESTION_ICONS: Record<TemplateQuestion['type_question'], LucideIcon> = {
   radio: Check,
   checkbox: CheckSquare,
   image_upload: Image,
+  label: Info,
 };
 
 function MetaPill({
@@ -106,7 +115,7 @@ export function TemplateTree({
                     {sectionIndex + 1}. {section.title}
                   </Text>
                   <Text variant="caption" tone="muted">
-                    {FILLED_BY_LABELS[section.filled_by]} ·{' '}
+                    {getFilledByLabel(section.filled_by)} ·{' '}
                     {section.is_required === 1 ? 'Bắt buộc' : 'Không bắt buộc'} · {section.questions.length} câu hỏi
                   </Text>
                 </View>
@@ -125,11 +134,16 @@ export function TemplateTree({
                 {treeItems.map(({ question: q, depth }, questionIndex) => {
                   const isLast = questionIndex === treeItems.length - 1;
                   const parent = section.questions.find((item) => item.question_id === q.parent_question_id);
-                  const answers = q.show_if_answer?.option_values.map(
+                  const showIfValues = extractShowIfOptionValues(q.show_if_answer);
+                  const answers = showIfValues?.map(
                     (value) =>
                       parent?.options.find((o) => o.option_value === value)?.option_text ??
                       'Lựa chọn không còn tồn tại',
                   );
+                  const QuestionIcon = QUESTION_ICONS[q.type_question] ?? FileText;
+                  const conditionRules = Array.isArray(q.condition_rules?.rules)
+                    ? q.condition_rules.rules
+                    : null;
 
                   return (
                     <View
@@ -158,8 +172,8 @@ export function TemplateTree({
 
                             <View className="flex-row flex-wrap items-center gap-2">
                               <MetaPill
-                                icon={QUESTION_ICONS[q.type_question]}
-                                label={QUESTION_LABELS[q.type_question]}
+                                icon={QuestionIcon}
+                                label={getQuestionLabel(q.type_question)}
                                 tone="info"
                               />
                               {q.is_required === 1 && (
@@ -180,14 +194,14 @@ export function TemplateTree({
                                 Hiện khi chọn: {answers.join(', ') || 'Chưa chọn đáp án'}
                               </Text>
                             )}
-                            {q.condition_rules != null && (
+                            {conditionRules && conditionRules.length > 0 && (
                               <View className="gap-1">
                                 <Text variant="caption" weight="semibold">
-                                  {q.condition_rules.logic === 'AND'
+                                  {q.condition_rules?.logic === 'AND'
                                     ? 'Khi đủ các điều kiện:'
                                     : 'Khi có một điều kiện đúng:'}
                                 </Text>
-                                {q.condition_rules.rules.map((rule, i) => (
+                                {conditionRules.map((rule, i) => (
                                   <Text key={i} variant="caption">
                                     {describeRule(rule, questions)}
                                   </Text>

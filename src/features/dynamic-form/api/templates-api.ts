@@ -18,6 +18,7 @@ import type {
   UpdateSectionRequest,
   UpdateTemplateRequest,
 } from '../types';
+import { normalizeConditionRules, normalizeShowIfAnswer } from '../utils/tree';
 
 const segment = encodeURIComponent;
 type Empty = Record<string, never>;
@@ -37,6 +38,8 @@ function normalizeQuestion(raw: TemplateQuestion): TemplateQuestion {
     ...raw,
     is_required: toFlag(raw.is_required),
     allow_image: toFlag(raw.allow_image),
+    show_if_answer: normalizeShowIfAnswer(raw.show_if_answer),
+    condition_rules: normalizeConditionRules(raw.condition_rules),
     options: Array.isArray(raw.options) ? raw.options.map(normalizeOption) : [],
   };
 }

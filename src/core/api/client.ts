@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 
 import { session } from '@/core/auth';
 import { env } from '@/core/config';
+import { canAttemptNetworkRequest, markOnline } from '@/core/providers/connectivity';
 import { toast } from '@/shared/ui';
 
 import { ApiError } from './errors';
@@ -147,7 +148,10 @@ async function request<T>(
   options: RequestOptions = {},
   canRetryRefresh = true,
 ): Promise<BaseResponse<T>> {
-  if (!onlineManager.isOnline()) throw new ApiError('NETWORK');
+  if (!onlineManager.isOnline()) {
+    const allowed = await canAttemptNetworkRequest();
+    if (!allowed) throw new ApiError('NETWORK');
+  }
   const { query, body, formData, signal, auth = true, logoutToken, timeout = env.apiTimeout } = options;
 
   const headers: Record<string, string> = { Accept: 'application/json' };
@@ -174,6 +178,7 @@ async function request<T>(
       body: formData ?? (body !== undefined ? JSON.stringify(body) : undefined),
       signal: controller.signal,
     });
+    if (!onlineManager.isOnline()) markOnline();
   } catch (cause) {
     if (signal?.aborted) throw cause; // bị hủy chủ động → để react-query xử lý
     throw new ApiError(timedOut ? 'TIMEOUT' : 'NETWORK');

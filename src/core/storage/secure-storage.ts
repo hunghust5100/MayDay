@@ -39,6 +39,8 @@ export const STORAGE_KEYS = {
   sessionUser: 'drmayday.session_user',
   /** Cờ bền vững đánh dấu thiết bị đã từng đăng nhập thành công (không xóa khi đăng xuất). */
   deviceHasLoggedIn: 'drmayday.device_has_logged_in',
+  /** Cờ bền vững đánh dấu thiết bị đã qua màn Kiểm tra nhanh lần đầu (không xóa khi đăng xuất). */
+  hasSeenInitialTriage: 'drmayday.has_seen_initial_triage',
   pendingTriageSessionId: 'drmayday.pending_triage_session_id',
   patientIntakeDraft: 'drmayday.patient_intake_draft',
   aas7LocalDiary: 'drmayday.aas7_local_diary',

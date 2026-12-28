@@ -9,6 +9,7 @@ import {
   GitBranch,
   Hash,
   Image,
+  Info,
   Layers,
   Pencil,
   PenLine,
@@ -44,7 +45,7 @@ import {
   useUpdateSection,
 } from '../../hooks/useTemplates';
 import type { TemplateDetail, TemplateQuestion, TemplateSection } from '../../types';
-import { byOrder, FILLED_BY_LABELS, QUESTION_LABELS, questionTree } from '../../utils/tree';
+import { byOrder, getFilledByLabel, getQuestionLabel, questionTree } from '../../utils/tree';
 import { ContentDeleteDialog, type DeleteTarget } from '../ContentDeleteDialog';
 import { QuestionForm } from '../QuestionForm';
 import { SectionForm } from '../SectionForm';
@@ -59,6 +60,7 @@ const QUESTION_ICONS: Record<TemplateQuestion['type_question'], LucideIcon> = {
   radio: Check,
   checkbox: CheckSquare,
   image_upload: Image,
+  label: Info,
 };
 
 type BuilderSelection =
@@ -370,7 +372,7 @@ export function TemplateDetailWebView({
                           {sectionIndex + 1}. {section.title}
                         </Text>
                         <Text variant="tiny" tone="muted" numberOfLines={1}>
-                          {FILLED_BY_LABELS[section.filled_by]} ·{' '}
+                          {getFilledByLabel(section.filled_by)} ·{' '}
                           {section.is_required === 1 ? 'Bắt buộc' : 'Tùy chọn'} ·{' '}
                           {section.questions.length} câu
                         </Text>
@@ -405,7 +407,7 @@ export function TemplateDetailWebView({
                         const hasBranching = Boolean(
                           q.parent_question_id || q.show_if_answer || q.condition_rules,
                         );
-                        const TypeIcon = QUESTION_ICONS[q.type_question];
+                        const TypeIcon = QUESTION_ICONS[q.type_question] ?? FileText;
 
                         return (
                           <View
@@ -452,7 +454,7 @@ export function TemplateDetailWebView({
                                 <View className="flex-row flex-wrap items-center gap-1.5">
                                   <View className="rounded bg-info-soft px-1.5 py-0.5">
                                     <Text className="font-sans-semibold text-[10px] text-info-strong">
-                                      {QUESTION_LABELS[q.type_question]}
+                                      {getQuestionLabel(q.type_question)}
                                     </Text>
                                   </View>
                                   {q.is_required === 1 && (

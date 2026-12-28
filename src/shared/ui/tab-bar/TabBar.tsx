@@ -1,9 +1,8 @@
-import type { BottomTabBarProps, JSTabsProps } from 'expo-router/tabs';
+import type { JSTopTabsProps, MaterialTopTabBarProps } from 'expo-router/js-top-tabs';
 import { useIsFocused } from 'expo-router';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors } from '@/shared/theme';
@@ -14,7 +13,7 @@ import { ScreenAboveTabBarContext } from '../screen/Screen';
 import { Text } from '../text/Text';
 import { TabBarVisibilityContext } from './tab-bar-context';
 
-type TabsLayoutProps = Parameters<NonNullable<JSTabsProps['layout']>>[0];
+type TabsLayoutProps = Parameters<NonNullable<JSTopTabsProps['layout']>>[0];
 
 export function TabScene({ children }: { children: ReactNode }) {
   const focused = useIsFocused();
@@ -29,11 +28,11 @@ export function TabScene({ children }: { children: ReactNode }) {
 }
 
 /**
- * Bọc navigator `<Tabs layout={AppTabsLayout}>`:
- * - Vuốt trái/phải để chuyển giữa các tab đang hiển thị (native).
+ * Bọc navigator `<TopTabs tabBarPosition="bottom" layout={AppTabsLayout}>`:
+ * - Vuốt chuyển tab mượt 1:1 theo tay được xử lý native bởi ViewPager2 (Android) / UIPageViewController (iOS).
  * - Cung cấp `TabBarVisibilityContext` để cuộn xuống tự ẩn TabBar, cuộn lên / đổi tab hiện lại.
  */
-export function AppTabsLayout({ state, descriptors, navigation, children }: TabsLayoutProps) {
+export function AppTabsLayout({ state, children }: TabsLayoutProps) {
   const insets = useSafeAreaInsets();
   const { keyboardVisible } = useKeyboardHeight();
   const [tabBarHeight, setTabBarHeight] = useState(() => 64 + Math.max(insets.bottom, 8));
@@ -96,42 +95,6 @@ export function AppTabsLayout({ state, descriptors, navigation, children }: Tabs
     [keyboardVisible, hideTabBar, showTabBar],
   );
 
-  const visibleRoutes = useMemo(
-    () =>
-      state.routes.filter(
-        (route) => StyleSheet.flatten(descriptors[route.key]?.options.tabBarItemStyle)?.display !== 'none',
-      ),
-    [state.routes, descriptors],
-  );
-
-  const currentRouteKey = state.routes[state.index]?.key;
-
-  const stepTab = useCallback(
-    (delta: -1 | 1) => {
-      const currentPos = visibleRoutes.findIndex((route) => route.key === currentRouteKey);
-      if (currentPos < 0) return;
-      const target = visibleRoutes[currentPos + delta];
-      if (target) navigation.navigate(target.name);
-    },
-    [visibleRoutes, currentRouteKey, navigation],
-  );
-
-  const panGesture = useMemo(
-    () =>
-      Gesture.Pan()
-        .enabled(Platform.OS !== 'web' && visibleRoutes.length > 1)
-        .activeOffsetX([-24, 24])
-        .failOffsetY([-14, 14])
-        .onEnd((event) => {
-          if (event.translationX < -60 || event.velocityX < -500) {
-            runOnJS(stepTab)(1);
-          } else if (event.translationX > 60 || event.velocityX > 500) {
-            runOnJS(stepTab)(-1);
-          }
-        }),
-    [visibleRoutes.length, stepTab],
-  );
-
   const contextValue = useMemo(
     () => ({
       hidden,
@@ -145,19 +108,16 @@ export function AppTabsLayout({ state, descriptors, navigation, children }: Tabs
 
   return (
     <TabBarVisibilityContext.Provider value={contextValue}>
-      <GestureDetector gesture={panGesture}>
-        <View style={{ flex: 1 }}>{children}</View>
-      </GestureDetector>
+      <View style={{ flex: 1 }}>{children}</View>
     </TabBarVisibilityContext.Provider>
   );
 }
 
 /**
- * Thanh tab dưới đáy theo thiết kế: nền trắng, viền trên, tab đang chọn màu primary, có huy hiệu số.
- * Dùng: `<Tabs tabBar={(props) => <TabBar {...props} />}>`; icon khai báo qua `options.tabBarIcon`,
- * số đếm qua `options.tabBarBadge`; ẩn tab bằng `href: null`.
+ * Thanh tab dưới đáy theo thiết kế: nền trắng, viền trên, tab đang chọn màu primary, hỗ trợ huy hiệu.
+ * Dùng: `<TopTabs tabBarPosition="bottom" tabBar={(props) => <TabBar {...props} />}>`.
  */
-export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
+export function TabBar({ state, descriptors, emitter, navigateToTab }: MaterialTopTabBarProps) {
   const insets = useSafeAreaInsets();
   const visibility = useContext(TabBarVisibilityContext);
   const measuredRef = useRef(64 + Math.max(insets.bottom, 8));
@@ -194,14 +154,19 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
     >
       <View className="w-full max-w-[720px] flex-row self-center">
         {state.routes.map((route, index) => {
-          const { options } = descriptors[route.key];
-          if (StyleSheet.flatten(options.tabBarItemStyle)?.display === 'none') return null;
+          const descriptor = descriptors[route.key];
+          if (!descriptor) return null;
+          const { options } = descriptor;
+          if (options.hidden || StyleSheet.flatten(options.tabBarItemStyle)?.display === 'none') {
+            return null;
+          }
 
           const focused = state.index === index;
           const color = focused ? colors.primary.DEFAULT : colors.subtle;
           const label =
             typeof options.tabBarLabel === 'string' ? options.tabBarLabel : (options.title ?? route.name);
-          const badge = options.tabBarBadge;
+          const badgeNode =
+            typeof options.tabBarBadge === 'function' ? options.tabBarBadge() : null;
 
           const onPress = () => {
             visibility?.showTabBar();
@@ -225,12 +190,8 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
                   focused && 'bg-primary-soft',
                 )}
               >
-                {options.tabBarIcon?.({ focused, color, size: 21 })}
-                {badge !== undefined && badge !== null && badge !== 0 && (
-                  <View className="absolute -right-2.5 -top-1.5 h-4 min-w-4 items-center justify-center rounded-full border-2 border-surface bg-danger px-1">
-                    <Text className="font-sans-bold text-[9px] leading-3 text-on-primary">{badge}</Text>
-                  </View>
-                )}
+                {options.tabBarIcon?.({ focused, color })}
+                {badgeNode}
               </View>
               <Text
                 variant="tiny"

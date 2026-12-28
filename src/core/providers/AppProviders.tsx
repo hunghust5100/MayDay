@@ -16,19 +16,32 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { api, queryClient } from '@/core/api';
 import { session, useSession } from '@/core/auth';
+import { initialTriage } from '@/core/storage';
 import { ScreenNoticeContext, Text, ToastHost } from '@/shared/ui';
 
-import { startConnectivity, useOnline } from './connectivity';
+import { startConnectivity, syncConnectivity, useOnline } from './connectivity';
 import { restoreOfflineCache, startOfflineCache } from './offline-cache';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-/** react-query: coi "app quay lại foreground" như "focus cửa sổ" để làm mới dữ liệu cũ. */
+/** react-query: đồng bộ lại trạng thái mạng rồi mới báo foreground để tránh refetch bị chặn nhầm ngoại tuyến. */
 function useAppFocusRefetch() {
   useEffect(() => {
     if (Platform.OS === 'web') return;
-    const subscription = AppState.addEventListener('change', (status) => focusManager.setFocused(status === 'active'));
-    return () => subscription.remove();
+    let active = true;
+    const subscription = AppState.addEventListener('change', (status) => {
+      if (status === 'active') {
+        void syncConnectivity({ scheduleRetries: true }).finally(() => {
+          if (active) focusManager.setFocused(true);
+        });
+      } else {
+        focusManager.setFocused(false);
+      }
+    });
+    return () => {
+      active = false;
+      subscription.remove();
+    };
   }, []);
 }
 
@@ -52,10 +65,15 @@ export function AppProviders({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     let stopCache: (() => void) | undefined;
+    let stopConnectivity: (() => void) | undefined;
     const restoreSession = session.restore().catch(() => session.signOut().catch(() => {}));
     // Initialize retention defaults before reloading inactive queries.
     Promise.all([
-      startConnectivity(),
+      startConnectivity().then((stop) => {
+        if (active) stopConnectivity = stop;
+        else stop();
+      }),
+      initialTriage.hydrate(),
       restoreSession.then(async () => {
         if (!active) return;
         stopCache = startOfflineCache();
@@ -67,6 +85,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
     return () => {
       active = false;
       stopCache?.();
+      stopConnectivity?.();
     };
   }, []);
 

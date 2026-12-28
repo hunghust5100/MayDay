@@ -10,7 +10,7 @@ import { Button, Card, ConfirmDialog, Icon, Text } from '@/shared/ui';
 import { questionSchemaForTemplate, type questionSchema } from '../schemas';
 import type { TemplateDetail, TemplateQuestion, TemplateSection } from '../types';
 import { newContentCode, QUESTION_FIELD_LABELS } from '../utils/rule-editor';
-import { QUESTION_LABELS } from '../utils/tree';
+import { QUESTION_LABELS, normalizeShowIfAnswer } from '../utils/tree';
 import { BranchingRuleEditor, parseRulesDraft, rulesToDraft } from './BranchingRuleEditor';
 import { OptionEditor } from './OptionEditor';
 
@@ -59,7 +59,7 @@ export function QuestionForm({
       is_required: initial?.is_required ?? 0,
       allow_image: initial?.allow_image ?? 0,
       parent_question_id: initial?.parent_question_id ?? null,
-      show_if_answer: initial?.show_if_answer ?? null,
+      show_if_answer: normalizeShowIfAnswer(initial?.show_if_answer),
       condition_rules: initial?.condition_rules ?? null,
       options: initial?.options ?? [],
     },

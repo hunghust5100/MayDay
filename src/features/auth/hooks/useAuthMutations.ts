@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 
 import { api } from '@/core/api';
 import { isPatientUser, session } from '@/core/auth';
-import { secureStorage, STORAGE_KEYS } from '@/core/storage';
+import { initialTriage, secureStorage, STORAGE_KEYS } from '@/core/storage';
 
 import { authApi } from '../api/auth-api';
 import { logout } from '../api/logout';
@@ -16,9 +16,10 @@ export function useLogin() {
     mutationFn: async ({ remember, ...body }: LoginRequest & { remember: boolean }) => {
       const { token, refreshToken, user_info } = await authApi.login(body);
       await session.signIn(token, user_info, { remember, refreshToken });
-      // Đánh dấu máy đã từng đăng nhập thành công (không xóa khi đăng xuất).
+      // Đánh dấu máy đã từng đăng nhập thành công & đã qua kiểm tra lần đầu (áp dụng cho mọi vai trò, không xóa khi đăng xuất).
+      void initialTriage.markSeen();
+      void secureStorage.set(STORAGE_KEYS.deviceHasLoggedIn, '1').catch(() => {});
       if (isPatientUser(user_info)) {
-        void secureStorage.set(STORAGE_KEYS.deviceHasLoggedIn, '1').catch(() => {});
         // Best effort: gắn phiên sàng lọc Báo động đỏ chưa đăng nhập (nếu có) vào bệnh nhân.
         void secureStorage
           .get(STORAGE_KEYS.pendingTriageSessionId)

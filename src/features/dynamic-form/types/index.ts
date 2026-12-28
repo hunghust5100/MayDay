@@ -1,5 +1,5 @@
 export type Flag = 0 | 1;
-export type QuestionType = 'text' | 'number' | 'date' | 'radio' | 'checkbox' | 'image_upload';
+export type QuestionType = 'text' | 'number' | 'date' | 'radio' | 'checkbox' | 'image_upload' | 'label';
 export type FilledBy = 'patient' | 'doctor' | 'patdoc';
 export type ConditionOperator = 'eq' | 'neq' | 'in' | 'not_in' | 'gt' | 'gte' | 'lt' | 'lte';
 export type ShowIfAnswer = { option_values: string[] };

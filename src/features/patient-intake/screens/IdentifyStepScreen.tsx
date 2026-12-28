@@ -19,7 +19,7 @@ export function IdentifyStepScreen() {
 
   const handleBack = () => {
     if (router.canGoBack()) router.back();
-    else router.replace('/triage');
+    else router.replace('/login');
   };
 
   const handleContinue = () => {

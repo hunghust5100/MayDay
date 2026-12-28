@@ -7,7 +7,7 @@ import { AppHeader, Button, Card, EmptyState, Screen, Text, type ImageItem } fro
 
 import type { TemplateDetail, TemplateQuestion } from '../types';
 import { evaluateBranching, previewErrors, requiresTriggeredImage, type Answer, type Answers } from '../utils/branching';
-import { byOrder, FILLED_BY_LABELS, questionTree } from '../utils/tree';
+import { byOrder, getFilledByLabel, questionTree } from '../utils/tree';
 import { PreviewImageField } from './PreviewImageField';
 
 function PreviewQuestion({ question: q, answer, onChange, images, onImages, error }: {
@@ -20,6 +20,12 @@ function PreviewQuestion({ question: q, answer, onChange, images, onImages, erro
   const options = byOrder(q.options).map((o) => ({ value: o.option_value, label: o.option_text, description: o.trigger_image_upload === 1 ? 'Bắt buộc có ảnh khi chọn' : undefined }));
   const triggered = requiresTriggeredImage(q, answer);
   return <View className="gap-3 border-t border-border pt-4">
+    {q.type_question === 'label' && (
+      <View className="rounded-input border border-info/30 bg-info-soft/50 px-3.5 py-2.5">
+        <Text weight="semibold" className="text-info-strong">{q.question_text}</Text>
+        {Boolean(q.help_text) && <Text variant="caption" tone="muted" className="mt-1">{q.help_text}</Text>}
+      </View>
+    )}
     {q.type_question === 'text' && <TextField {...props} value={scalar} onChange={onChange} placeholder={q.placeholder ?? undefined} multiline />}
     {q.type_question === 'number' && <TextField {...props} value={numberText} keyboardType="numbers-and-punctuation" placeholder={q.placeholder ?? undefined}
       onChange={(text) => { setNumberText(text); const n = Number(text.replace(',', '.')); onChange(text.trim() === '' ? null : Number.isFinite(n) ? n : text); }}
@@ -84,7 +90,7 @@ export function TemplatePreview({ template, onClose }: { template: TemplateDetai
           <Card key={section.section_id} className="gap-3">
             <Text variant="h3">{section.title}</Text>
             <Text variant="caption" tone="muted">
-              {FILLED_BY_LABELS[section.filled_by]} ·{' '}
+              {getFilledByLabel(section.filled_by)} ·{' '}
               {section.is_required === 1 ? 'Phần bắt buộc' : 'Phần không bắt buộc'}
             </Text>
             {questionTree(section.questions)

@@ -1,9 +1,10 @@
 import { Redirect, type Href } from 'expo-router';
 
 import { getRoleGroup, peekPostAuthRedirect, ROLE_HOME, useSession } from '@/core/auth';
+import { initialTriage } from '@/core/storage';
 import { useLayoutMode } from '@/shared/hooks';
 
-/** Điểm vào: Desktop Web giữ nguyên `/login`; Mobile vào Bước 0 Sàng lọc Báo động đỏ trước. */
+/** Điểm vào: Desktop Web hoặc máy đã qua lần đầu vào thẳng `/login`; Mobile lần đầu mở app vào Kiểm tra nhanh `/triage`. */
 export default function Index() {
   const auth = useSession();
   const { isDesktopWeb } = useLayoutMode();
@@ -17,5 +18,9 @@ export default function Index() {
     return <Redirect href={ROLE_HOME[group]} />;
   }
 
-  return <Redirect href={isDesktopWeb ? '/login' : '/triage'} />;
+  if (isDesktopWeb || initialTriage.hasCompleted()) {
+    return <Redirect href="/login" />;
+  }
+
+  return <Redirect href="/triage" />;
 }
