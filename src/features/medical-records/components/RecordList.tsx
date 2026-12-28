@@ -38,12 +38,14 @@ export function RecordList({
   header,
   toolbarAction,
   statusFilter,
+  enabled = true,
 }: {
   patientId?: number;
-  group: 'patient' | 'doctor' | 'admin';
+  group: 'patient' | 'doctor';
   header?: ReactElement;
   toolbarAction?: ReactNode;
   statusFilter?: { value: MedicalRecordStatus | ''; onChange: (value: MedicalRecordStatus | '') => void };
+  enabled?: boolean;
 }) {
   const router = useRouter();
   const [localStatus, setLocalStatus] = useState<MedicalRecordStatus | ''>('');
@@ -53,7 +55,7 @@ export function RecordList({
   const [appliedPatient, setAppliedPatient] = useState<number | undefined>();
   const [filterOpen, setFilterOpen] = useState(false);
   const [draftStatus, setDraftStatus] = useState<MedicalRecordStatus | ''>('');
-  const query = useRecords({ status: status || undefined, patient_id: appliedPatient }, patientId);
+  const query = useRecords({ status: status || undefined, patient_id: appliedPatient }, patientId, enabled);
   const items = patientId && status ? query.items.filter((r) => r.status === status) : query.items;
   const filterChips = [
     status ? { key: 'status', label: MEDICAL_RECORD_STATUS[status].label, onRemove: () => setStatus('') } : null,

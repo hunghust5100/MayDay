@@ -4,8 +4,7 @@ import { useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { ApiError, getErrorMessage } from '@/core/api';
-import { canCreatePatient, getRoleGroup, isPatientUser, ROLE_IDS, useSession } from '@/core/auth';
-import { adminApi } from '@/features/admin/api/admin-api';
+import { canCreatePatient, getRoleGroup, isPatientUser, useSession } from '@/core/auth';
 import {
   ClinicalForm,
   templatesApi,
@@ -39,7 +38,7 @@ export function MedicalRecordCreateScreen() {
   const { user } = useSession();
   const group = user ? getRoleGroup(user.role_id, user.role_name) : 'patient';
   const patient = isPatientUser(user);
-  const isAdmin = group === 'admin';
+  const isStaff = group === 'staff';
   const actor = patient ? 'patient' : 'doctor';
 
   const [pickedPatientId, setPickedPatientId] = useState<number | null>(null);
@@ -65,12 +64,6 @@ export function MedicalRecordCreateScreen() {
   const templatesQuery = useQuery({
     queryKey: ['templates', 'active-for-record'],
     queryFn: ({ signal }) => templatesApi.list({ is_active: 1, page: 1, limit: 50, signal }),
-  });
-  const isStaff = group === 'staff';
-  const adminPatientsQuery = useQuery({
-    queryKey: ['admin', 'patients-for-record'],
-    queryFn: ({ signal }) => adminApi.users({ role_id: ROLE_IDS.PATIENT, page: 1, limit: 100 }, signal),
-    enabled: isAdmin && !patientId,
   });
   const doctorPatientsQuery = useQuery({
     queryKey: ['doctor', 'patients-for-record'],
@@ -113,34 +106,24 @@ export function MedicalRecordCreateScreen() {
       referralDiagnosis.trim().length > 0 ||
       onsetWeeks !== null ||
       familyHistory.trim().length > 0);
-  const { confirmDialog, allowExit } = useUnsavedChangesGuard(hasDraft);
+  const { confirmDialog, allowExit, guardAction } = useUnsavedChangesGuard(hasDraft);
 
   if (!user) return null;
   const resolvedPatientId = patient
     ? (user.person_id ?? user.user_id)
     : patientId && /^[1-9]\d*$/.test(patientId)
       ? Number(patientId)
-      : isAdmin || isStaff
+      : isStaff
         ? (pickedPatientId ?? 0)
         : 0;
-  const allowed =
-    patient ||
-    isAdmin ||
-    (canCreatePatient(user.role_id, user.role_name) &&
-      (isDesktopWeb || /^[1-9]\d*$/.test(patientId ?? '')));
-  const basePath = patient ? 'patient' : isAdmin ? 'admin' : 'doctor';
-  const selectablePatients = isAdmin
-    ? (adminPatientsQuery.data?.items ?? []).map((p) => ({
-        value: p.person_id ?? p.user_id,
-        label: p.full_name,
-        description: p.phone,
-      }))
-    : (doctorPatientsQuery.data?.items ?? []).map((p) => ({
-        value: p.user_id,
-        label: p.full_name,
-        description: p.phone,
-      }));
-  const patientsLoading = isAdmin ? adminPatientsQuery.isLoading : doctorPatientsQuery.isLoading;
+  const allowed = patient || canCreatePatient(user.role_id, user.role_name);
+  const basePath = patient ? 'patient' : 'doctor';
+  const selectablePatients = (doctorPatientsQuery.data?.items ?? []).map((p) => ({
+    value: p.user_id,
+    label: p.full_name,
+    description: p.phone,
+  }));
+  const patientsLoading = doctorPatientsQuery.isLoading;
   const familyHistoryField = (
     <>
       <SelectField
@@ -155,7 +138,13 @@ export function MedicalRecordCreateScreen() {
         ]}
       />
       {familyHistory === 'Co' && (
-        <TextField required label="Người thân và bệnh lý" value={familyDetails} onChange={setFamilyDetails} />
+        <TextField
+          required
+          multiline
+          label="Người thân và bệnh lý"
+          value={familyDetails}
+          onChange={setFamilyDetails}
+        />
       )}
     </>
   );
@@ -251,8 +240,7 @@ export function MedicalRecordCreateScreen() {
 
   const showFooter = allowed && (!activeTemplateCode || Boolean(!template.isLoading && !template.error && template.data));
 
-  if (isDesktopWeb && (isAdmin || isStaff)) {
-    const base = isAdmin ? '/admin' : '/doctor';
+  if (isDesktopWeb && isStaff) {
     return (
       <AdminRecordCreateWebView
         allowed={allowed}
@@ -306,9 +294,9 @@ export function MedicalRecordCreateScreen() {
         submitting={finishing || create.isPending}
         hasDraft={hasDraft}
         onSubmit={() => void (activeTemplateCode ? submitWithTemplate() : submitClinicalDirect())}
-        onBack={() => (router.canGoBack() ? router.back() : router.replace(`${base}/records`))}
-        onNavigateHome={() => router.navigate(base)}
-        onNavigateRecords={() => router.navigate(`${base}/records`)}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/doctor/records'))}
+        onNavigateHome={() => router.navigate('/doctor')}
+        onNavigateRecords={() => router.navigate('/doctor/records')}
         confirmDialog={confirmDialog}
       />
     );
@@ -377,7 +365,9 @@ export function MedicalRecordCreateScreen() {
       header={
         <AppHeader
           title="Tạo bệnh án mới"
-          onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+          onBack={() =>
+            guardAction(() => (router.canGoBack() ? router.back() : router.replace(`/${basePath}/records`)))
+          }
         />
       }
       footer={
@@ -394,12 +384,12 @@ export function MedicalRecordCreateScreen() {
       {!allowed ? (
         <EmptyState
           title="Không thể tạo bệnh án"
-          description="Chọn bệnh nhân từ danh sách và kiểm tra quyền tài khoản."
+          description="Kiểm tra quyền tài khoản trước khi tạo bệnh án."
         />
       ) : (
         <View className="gap-4">
           <Card className="gap-4">
-            {isAdmin && !patientId && (
+            {isStaff && !patientId && (
               <SelectField
                 label="Bệnh nhân"
                 required
@@ -490,12 +480,14 @@ export function MedicalRecordCreateScreen() {
               <TextField
                 label="Chẩn đoán ban đầu tại phòng khám"
                 placeholder="VD: Mày đay mạn tính tự phát"
+                multiline
                 value={initialDiagnosis}
                 onChange={setInitialDiagnosis}
               />
               <TextField
                 label="Chẩn đoán tuyến trước (nếu có)"
                 placeholder="VD: Dị ứng chưa rõ nguyên nhân"
+                multiline
                 value={referralDiagnosis}
                 onChange={setReferralDiagnosis}
               />

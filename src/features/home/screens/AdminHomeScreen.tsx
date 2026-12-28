@@ -49,7 +49,6 @@ export function AdminHomeScreen() {
         onNavigateFacilities={() => router.push('/admin/facilities')}
         onNavigateTemplates={() => router.push('/admin/templates')}
         onNavigateCatalogs={() => router.push('/admin/catalogs')}
-        onNavigateRecords={() => router.push('/admin/records')}
       />
     );
   }
@@ -83,7 +82,6 @@ export function AdminHomeScreen() {
           { label: 'Cơ sở vật chất', icon: Building2, onPress: () => router.push('/admin/facilities') },
           { label: 'Mẫu phiếu khám', icon: FileText, onPress: () => router.push('/admin/templates') },
           { label: 'Danh mục y khoa', icon: Pill, onPress: () => router.push('/admin/catalogs') },
-          { label: 'Hồ sơ bệnh án', icon: FileText, onPress: () => router.push('/admin/records') },
         ]}
       />
     </Screen>

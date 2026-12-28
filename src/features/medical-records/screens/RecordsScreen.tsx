@@ -3,8 +3,8 @@ import { Plus } from 'lucide-react-native';
 
 import { canCreatePatient, useSession, getRoleGroup } from '@/core/auth';
 import { INTAKE_START, usePatientIntake } from '@/features/patient-intake';
-import { useLayoutMode } from '@/shared/hooks';
-import { AppHeader, Button, Screen, ScreenTitle } from '@/shared/ui';
+import { useLayoutMode, useLazyTabEnabled } from '@/shared/hooks';
+import { Button, Screen, ScreenTitle } from '@/shared/ui';
 import { MEDICAL_RECORD_STATUS } from '@/shared/constants';
 import type { MedicalRecordStatus } from '@/shared/types';
 
@@ -14,6 +14,7 @@ import { PatientRecordsWebView } from '../components/web/PatientRecordsWebView';
 
 export function RecordsScreen() {
   const { isDesktopWeb } = useLayoutMode();
+  const lazyEnabled = useLazyTabEnabled();
   const { user } = useSession();
   const router = useRouter();
   const { status } = useLocalSearchParams<{ status?: string }>();
@@ -27,17 +28,16 @@ export function RecordsScreen() {
       ? (status as MedicalRecordStatus)
       : '';
 
-  if (isDesktopWeb && (group === 'admin' || group === 'staff')) {
-    const base = group === 'admin' ? '/admin' : '/doctor';
+  if (isDesktopWeb && group === 'staff') {
     return (
       <AdminRecordsWebView
-        key={`${group}-${initialStatus}`}
-        title={group === 'admin' ? 'Quản lý hồ sơ bệnh án' : 'Hồ sơ bệnh án'}
+        key={`staff-${initialStatus}`}
+        title="Hồ sơ bệnh án"
         initialStatus={initialStatus}
         canCreate={canCreate}
-        onNavigateHome={() => router.navigate(base)}
-        onCreate={() => router.push(`${base}/records/new` as Href)}
-        onOpenRecord={(recordId) => router.push(`${base}/records/${recordId}` as Href)}
+        onNavigateHome={() => router.navigate('/doctor')}
+        onCreate={() => router.push('/doctor/records/new' as Href)}
+        onOpenRecord={(recordId) => router.push(`/doctor/records/${recordId}` as Href)}
       />
     );
   }
@@ -60,36 +60,19 @@ export function RecordsScreen() {
   }
 
   return (
-    <Screen
-      scroll={false}
-      header={
-        group === 'admin' ? (
-          <AppHeader
-            title="Quản lý bệnh án"
-            onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin'))}
-          />
-        ) : (
-          <ScreenTitle title="Bệnh án" />
-        )
-      }
-    >
+    <Screen scroll={false} header={<ScreenTitle title="Bệnh án" />}>
       <RecordList
         patientId={group === 'patient' ? user.user_id : undefined}
-        group={group === 'staff' ? 'doctor' : group}
+        group={group === 'patient' ? 'patient' : 'doctor'}
+        enabled={lazyEnabled}
         toolbarAction={
           canCreate ? (
             <Button
-              title={group === 'patient' ? 'Khai báo bệnh án' : 'Tạo bệnh án'}
+              title={group === 'patient' ? 'Khai báo bệnh án' : 'Thêm'}
               size="sm"
               leftIcon={Plus}
               onPress={() =>
-                router.push(
-                  group === 'patient'
-                    ? INTAKE_START
-                    : group === 'admin'
-                      ? '/admin/records/new'
-                      : '/doctor/patients',
-                )
+                router.push(group === 'patient' ? INTAKE_START : '/doctor/records/new')
               }
             />
           ) : undefined

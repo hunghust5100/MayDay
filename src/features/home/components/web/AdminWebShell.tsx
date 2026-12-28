@@ -2,7 +2,6 @@ import { usePathname, useRouter, type Href } from 'expo-router';
 import {
   BookMarked,
   Building2,
-  ClipboardList,
   FileSpreadsheet,
   KeyRound,
   LayoutGrid,
@@ -74,13 +73,6 @@ const ADMIN_NAV_GROUPS: readonly DesktopNavGroup[] = [
         href: '/admin/catalogs',
         icon: BookMarked,
         matchPrefixes: ['/admin/catalogs'],
-      },
-      {
-        key: 'records',
-        label: 'Hồ sơ bệnh án',
-        href: '/admin/records',
-        icon: ClipboardList,
-        matchPrefixes: ['/admin/records'],
       },
       {
         key: 'account',

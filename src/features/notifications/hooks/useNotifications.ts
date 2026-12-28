@@ -8,11 +8,12 @@ import type { Notification, NotificationPage } from '../types';
 
 export const NOTIFICATIONS_QUERY_KEY = ['notifications', 'list'] as const;
 
-export function useNotifications() {
+export function useNotifications(enabled = true) {
   const query = usePaginatedQuery<Notification, { unread_count: number }>({
     queryKey: NOTIFICATIONS_QUERY_KEY,
     pageErrorFeedback: true,
     queryFn: notificationsApi.list,
+    enabled,
   });
 
   return {

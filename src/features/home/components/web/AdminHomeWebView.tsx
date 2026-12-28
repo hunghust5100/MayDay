@@ -3,7 +3,6 @@ import {
   BriefcaseMedical,
   Building2,
   ChevronRight,
-  ClipboardList,
   FileSpreadsheet,
   Lock,
   Pill,
@@ -73,7 +72,6 @@ export type AdminHomeWebViewProps = {
   onNavigateFacilities: () => void;
   onNavigateTemplates: () => void;
   onNavigateCatalogs: () => void;
-  onNavigateRecords: () => void;
 };
 
 /** Giao diện Tổng quan Admin trên Desktop Web: 4 KPI, thao tác nhanh 3 cột, bảng người dùng & cơ sở hoạt động. */
@@ -95,7 +93,6 @@ export function AdminHomeWebView({
   onNavigateFacilities,
   onNavigateTemplates,
   onNavigateCatalogs,
-  onNavigateRecords,
 }: AdminHomeWebViewProps) {
   const formatStat = (n: number | undefined) => (n === undefined ? '–' : n);
 
@@ -136,20 +133,12 @@ export function AdminHomeWebView({
         tone: 'rose',
         onPress: onNavigateCatalogs,
       },
-      {
-        key: 'records',
-        label: 'Hồ sơ bệnh án',
-        icon: ClipboardList,
-        tone: 'indigo',
-        onPress: onNavigateRecords,
-      },
     ],
     [
       onNavigateCatalogs,
       onNavigateFacilities,
       onNavigateNewUser,
       onNavigateRbac,
-      onNavigateRecords,
       onNavigateTemplates,
     ],
   );

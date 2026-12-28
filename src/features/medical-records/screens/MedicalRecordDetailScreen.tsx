@@ -3,19 +3,23 @@ import {
   Activity,
   CalendarClock,
   Camera,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   ClipboardCheck,
+  CreditCard,
   FilePlus2,
   FlaskConical,
   Pill,
+  Search,
   Stethoscope,
-  Trash2,
+  UserRound,
 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
-import { canEditClinicalRecord, getRoleGroup, isPatientUser, useSession } from '@/core/auth';
+import { canEditClinicalRecord, isPatientUser, useSession } from '@/core/auth';
 import {
   ClinicalForm,
   type ClinicalTemplate,
@@ -26,15 +30,16 @@ import {
 import { QuestionImageField, useRecordImages } from '@/features/media';
 import { usePatientDetail } from '@/features/patients';
 import { useOnline } from '@/core/providers';
-import { SwitchField, TextField } from '@/shared/form';
+import { SelectField, SwitchField, TextField } from '@/shared/form';
 import { useLayoutMode, useUnsavedChangesGuard } from '@/shared/hooks';
+import { colors } from '@/shared/theme';
 import {
   AppHeader,
   Badge,
+  BottomSheet,
   Button,
   Card,
   ConfirmDialog,
-  ContentModal,
   Divider,
   ErrorState,
   Icon,
@@ -47,7 +52,7 @@ import {
   toast,
 } from '@/shared/ui';
 import { canFill, serializeAnswers } from '@/shared/utils/clinical-form';
-import { formatDate, formatDateTime } from '@/shared/utils';
+import { formatDate, formatDateTime, formatPhone, removeDiacritics, toApiDate } from '@/shared/utils';
 
 import { saveRecordImages, visibleRecordImages } from '../api/record-media';
 import { AdminRecordDetailWebFallback, AdminRecordDetailWebView } from '../components/web/AdminRecordDetailWebView';
@@ -143,14 +148,25 @@ const CONTEXT_LABELS: Record<string, string> = {
   cold_urticaria: 'Mày đay do lạnh',
 };
 
+const BHYT_OUTCOME_OPTIONS = [
+  { value: 'Khoi benh', label: 'Khỏi bệnh' },
+  { value: 'Do', label: 'Đỡ' },
+  { value: 'Khong do', label: 'Không đỡ' },
+  { value: 'Nang hon', label: 'Nặng hơn' },
+  { value: 'Bien chung', label: 'Biến chứng' },
+  { value: 'Chet', label: 'Tử vong' },
+];
+
 function ContextSummaryCard({
   title,
   data,
   onEdit,
+  defaultOpen = false,
 }: {
   title: string;
   data?: Record<string, unknown> | null;
   onEdit?: () => void;
+  defaultOpen?: boolean;
 }) {
   const entries = useMemo(() => {
     if (!data) return [];
@@ -163,38 +179,53 @@ function ContextSummaryCard({
         v !== '',
     );
   }, [data]);
+  const [open, setOpen] = useState(defaultOpen || (entries.length > 0 && entries.length <= 4));
 
   if (entries.length === 0 && !onEdit) return null;
 
   return (
     <Card className="gap-2">
       <View className="flex-row items-center justify-between gap-2">
-        <Text variant="h3">{title}</Text>
-        {onEdit && (
+        <Pressable
+          onPress={() => setOpen((v) => !v)}
+          className="min-w-0 flex-1 flex-row items-center gap-2 py-0.5"
+        >
+          <Text variant="h3" numberOfLines={1} className="shrink">
+            {title}
+          </Text>
+          {entries.length > 0 ? (
+            <Badge label={`${entries.length}`} tone="info" dot={false} />
+          ) : null}
+          <Icon as={open ? ChevronUp : ChevronDown} size={16} color="muted" />
+        </Pressable>
+        {onEdit ? (
           <Pressable onPress={onEdit} hitSlop={8}>
             <Text variant="caption" weight="semibold" tone="primary">
               Cập nhật
             </Text>
           </Pressable>
-        )}
+        ) : null}
       </View>
-      {entries.length === 0 ? (
-        <Text variant="caption" tone="muted">
-          Chưa có dữ liệu.
-        </Text>
-      ) : (
-        <View className="gap-1">
-          {entries.slice(0, 8).map(([key, val], idx) => (
-            <View key={key}>
-              {idx > 0 && <Divider />}
-              <InfoRow
-                label={CONTEXT_LABELS[key] ?? key}
-                value={typeof val === 'boolean' ? (val ? 'Có' : 'Không') : String(val)}
-              />
-            </View>
-          ))}
-        </View>
-      )}
+      {open ? (
+        entries.length === 0 ? (
+          <Text variant="caption" tone="muted">
+            Chưa có dữ liệu.
+          </Text>
+        ) : (
+          <View className="gap-1">
+            {entries.map(([key, val], idx) => (
+              <View key={key}>
+                {idx > 0 && <Divider />}
+                <InfoRow
+                  label={CONTEXT_LABELS[key] ?? key}
+                  value={typeof val === 'boolean' ? (val ? 'Có' : 'Không') : String(val)}
+                  layout={String(val).length > 36 ? 'stacked' : 'inline'}
+                />
+              </View>
+            ))}
+          </View>
+        )
+      ) : null}
     </Card>
   );
 }
@@ -221,7 +252,6 @@ function DetailBody({
     !['completed', 'cancelled'].includes(record.status) &&
     (!record.assigned_doctor_id || record.assigned_doctor_id === (user.person_id ?? user.user_id))
   );
-  const isAdmin = user ? getRoleGroup(user.role_id, user.role_name) === 'admin' : false;
   const actor = patient ? 'patient' : 'doctor';
   const mutations = useRecordMutations(record.medical_record_id);
 
@@ -235,9 +265,10 @@ function DetailBody({
   const [images, setImages] = useState(linkedImages.images);
   const [insuranceOutcome, setInsuranceOutcome] = useState(record.insurance_treatment_outcome ?? '');
   const [confirm, setConfirm] = useState<'completed' | 'cancelled' | 'delete' | null>(null);
-  const patientDetailQuery = usePatientDetail(
-    isDesktopWeb && !patient && !isAdmin ? record.patient_id : undefined,
-  );
+  const [templateSearch, setTemplateSearch] = useState('');
+  const [bhytOpen, setBhytOpen] = useState(false);
+  const [contextError, setContextError] = useState<string | null>(null);
+  const patientDetailQuery = usePatientDetail(!patient ? record.patient_id : undefined);
 
   // Modals cập nhật bối cảnh & chẩn đoán (dành cho bác sĩ)
   const [editModal, setEditModal] = useState<
@@ -311,6 +342,7 @@ function DetailBody({
       setAngioedemaManifestation(Boolean(record.previous_episodes?.angioedema_manifestation));
       setEpisodeCourse(String(record.previous_episodes?.episode_course ?? ''));
     }
+    setContextError(null);
     setEditModal(kind);
   };
 
@@ -322,9 +354,25 @@ function DetailBody({
   const formDirty =
     JSON.stringify(values) !== JSON.stringify(initialValues) ||
     JSON.stringify(images) !== JSON.stringify(linkedImages.images);
-  const { confirmDialog, allowExit } = useUnsavedChangesGuard(
+  const { confirmDialog, allowExit, guardAction } = useUnsavedChangesGuard(
     formDirty && !mutations.remove.isPending && !mutations.update.isPending,
   );
+
+  const filteredTemplate = useMemo(() => {
+    if (!template) return undefined;
+    const key = removeDiacritics(templateSearch.trim());
+    if (!key) return template;
+    const sections = template.sections
+      .map((sec) => {
+        if (removeDiacritics(sec.title).includes(key)) return sec;
+        const matchedQuestions = sec.questions.filter((q) =>
+          removeDiacritics(`${q.question_text} ${q.question_id}`).includes(key),
+        );
+        return matchedQuestions.length > 0 ? { ...sec, questions: matchedQuestions } : null;
+      })
+      .filter((s): s is ClinicalTemplate['sections'][number] => s !== null);
+    return { ...template, sections };
+  }, [template, templateSearch]);
 
   const saveAnswers = async () => {
     if (!template) return true;
@@ -346,7 +394,7 @@ function DetailBody({
         toast.success('Đã xóa bệnh án.');
         allowExit();
         if (router.canGoBack()) router.back();
-        else router.replace(isAdmin ? '/admin/records' : patient ? '/patient/records' : '/doctor/records');
+        else router.replace(patient ? '/patient/records' : '/doctor/records');
         return;
       }
       const parsed = recordUpdateSchema.parse({
@@ -367,6 +415,7 @@ function DetailBody({
   };
 
   const saveContextModal = async () => {
+    setContextError(null);
     try {
       if (editModal === 'diagnosis') {
         if (record.record_type === 'CAP') {
@@ -419,7 +468,9 @@ function DetailBody({
       toast.success('Đã cập nhật thông tin lâm sàng.');
       setEditModal(null);
     } catch (error) {
-      toast.error(getErrorMessage(error));
+      const msg = getErrorMessage(error);
+      setContextError(msg);
+      toast.error(msg);
     }
   };
 
@@ -434,8 +485,7 @@ function DetailBody({
     mutations.upsertInfectionStatus.isPending ||
     mutations.upsertPreviousEpisodes.isPending;
 
-  if (isDesktopWeb && (isAdmin || !patient)) {
-    const base = isAdmin ? '/admin' : '/doctor';
+  if (isDesktopWeb && !patient) {
     return (
       <AdminRecordDetailWebView
         record={record}
@@ -446,7 +496,7 @@ function DetailBody({
         editable={editable}
         online={online}
         doctor={doctor}
-        isAdmin={isAdmin}
+        isAdmin={false}
         busy={busy}
         values={values}
         onChangeValues={setValues}
@@ -469,36 +519,32 @@ function DetailBody({
         insuranceOutcome={insuranceOutcome}
         onChangeInsuranceOutcome={setInsuranceOutcome}
         patientDetail={patientDetailQuery.data}
-        doctorActions={
-          !isAdmin
-            ? {
-                onOpenPatient: () => router.push(`/doctor/patients/${record.patient_id}`),
-                onOpenExams: () =>
-                  router.push({
-                    pathname: '/doctor/exams',
-                    params: { recordId: String(record.medical_record_id) },
-                  }),
-                onOpenPrescriptions: () =>
-                  router.push({
-                    pathname: '/doctor/prescriptions',
-                    params: { recordId: String(record.medical_record_id) },
-                  }),
-                onOpenLabs: () =>
-                  router.push({
-                    pathname: '/doctor/labs',
-                    params: { recordId: String(record.medical_record_id) },
-                  }),
-                onOpenMedia: () =>
-                  router.push({
-                    pathname: '/doctor/media',
-                    params: {
-                      recordId: String(record.medical_record_id),
-                      recordStatus: record.status,
-                    },
-                  }),
-              }
-            : undefined
-        }
+        doctorActions={{
+          onOpenPatient: () => router.push(`/doctor/patients/${record.patient_id}`),
+          onOpenExams: () =>
+            router.push({
+              pathname: '/doctor/exams',
+              params: { recordId: String(record.medical_record_id) },
+            }),
+          onOpenPrescriptions: () =>
+            router.push({
+              pathname: '/doctor/prescriptions',
+              params: { recordId: String(record.medical_record_id) },
+            }),
+          onOpenLabs: () =>
+            router.push({
+              pathname: '/doctor/labs',
+              params: { recordId: String(record.medical_record_id) },
+            }),
+          onOpenMedia: () =>
+            router.push({
+              pathname: '/doctor/media',
+              params: {
+                recordId: String(record.medical_record_id),
+                recordStatus: record.status,
+              },
+            }),
+        }}
         confirm={confirm}
         onOpenConfirm={setConfirm}
         onCloseConfirm={() => setConfirm(null)}
@@ -557,9 +603,9 @@ function DetailBody({
           episodeCourse,
           setEpisodeCourse,
         }}
-        onBack={() => (router.canGoBack() ? router.back() : router.replace(`${base}/records` as Href))}
-        onNavigateHome={() => router.navigate(base)}
-        onNavigateRecords={() => router.navigate(`${base}/records` as Href)}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/doctor/records'))}
+        onNavigateHome={() => router.navigate('/doctor')}
+        onNavigateRecords={() => router.navigate('/doctor/records')}
         confirmDialog={confirmDialog}
       />
     );
@@ -632,12 +678,22 @@ function DetailBody({
     );
   }
 
+  const patientDetail = patientDetailQuery.data;
+  const bhytValidUntil = patientDetail?.health_insurance_validate ?? null;
+  const bhytExpired = bhytValidUntil ? bhytValidUntil.slice(0, 10) < toApiDate(new Date()) : false;
+
   return (
     <Screen
       header={
         <AppHeader
           title={`Bệnh án #${record.medical_record_id}`}
-          onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+          onBack={() =>
+            guardAction(() =>
+              router.canGoBack()
+                ? router.back()
+                : router.replace(patient ? '/patient/records' : '/doctor/records'),
+            )
+          }
         />
       }
     >
@@ -660,12 +716,14 @@ function DetailBody({
               </Text>
             ) : null}
           </View>
-          <Text variant="h3">{summary?.patient_name ?? `Bệnh nhân #${record.patient_id}`}</Text>
+          <Text variant="h3">
+            {patientDetail?.full_name ?? summary?.patient_name ?? `Bệnh nhân #${record.patient_id}`}
+          </Text>
           {record.initial_clinic_diagnosis && (
-            <InfoRow label="Chẩn đoán ban đầu" value={record.initial_clinic_diagnosis} />
+            <InfoRow label="Chẩn đoán ban đầu" value={record.initial_clinic_diagnosis} layout="stacked" />
           )}
           {record.referral_diagnosis && (
-            <InfoRow label="Chẩn đoán tuyến trước" value={record.referral_diagnosis} />
+            <InfoRow label="Chẩn đoán tuyến trước" value={record.referral_diagnosis} layout="stacked" />
           )}
           {record.onset_duration_weeks != null && (
             <InfoRow label="Thời gian khởi phát" value={`${record.onset_duration_weeks} tuần`} />
@@ -677,39 +735,111 @@ function DetailBody({
               value={`${formatDate(record.outpatient_treatment_start_date)}${record.outpatient_treatment_end_date ? ` → ${formatDate(record.outpatient_treatment_end_date)}` : ''}`}
             />
           )}
-          {record.instructions && <InfoRow label="Kết luận / Dặn dò" value={record.instructions} />}
+          {record.insurance_treatment_outcome ? (
+            <InfoRow label="Kết quả BHYT" value={record.insurance_treatment_outcome} />
+          ) : null}
         </Card>
+
+        {!patient && patientDetail ? (
+          <Card className="gap-2.5">
+            <Pressable
+              onPress={() => setBhytOpen((v) => !v)}
+              className="flex-row items-center justify-between gap-2 py-0.5"
+            >
+              <View className="flex-row items-center gap-2">
+                <Icon as={CreditCard} size={17} color="primary" />
+                <Text variant="h3">Hành chính & BHYT</Text>
+              </View>
+              <View className="flex-row items-center gap-2">
+                {bhytValidUntil ? (
+                  <Badge
+                    label={bhytExpired ? 'BHYT hết hạn' : 'BHYT còn hạn'}
+                    tone={bhytExpired ? 'danger' : 'success'}
+                    dot={false}
+                  />
+                ) : null}
+                <Icon as={bhytOpen ? ChevronUp : ChevronDown} size={16} color="muted" />
+              </View>
+            </Pressable>
+            {bhytOpen ? (
+              <View className="gap-1.5">
+                <Divider />
+                {patientDetail.his_code ? (
+                  <InfoRow label="Mã HIS" value={patientDetail.his_code} />
+                ) : null}
+                {patientDetail.phone ? (
+                  <InfoRow label="Điện thoại" value={formatPhone(patientDetail.phone)} />
+                ) : null}
+                <InfoRow
+                  label="Số thẻ BHYT"
+                  value={patientDetail.health_insurance_number || 'Chưa cập nhật'}
+                />
+                <InfoRow
+                  label="Hạn BHYT"
+                  value={bhytValidUntil ? formatDate(bhytValidUntil) : 'Chưa cập nhật'}
+                />
+                <View className="pt-1.5">
+                  <Button
+                    title="Xem hồ sơ bệnh nhân"
+                    size="sm"
+                    variant="outline"
+                    leftIcon={UserRound}
+                    onPress={() => router.push(`/doctor/patients/${record.patient_id}`)}
+                  />
+                </View>
+              </View>
+            ) : null}
+          </Card>
+        ) : null}
 
         {template ? (
           <Card className="gap-4">
-            <Text variant="h3">{template.name}</Text>
-            <ClinicalForm
-              readOnly={!editable}
-              template={template}
-              actor={actor}
-              values={values}
-              onChange={editable ? setValues : () => {}}
-              errors={errors}
-              renderAttachments={
-                linkedImages.loading
-                  ? undefined
-                  : (question, canEdit) => (
-                      <QuestionImageField
-                        question={question}
-                        answer={values[question.question_id]}
-                        images={images[question.question_id]}
-                        onChange={(next) =>
-                          setImages((prev) => ({ ...prev, [question.question_id]: next }))
-                        }
-                        editable={editable && canEdit}
-                        context={{
-                          medical_record_id: record.medical_record_id,
-                          question_id: question.question_id,
-                        }}
-                      />
-                    )
-              }
-            />
+            <View className="gap-2.5">
+              <Text variant="h3">{template.name}</Text>
+              <View className="flex-row items-center gap-2 rounded-input border border-border bg-bg px-3 py-2">
+                <Icon as={Search} size={15} color="muted" />
+                <TextInput
+                  value={templateSearch}
+                  onChangeText={setTemplateSearch}
+                  placeholder="Tìm câu hỏi tự khai…"
+                  placeholderTextColor={colors.subtle}
+                  className="min-w-0 flex-1 font-sans text-sm text-text"
+                />
+              </View>
+            </View>
+            {filteredTemplate && filteredTemplate.sections.length === 0 ? (
+              <Text variant="caption" tone="muted" className="py-4 text-center">
+                Không tìm thấy câu hỏi phù hợp từ khóa.
+              </Text>
+            ) : (
+              <ClinicalForm
+                readOnly={!editable}
+                template={filteredTemplate ?? template}
+                actor={actor}
+                values={values}
+                onChange={editable ? setValues : () => {}}
+                errors={errors}
+                renderAttachments={
+                  linkedImages.loading
+                    ? undefined
+                    : (question, canEdit) => (
+                        <QuestionImageField
+                          question={question}
+                          answer={values[question.question_id]}
+                          images={images[question.question_id]}
+                          onChange={(next) =>
+                            setImages((prev) => ({ ...prev, [question.question_id]: next }))
+                          }
+                          editable={editable && canEdit}
+                          context={{
+                            medical_record_id: record.medical_record_id,
+                            question_id: question.question_id,
+                          }}
+                        />
+                      )
+                }
+              />
+            )}
             {editable && online && (
               <Button
                 title="Lưu câu trả lời"
@@ -729,12 +859,13 @@ function DetailBody({
             <ContextSummaryCard
               title="Chẩn đoán chuyên khoa"
               data={record.diagnosis}
-              onEdit={doctor && online && record.record_type === 'CAP' ? () => openEditModal('diagnosis') : undefined}
+              defaultOpen
+              onEdit={doctor && online ? () => openEditModal('diagnosis') : undefined}
             />
             <ContextSummaryCard
               title="Tiền sử bản thân"
               data={record.self_history}
-              onEdit={doctor && online && record.record_type === 'CAP' ? () => openEditModal('self_history') : undefined}
+              onEdit={doctor && online ? () => openEditModal('self_history') : undefined}
             />
             <ContextSummaryCard
               title="Bối cảnh dị ứng"
@@ -744,16 +875,17 @@ function DetailBody({
             <ContextSummaryCard
               title="Tình trạng nhiễm trùng"
               data={record.infection_status}
-              onEdit={doctor && online && record.record_type === 'CAP' ? () => openEditModal('infection') : undefined}
+              onEdit={doctor && online ? () => openEditModal('infection') : undefined}
             />
             <ContextSummaryCard
               title="Các đợt bệnh trước"
               data={record.previous_episodes}
+              onEdit={doctor && online ? () => openEditModal('previous_episodes') : undefined}
             />
           </View>
         )}
 
-        {!patient && !isAdmin && (
+        {!patient && (
           <Card padding="none" className="px-4">
             <ActionLink
               icon={Stethoscope}
@@ -773,7 +905,10 @@ function DetailBody({
               onPress={() =>
                 router.push({
                   pathname: '/doctor/media',
-                  params: { recordId: String(record.medical_record_id) },
+                  params: {
+                    recordId: String(record.medical_record_id),
+                    recordStatus: record.status,
+                  },
                 })
               }
             />
@@ -857,13 +992,12 @@ function DetailBody({
         {doctor && online && (
           <Card className="gap-3">
             <Text variant="h3">Kết luận & chốt bệnh án</Text>
-            <Button
-              title="Xem lần khám và nhập dặn dò"
-              variant="soft"
-              onPress={() => router.push({
-                pathname: '/doctor/exams',
-                params: { recordId: String(record.medical_record_id) },
-              })}
+            <SelectField
+              label="Kết quả điều trị BHYT"
+              placeholder="Chọn kết quả điều trị"
+              value={insuranceOutcome || null}
+              onChange={(next) => setInsuranceOutcome(next ?? '')}
+              options={BHYT_OUTCOME_OPTIONS}
             />
             <View className="flex-row gap-3">
               <Button
@@ -883,19 +1017,9 @@ function DetailBody({
             </View>
           </Card>
         )}
-
-        {isAdmin && online && (
-          <Button
-            title="Xóa bệnh án"
-            variant="danger"
-            leftIcon={Trash2}
-            disabled={busy}
-            onPress={() => setConfirm('delete')}
-          />
-        )}
       </View>
 
-      <ContentModal
+      <BottomSheet
         visible={editModal !== null}
         title={
           editModal === 'diagnosis'
@@ -909,14 +1033,41 @@ function DetailBody({
                   : 'Cập nhật các đợt bệnh trước'
         }
         onClose={() => setEditModal(null)}
+        footer={
+          <View className="flex-row items-stretch gap-2">
+            <Button
+              title="Hủy"
+              size="sm"
+              variant="outline"
+              className="min-w-0 flex-1 self-stretch"
+              onPress={() => setEditModal(null)}
+            />
+            <Button
+              title="Lưu thông tin"
+              size="sm"
+              leftIcon={FilePlus2}
+              className="min-w-0 flex-1 self-stretch"
+              loading={busy}
+              onPress={() => void saveContextModal()}
+            />
+          </View>
+        }
       >
-        <View className="gap-4">
+        <ScrollView className="shrink" keyboardShouldPersistTaps="handled" contentContainerClassName="gap-4 pb-3">
+          {contextError ? (
+            <View className="rounded-input border border-danger/30 bg-danger-soft px-3 py-2">
+              <Text variant="caption" tone="danger">
+                {contextError}
+              </Text>
+            </View>
+          ) : null}
           {editModal === 'diagnosis' && record.record_type === 'CAP' && (
             <>
               <SwitchField label="Cần nhập viện" value={hospitalized} onChange={setHospitalized} />
               <TextField
                 label="Yếu tố nghi ngờ"
                 placeholder="VD: Hải sản, thuốc kháng sinh..."
+                multiline
                 value={suspectedTrigger}
                 onChange={setSuspectedTrigger}
               />
@@ -927,6 +1078,7 @@ function DetailBody({
               <TextField
                 label="Chẩn đoán chính"
                 placeholder="VD: Mày đay mạn tính tự phát (CSU)"
+                multiline
                 value={primaryDiag}
                 onChange={setPrimaryDiag}
               />
@@ -940,17 +1092,27 @@ function DetailBody({
           )}
           {editModal === 'self_history' && (
             <>
-              <TextField
+              <SelectField
                 label="Tiền sử cơ địa"
-                placeholder="VD: Viêm mũi dị ứng"
-                value={atopicHistory}
-                onChange={setAtopicHistory}
+                placeholder="Chọn trạng thái"
+                value={atopicHistory || null}
+                onChange={(v) => setAtopicHistory(v ?? '')}
+                options={[
+                  { value: 'CO', label: 'Có' },
+                  { value: 'KHONG', label: 'Không' },
+                  { value: 'KHONG_RO', label: 'Không rõ' },
+                ]}
               />
-              <TextField
+              <SelectField
                 label="Tiền sử dị ứng"
-                placeholder="VD: Không"
-                value={allergyHistory}
-                onChange={setAllergyHistory}
+                placeholder="Chọn trạng thái"
+                value={allergyHistory || null}
+                onChange={(v) => setAllergyHistory(v ?? '')}
+                options={[
+                  { value: 'CO', label: 'Có' },
+                  { value: 'KHONG', label: 'Không' },
+                  { value: 'KHONG_RO', label: 'Không rõ' },
+                ]}
               />
             </>
           )}
@@ -959,18 +1121,21 @@ function DetailBody({
               <TextField
                 label="Thức ăn nghi ngờ"
                 placeholder="VD: Hải sản, đậu phộng..."
+                multiline
                 value={suspectedFood}
                 onChange={setSuspectedFood}
               />
               <TextField
                 label="Thuốc nghi ngờ"
                 placeholder="VD: NSAIDs, kháng sinh..."
+                multiline
                 value={suspectedMedication}
                 onChange={setSuspectedMedication}
               />
               <TextField
                 label="Côn trùng nghi ngờ"
                 placeholder="VD: Ong đốt, kiến..."
+                multiline
                 value={suspectedInsect}
                 onChange={setSuspectedInsect}
               />
@@ -1031,14 +1196,8 @@ function DetailBody({
               />
             </>
           )}
-          <Button
-            title="Lưu thông tin"
-            leftIcon={FilePlus2}
-            loading={busy}
-            onPress={() => void saveContextModal()}
-          />
-        </View>
-      </ContentModal>
+        </ScrollView>
+      </BottomSheet>
 
       <ConfirmDialog
         visible={confirm !== null}
@@ -1069,7 +1228,6 @@ function DetailBody({
 function RecordDetail({ id }: { id: number }) {
   const { isDesktopWeb } = useLayoutMode();
   const { user } = useSession();
-  const isAdmin = user ? getRoleGroup(user.role_id, user.role_name) === 'admin' : false;
   const isPatient = isPatientUser(user);
   const router = useRouter();
   const { detail, summary, answers } = useRecord(id);
@@ -1083,7 +1241,6 @@ function RecordDetail({ id }: { id: number }) {
 
   if (!detail.data || (needsTemplate && (!answers.data || !template.data))) {
     if (isDesktopWeb && !isPatient) {
-      const base = isAdmin ? '/admin' : '/doctor';
       return (
         <AdminRecordDetailWebFallback
           title={`Bệnh án #${id}`}
@@ -1102,9 +1259,9 @@ function RecordDetail({ id }: { id: number }) {
               void template.refetch();
             }
           }}
-          onBack={() => (router.canGoBack() ? router.back() : router.replace(`${base}/records` as Href))}
-          onNavigateHome={() => router.navigate(base)}
-          onNavigateRecords={() => router.navigate(`${base}/records` as Href)}
+          onBack={() => (router.canGoBack() ? router.back() : router.replace('/doctor/records'))}
+          onNavigateHome={() => router.navigate('/doctor')}
+          onNavigateRecords={() => router.navigate('/doctor/records')}
         />
       );
     }
@@ -1180,20 +1337,18 @@ function RecordDetail({ id }: { id: number }) {
 export function MedicalRecordDetailScreen() {
   const { isDesktopWeb } = useLayoutMode();
   const { user } = useSession();
-  const isAdmin = user ? getRoleGroup(user.role_id, user.role_name) === 'admin' : false;
   const isPatient = isPatientUser(user);
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   if (!/^[1-9]\d*$/.test(id ?? '')) {
     if (isDesktopWeb && !isPatient) {
-      const base = isAdmin ? '/admin' : '/doctor';
       return (
         <AdminRecordDetailWebFallback
           title="Chi tiết bệnh án"
           errorMessage="Mã bệnh án không hợp lệ."
-          onBack={() => (router.canGoBack() ? router.back() : router.replace(`${base}/records` as Href))}
-          onNavigateHome={() => router.navigate(base)}
-          onNavigateRecords={() => router.navigate(`${base}/records` as Href)}
+          onBack={() => (router.canGoBack() ? router.back() : router.replace('/doctor/records'))}
+          onNavigateHome={() => router.navigate('/doctor')}
+          onNavigateRecords={() => router.navigate('/doctor/records')}
         />
       );
     }

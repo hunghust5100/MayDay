@@ -1,36 +1,33 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { FlaskConical, Plus, Trash2 } from 'lucide-react-native';
-import { useRef, useState } from 'react';
-import { useFieldArray, useFormState } from 'react-hook-form';
-import { View } from 'react-native';
+import { FlaskConical, Plus, SlidersHorizontal } from 'lucide-react-native';
+import { useMemo, useState } from 'react';
+import { RefreshControl, View } from 'react-native';
 
 import { canEditClinicalRecord, isPatientUser, useSession } from '@/core/auth';
 import { RecordSelector } from '@/features/medical-records';
-import { FormField, TextField, useZodForm } from '@/shared/form';
-import { useLayoutMode, useUnsavedChangesGuard } from '@/shared/hooks';
+import { useLayoutMode } from '@/shared/hooks';
 import {
   AppHeader,
   Badge,
   Button,
   Card,
-  ConfirmDialog,
-  ContentModal,
   Divider,
   EmptyState,
   ErrorState,
   Screen,
   SectionHeader,
+  SegmentedControl,
   Spinner,
   Text,
 } from '@/shared/ui';
 import { formatDateTime } from '@/shared/utils';
 
-import { useCreateLabRequest, useLabResults, useUpsertLabPanel } from '../hooks/useLabs';
+import { CreateLabRequestSheet, LabPanelSheet } from '../components/LabSheets';
 import { DoctorLabsWebView } from '../components/web/DoctorLabsWebView';
 import { PatientLabsWebView } from '../components/web/PatientLabsWebView';
-import { labRequestSchema, type LabRequestFormValues } from '../schemas';
+import { useLabResults } from '../hooks/useLabs';
 
-const EMPTY_ITEM = { test_name: '', description: '' };
+type LabStatusFilter = 'all' | 'completed' | 'pending';
 
 function parseRecordId(raw: string | undefined): number | null {
   if (!raw || !/^[1-9]\d*$/.test(raw)) return null;
@@ -47,43 +44,18 @@ export function LabsScreen() {
   const canRequestLabs = user ? canEditClinicalRecord(user.role_id, user.role_name) : false;
 
   const [recordId, setRecordId] = useState<number | null>(() => parseRecordId(paramRecordId));
+  const [statusFilter, setStatusFilter] = useState<LabStatusFilter>('all');
+  const [requestOpen, setRequestOpen] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
 
   const resultsQuery = useLabResults(recordId);
-  const createMutation = useCreateLabRequest(recordId);
-  const upsertPanel = useUpsertLabPanel(recordId);
-
-  const [panelOpen, setPanelOpen] = useState(false);
-  const [wbc, setWbc] = useState('');
-  const [crp, setCrp] = useState('');
-  const [totalIge, setTotalIge] = useState('');
-  const [tsh, setTsh] = useState('');
-  const [ft4, setFt4] = useState('');
-  const [antiTpo, setAntiTpo] = useState('');
-  const [asstResult, setAsstResult] = useState('');
-  const [panelNotes, setPanelNotes] = useState('');
-
-  const [nextRecordId, setNextRecordId] = useState<number | null>(null);
-  const submitting = useRef(false);
-
-  const form = useZodForm(labRequestSchema, {
-    defaultValues: { note: '', items: [{ ...EMPTY_ITEM }] },
-  });
-
-  const { fields, append, remove } = useFieldArray({
-    control: form.control,
-    name: 'items',
-  });
-
-  const { isDirty } = useFormState({ control: form.control });
-  const { confirmDialog } = useUnsavedChangesGuard(isDirty);
-  const selectRecord = (nextId: number) => {
-    if (nextId === recordId || submitting.current) return;
-    if (recordId !== null && isDirty) {
-      setNextRecordId(nextId);
-      return;
-    }
-    setRecordId(nextId);
-  };
+  const allLabs = useMemo(() => resultsQuery.data ?? [], [resultsQuery.data]);
+  const filteredLabs = useMemo(() => {
+    if (statusFilter === 'all') return allLabs;
+    return allLabs.filter((lab) =>
+      statusFilter === 'completed' ? Boolean(lab.result_value) : !lab.result_value,
+    );
+  }, [allLabs, statusFilter]);
 
   const onBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -104,8 +76,8 @@ export function LabsScreen() {
       <PatientLabsWebView
         recordId={recordId}
         initialRecordId={parseRecordId(paramRecordId)}
-        onSelectRecord={selectRecord}
-        labs={resultsQuery.data ?? []}
+        onSelectRecord={setRecordId}
+        labs={allLabs}
         isLoading={resultsQuery.isLoading}
         isError={resultsQuery.isError}
         onRetry={() => void resultsQuery.refetch()}
@@ -124,166 +96,119 @@ export function LabsScreen() {
     );
   }
 
-  const submit = (values: LabRequestFormValues) => {
-    if (!recordId || submitting.current) return;
-    submitting.current = true;
-    createMutation.mutate(
-      {
-        medical_record_id: recordId,
-        note: values.note?.trim() || undefined,
-        items: values.items.map((item) => ({
-          test_name: item.test_name.trim(),
-          description: item.description?.trim() || undefined,
-        })),
-      },
-      {
-        onSettled: () => {
-          submitting.current = false;
-        },
-        onSuccess: () => {
-          form.reset({ note: '', items: [{ ...EMPTY_ITEM }] });
-        },
-      },
-    );
-  };
-
   return (
-    <Screen header={<AppHeader title="Cận lâm sàng" onBack={onBack} />}>
-      <View className="gap-3 roomy:gap-4">
+    <Screen
+      header={
+        <AppHeader
+          title="Cận lâm sàng"
+          onBack={onBack}
+          right={
+            recordId !== null && canRequestLabs ? (
+              <Button
+                title="Chỉ định"
+                size="sm"
+                leftIcon={Plus}
+                onPress={() => setRequestOpen(true)}
+              />
+            ) : undefined
+          }
+        />
+      }
+      refreshControl={
+        <RefreshControl
+          refreshing={resultsQuery.isRefetching}
+          onRefresh={() => {
+            void resultsQuery.refetch();
+          }}
+        />
+      }
+    >
+      <View className="gap-3.5 pb-8">
         <RecordSelector
           value={recordId}
-          onChange={selectRecord}
-          disabled={createMutation.isPending}
+          onChange={setRecordId}
           initialRecordId={parseRecordId(paramRecordId)}
         />
 
-        {recordId !== null && canRequestLabs && (
-          <Card padding="lg" className="gap-3 roomy:gap-4">
-            <SectionHeader title="Chỉ định xét nghiệm" className="mb-0 mt-0" />
-
-            {fields.map((fieldItem, index) => (
-              <View key={fieldItem.id} className="gap-3 rounded-card border border-border bg-bg p-3">
-                <View className="flex-row items-center gap-2">
-                  <Text variant="label" className="min-w-0 flex-1">Xét nghiệm {index + 1}</Text>
-                  {fields.length > 1 && (
-                    <Button
-                      title="Xóa"
-                      variant="danger-soft"
-                      size="sm"
-                      leftIcon={Trash2}
-                      onPress={() => remove(index)}
-                    />
-                  )}
-                </View>
-
-                <FormField
-                  control={form.control}
-                  name={`items.${index}.test_name`}
-                  render={(field) => (
-                    <TextField
-                      label="Tên xét nghiệm"
-                      required
-                      placeholder="VD: Định lượng IgE"
-                      value={field.value}
-                      onChange={field.onChange}
-                      onBlur={field.onBlur}
-                      error={field.error}
-                    />
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name={`items.${index}.description`}
-                  render={(field) => (
-                    <TextField
-                      label="Chi tiết chỉ định"
-                      placeholder="VD: Dị ứng hô hấp"
-                      value={field.value}
-                      onChange={field.onChange}
-                      onBlur={field.onBlur}
-                    />
-                  )}
-                />
-              </View>
-            ))}
-
-            <FormField
-              control={form.control}
-              name="note"
-              render={(field) => (
-                <TextField
-                  label="Ghi chú chung"
-                  placeholder="Lưu ý lấy mẫu, nhịn ăn..."
-                  multiline
-                  value={field.value}
-                  onChange={field.onChange}
-                  onBlur={field.onBlur}
-                />
-              )}
+        {recordId !== null && canRequestLabs ? (
+          <View className="flex-row gap-2">
+            <Button
+              title="Chỉ số 5.1 – 5.2"
+              size="sm"
+              variant="soft"
+              leftIcon={SlidersHorizontal}
+              className="flex-1"
+              onPress={() => setPanelOpen(true)}
             />
+            <Button
+              title="Chỉ định thêm"
+              size="sm"
+              variant="outline"
+              leftIcon={Plus}
+              className="flex-1"
+              onPress={() => setRequestOpen(true)}
+            />
+          </View>
+        ) : null}
 
-            <View className="gap-2">
-              <Button
-                title="Thêm xét nghiệm"
-                variant="soft"
-                leftIcon={Plus}
-                fullWidth
-                onPress={() => append({ ...EMPTY_ITEM })}
-              />
-              <Button
-                title={createMutation.isPending ? 'Đang lưu...' : 'Lưu chỉ định'}
-                fullWidth
-                loading={createMutation.isPending}
-                onPress={() => void form.handleSubmit(submit)()}
-              />
-            </View>
-          </Card>
-        )}
-
-        {recordId !== null && (
+        {recordId !== null ? (
           <Card padding="lg" className="gap-3">
-            <SectionHeader title="Kết quả xét nghiệm" className="mb-0 mt-0" />
+            <SectionHeader title={`Kết quả xét nghiệm (${filteredLabs.length})`} className="mb-0 mt-0" />
+            <SegmentedControl
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={[
+                { value: 'all', label: 'Tất cả' },
+                { value: 'completed', label: 'Có kết quả' },
+                { value: 'pending', label: 'Đang chờ' },
+              ]}
+            />
             {resultsQuery.isLoading ? (
               <Spinner />
             ) : resultsQuery.isError ? (
               <ErrorState onRetry={() => void resultsQuery.refetch()} />
-            ) : (resultsQuery.data?.length ?? 0) === 0 ? (
-              <EmptyState icon={FlaskConical} title="Chưa có chỉ định xét nghiệm" />
+            ) : filteredLabs.length === 0 ? (
+              <EmptyState
+                icon={FlaskConical}
+                title={allLabs.length === 0 ? 'Chưa có dữ liệu xét nghiệm' : 'Không có mục phù hợp'}
+                actionLabel={canRequestLabs && allLabs.length === 0 ? 'Nhập chỉ số 5.1 – 5.2' : undefined}
+                onAction={canRequestLabs && allLabs.length === 0 ? () => setPanelOpen(true) : undefined}
+              />
             ) : (
               <View className="gap-3">
-                {resultsQuery.data!.map((lab, index) => {
+                {filteredLabs.map((lab, index) => {
                   const hasResult = Boolean(lab.result_value);
                   return (
                     <View key={lab.id}>
-                      {index > 0 && <Divider className="mb-3" />}
-                      <View className="gap-1.5">
+                      {index > 0 ? <Divider className="mb-3" /> : null}
+                      <View className="gap-1">
                         <View className="flex-row items-center justify-between gap-2">
-                          <Text weight="bold" className="flex-1">
+                          <Text weight="bold" className="min-w-0 flex-1">
                             {lab.test_name}
                           </Text>
                           <Badge
-                            label={hasResult ? 'Đã có kết quả' : 'Đang chờ'}
+                            label={hasResult ? 'Có kết quả' : 'Đang chờ'}
                             tone={hasResult ? 'success' : 'warning'}
+                            dot={false}
                           />
                         </View>
-                        {lab.description && (
+                        {lab.description ? (
                           <Text variant="caption" tone="muted">
                             {lab.description}
                           </Text>
-                        )}
+                        ) : null}
                         <Text variant="caption" tone={hasResult ? 'default' : 'muted'}>
                           Kết quả: {lab.result_value || 'Chưa có kết quả'}
                           {lab.reference_range ? ` (Tham chiếu: ${lab.reference_range})` : ''}
                         </Text>
-                        {lab.note && (
+                        {lab.note ? (
                           <Text variant="caption" tone="muted">
                             Ghi chú: {lab.note}
                           </Text>
-                        )}
+                        ) : null}
                         {lab.created_at ? (
                           <Text variant="tiny" tone="subtle">
-                            Cập nhật lúc {formatDateTime(lab.created_at)}
+                            {formatDateTime(lab.created_at)}
                           </Text>
                         ) : null}
                       </View>
@@ -293,92 +218,22 @@ export function LabsScreen() {
               </View>
             )}
           </Card>
-        )}
-        {canRequestLabs && recordId && (
-          <Button
-            title="Nhập chỉ số xét nghiệm (WBC / CRP / IgE / Tuyến giáp)"
-            variant="soft"
-            leftIcon={FlaskConical}
-            onPress={() => setPanelOpen(true)}
-          />
+        ) : (
+          <EmptyState icon={FlaskConical} title="Chọn bệnh án để xem xét nghiệm" />
         )}
       </View>
-      <ContentModal
-        visible={panelOpen}
-        title="Cập nhật chỉ số cận lâm sàng"
-        onClose={() => setPanelOpen(false)}
-      >
-        <View className="gap-3">
-          <View className="flex-row gap-3">
-            <View className="flex-1">
-              <TextField label="WBC (G/L)" keyboardType="decimal-pad" value={wbc} onChange={setWbc} />
-            </View>
-            <View className="flex-1">
-              <TextField label="CRP (mg/L)" keyboardType="decimal-pad" value={crp} onChange={setCrp} />
-            </View>
-          </View>
-          <View className="flex-row gap-3">
-            <View className="flex-1">
-              <TextField label="Total IgE (IU/mL)" keyboardType="decimal-pad" value={totalIge} onChange={setTotalIge} />
-            </View>
-            <View className="flex-1">
-              <TextField label="TSH (mIU/L)" keyboardType="decimal-pad" value={tsh} onChange={setTsh} />
-            </View>
-          </View>
-          <View className="flex-row gap-3">
-            <View className="flex-1">
-              <TextField label="FT4 (pmol/L)" keyboardType="decimal-pad" value={ft4} onChange={setFt4} />
-            </View>
-            <View className="flex-1">
-              <TextField label="Anti-TPO (IU/mL)" keyboardType="decimal-pad" value={antiTpo} onChange={setAntiTpo} />
-            </View>
-          </View>
-          <TextField
-            label="Test huyết thanh tự thân (ASST)"
-            placeholder="Âm tính / Dương tính"
-            value={asstResult}
-            onChange={setAsstResult}
-          />
-          <TextField label="Ghi chú khác" multiline value={panelNotes} onChange={setPanelNotes} />
-          <Button
-            title="Lưu kết quả"
-            loading={upsertPanel.isPending}
-            onPress={() => {
-              if (!recordId) return;
-              const num = (v: string) => (v.trim() && Number.isFinite(Number(v)) ? Number(v) : undefined);
-              upsertPanel.mutate(
-                {
-                  record_id: recordId,
-                  wbc: num(wbc),
-                  crp: num(crp),
-                  total_ige: num(totalIge),
-                  tsh: num(tsh),
-                  ft4: num(ft4),
-                  anti_tpo: num(antiTpo),
-                  autologous_serum_skin_test_result: asstResult.trim() || undefined,
-                  other_lab_notes: panelNotes.trim() || undefined,
-                },
-                { onSuccess: () => setPanelOpen(false) },
-              );
-            }}
-          />
-        </View>
-      </ContentModal>
-      <ConfirmDialog
-        visible={nextRecordId !== null}
-        title="Đổi bệnh án?"
-        description="Đổi bệnh án sẽ xóa nội dung đang nhập."
-        confirmLabel="Đổi bệnh án"
-        cancelLabel="Tiếp tục nhập"
-        onCancel={() => setNextRecordId(null)}
-        onConfirm={() => {
-          if (nextRecordId === null) return;
-          form.reset({ note: '', items: [{ ...EMPTY_ITEM }] });
-          setRecordId(nextRecordId);
-          setNextRecordId(null);
-        }}
+
+      <CreateLabRequestSheet
+        visible={requestOpen}
+        recordId={recordId}
+        onClose={() => setRequestOpen(false)}
       />
-      {confirmDialog}
+
+      <LabPanelSheet
+        visible={panelOpen}
+        recordId={recordId}
+        onClose={() => setPanelOpen(false)}
+      />
     </Screen>
   );
 }

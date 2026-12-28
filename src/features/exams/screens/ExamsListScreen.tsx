@@ -5,14 +5,12 @@ import { RefreshControl, View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
 import { RecordSelector } from '@/features/medical-records';
-import { DateField, SwitchField, TextField } from '@/shared/form';
 import { useLayoutMode } from '@/shared/hooks';
 import {
   AppHeader,
   Badge,
   Button,
   Card,
-  ContentModal,
   Divider,
   EmptyState,
   ErrorState,
@@ -20,13 +18,13 @@ import {
   ListItem,
   Screen,
   Spinner,
-  toast,
 } from '@/shared/ui';
-import { formatDate, toApiDate } from '@/shared/utils';
+import { formatDate } from '@/shared/utils';
 
 import { useVisitAccess } from '../clinical/access';
+import { CreateExamSheet } from '../components/mobile/ExamSheets';
 import { DoctorExamsListWebView } from '../components/web/DoctorExamsListWebView';
-import { useCreateExam, useExamsList } from '../hooks/useExams';
+import { useExamsList } from '../hooks/useExams';
 
 export function ExamsListScreen() {
   const { isDesktopWeb } = useLayoutMode();
@@ -36,17 +34,7 @@ export function ExamsListScreen() {
   const [recordId, setRecordId] = useState<number | null>(initialId);
   const [createOpen, setCreateOpen] = useState(false);
 
-  const [examDate, setExamDate] = useState(toApiDate(new Date()));
-  const [visitSummary, setVisitSummary] = useState('');
-  const [instructions, setInstructions] = useState('');
-  const [hasFever, setHasFever] = useState(false);
-  const [temperature, setTemperature] = useState('');
-  const temp = Number(temperature.replace(',', '.'));
-  const validTemperature = !hasFever || (/^\d{2}([.,]\d)?$/.test(temperature) && temp >= 30 && temp <= 45);
-
   const examsQuery = useExamsList(isDesktopWeb ? null : recordId);
-  const createMutation = useCreateExam(recordId);
-
   const exams = examsQuery.data ?? [];
   const { record, editable } = useVisitAccess(isDesktopWeb ? null : recordId);
   const canCreate = editable && examsQuery.isSuccess;
@@ -64,33 +52,6 @@ export function ExamsListScreen() {
       />
     );
   }
-
-  const handleCreate = () => {
-    if (!recordId || !canCreate || !examDate || !validTemperature) return;
-    createMutation.mutate(
-      {
-        record_id: recordId,
-        exam_date: examDate.trim() || toApiDate(new Date()),
-
-        has_fever: hasFever,
-        fever_temperature_c: hasFever ? temp : undefined,
-        visit_summary: visitSummary.trim() || undefined,
-        instructions: instructions.trim() || undefined,
-      },
-      {
-        onSuccess: (created) => {
-          toast.success('Đã tạo lần khám mới.');
-          setCreateOpen(false);
-          setVisitSummary('');
-          setInstructions('');
-          setHasFever(false);
-          setTemperature('');
-          openVisit(created.exam_id);
-        },
-        onError: (e) => toast.error(getErrorMessage(e)),
-      },
-    );
-  };
 
   return (
     <Screen
@@ -122,9 +83,9 @@ export function ExamsListScreen() {
       <View className="gap-4 pb-8">
         <RecordSelector value={recordId} onChange={setRecordId} initialRecordId={initialId} preferActive />
 
-        {recordId && record.isError && (
+        {recordId && record.isError ? (
           <ErrorState description={getErrorMessage(record.error)} onRetry={() => void record.refetch()} />
-        )}
+        ) : null}
         {!recordId ? (
           <EmptyState icon={Stethoscope} title="Chọn bệnh án để xem các lần khám" />
         ) : examsQuery.isLoading ? (
@@ -155,13 +116,20 @@ export function ExamsListScreen() {
                       exam.visit_summary || exam.instructions,
                     ]
                       .filter(Boolean)
-                      .join(' · ') || 'Nhấn để ghi nhận sinh hiệu & lâm sàng'
+                      .join(' · ') || 'Mở hồ sơ khám lâm sàng'
                   }
                   leading={<Icon as={Stethoscope} size={18} color="primary" />}
                   trailing={
-                    exam.record_type ? (
-                      <Badge label={exam.record_type === 'CAP' ? 'Cấp' : 'Mạn'} tone="info" dot={false} />
-                    ) : undefined
+                    <View className="flex-row items-center gap-1.5">
+                      <Badge
+                        label={exam.status === 'completed' ? 'Hoàn tất' : 'Đang khám'}
+                        tone={exam.status === 'completed' ? 'success' : 'warning'}
+                        dot={false}
+                      />
+                      {exam.record_type ? (
+                        <Badge label={exam.record_type === 'CAP' ? 'Cấp' : 'Mạn'} tone="info" dot={false} />
+                      ) : null}
+                    </View>
                   }
                   onPress={() => openVisit(exam.exam_id)}
                 />
@@ -171,35 +139,13 @@ export function ExamsListScreen() {
         )}
       </View>
 
-      <ContentModal visible={createOpen} title="Tạo lần khám mới" onClose={() => setCreateOpen(false)}>
-        <View className="gap-3">
-          <DateField maxDate={new Date()} label="Ngày khám" value={examDate} onChange={setExamDate} />
-          <SwitchField label="Có sốt khi khám" value={hasFever} onChange={setHasFever} />
-          {hasFever && (
-            <TextField
-              label="Nhiệt độ (°C)"
-              keyboardType="decimal-pad"
-              value={temperature}
-              onChange={setTemperature}
-              error={temperature && !validTemperature ? 'Nhập nhiệt độ từ 30 đến 45 °C.' : undefined}
-            />
-          )}
-          <TextField
-            label="Tóm tắt lần khám"
-            multiline
-            placeholder="Triệu chứng, diễn tiến..."
-            value={visitSummary}
-            onChange={setVisitSummary}
-          />
-          <TextField label="Dặn dò bệnh nhân" multiline value={instructions} onChange={setInstructions} />
-          <Button
-            title="Tạo lần khám"
-            disabled={!canCreate || !examDate || !validTemperature}
-            loading={createMutation.isPending}
-            onPress={handleCreate}
-          />
-        </View>
-      </ContentModal>
+      <CreateExamSheet
+        visible={createOpen}
+        recordId={recordId}
+        title={exams.length ? 'Tạo lần tái khám' : 'Tạo lần khám mới'}
+        onClose={() => setCreateOpen(false)}
+        onCreated={(created) => openVisit(created.exam_id)}
+      />
     </Screen>
   );
 }

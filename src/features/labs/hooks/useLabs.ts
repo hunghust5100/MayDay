@@ -43,13 +43,16 @@ export function useCreateLabRequest(recordId: number | null) {
   });
 }
 
-export function useUpsertLabPanel(recordId: number | null) {
+export function useUpsertLabPanel(_recordId: number | null) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: LabPanelInput) => labsApi.upsertPanel(payload),
     onSuccess: () => {
       toast.success('Đã lưu kết quả chỉ số xét nghiệm.');
-      return queryClient.invalidateQueries({ queryKey: ['labs', 'results', recordId] });
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['labs'] }),
+        queryClient.invalidateQueries({ queryKey: ['exams', 'clinical'] }),
+      ]);
     },
   });
 }

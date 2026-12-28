@@ -19,7 +19,7 @@ import {
   TextField,
   useZodForm,
 } from '@/shared/form';
-import { AppHeader, Button, EmptyState, Screen, Text, toast } from '@/shared/ui';
+import { AppHeader, Button, Card, EmptyState, Screen, Text, toast } from '@/shared/ui';
 import { PatientCreateWebView } from '../components/web/PatientCreateWebView';
 import { useCreatePatient } from '../hooks/usePatients';
 import { patientSchema } from '../schemas';
@@ -107,123 +107,128 @@ export function PatientCreateScreen() {
     );
   return (
     <Screen
-      header={<AppHeader title="Thêm bệnh nhân" onBack={() => router.canGoBack() ? router.back() : router.replace('/doctor/patients')} />}
+      header={<AppHeader title="Thêm bệnh nhân" onBack={goBack} />}
       footer={<Button title="Tạo bệnh nhân" loading={create.isPending} fullWidth onPress={() => submit()} />}
     >
-      <View className="gap-3 roomy:gap-4">
-        <Text variant="h3">Thông tin tài khoản</Text>
-        <FormField
-          control={form.control}
-          name="full_name"
-          render={(field) => (
-            <TextField
-              label="Họ và tên"
-              required
-              returnKeyType="next"
-              submitBehavior="submit"
-              onSubmitEditing={() => phoneRef.current?.focus()}
-              {...field}
-            />
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="phone"
-          render={(field) => (
-            <PhoneField
-              ref={phoneRef}
-              label="Số điện thoại"
-              required
-              returnKeyType="next"
-              submitBehavior="submit"
-              onSubmitEditing={() => passwordRef.current?.focus()}
-              {...field}
-            />
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="password"
-          render={(field) => (
-            <PasswordField
-              ref={passwordRef}
-              label="Mật khẩu khởi tạo"
-              required
-              returnKeyType="next"
-              submitBehavior="submit"
-              onSubmitEditing={() => yearRef.current?.focus()}
-              {...field}
-            />
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="gender"
-          render={(field) => <RadioGroup label="Giới tính" options={GENDER_OPTIONS} {...field} />}
-        />
-        <FormField
-          control={form.control}
-          name="year_of_birth"
-          render={(field) => (
-            <NumberField
-              ref={yearRef}
-              label="Năm sinh"
-              maxLength={4}
-              returnKeyType="next"
-              submitBehavior="submit"
-              onSubmitEditing={() => extraRefs.current[0]?.focus()}
-              {...field}
-            />
-          )}
-        />
-        <Text variant="h3">Thông tin hồ sơ (tùy chọn)</Text>
-        <FormField
-          control={form.control}
-          name="career"
-          render={({ value, onChange, error }) => (
-            <SelectField
-              label="Nghề nghiệp"
-              placeholder="Chọn nghề nghiệp"
-              value={value || null}
-              onChange={(next) => onChange(next ?? '')}
-              options={[...OCCUPATION_OPTIONS]}
-              error={error}
-            />
-          )}
-        />
-        {EXTRA_FIELDS.map(([name, label], index) => (
+      <View className="gap-4 pb-6">
+        <Card padding="md" className="gap-3">
+          <Text variant="h3">Thông tin tài khoản</Text>
           <FormField
-            key={name}
             control={form.control}
-            name={name}
+            name="full_name"
             render={(field) => (
               <TextField
-                ref={(node) => {
-                  extraRefs.current[index] = node;
-                }}
-                label={label}
+                label="Họ và tên"
+                required
                 returnKeyType="next"
                 submitBehavior="submit"
-                onSubmitEditing={() =>
-                  index + 1 < EXTRA_FIELDS.length
-                    ? extraRefs.current[index + 1]?.focus()
-                    : kinPhoneRef.current?.focus()
-                }
+                onSubmitEditing={() => phoneRef.current?.focus()}
                 {...field}
               />
             )}
           />
-        ))}
-        <FormField
-          control={form.control}
-          name="next_of_kin_phone"
-          render={(field) => <PhoneField ref={kinPhoneRef} label="SĐT người nhà" {...field} />}
-        />
-        <FormField
-          control={form.control}
-          name="health_insurance_validate"
-          render={(field) => <DateField label="Hạn BHYT" {...field} />}
-        />
+          <FormField
+            control={form.control}
+            name="phone"
+            render={(field) => (
+              <PhoneField
+                ref={phoneRef}
+                label="Số điện thoại"
+                required
+                returnKeyType="next"
+                submitBehavior="submit"
+                onSubmitEditing={() => passwordRef.current?.focus()}
+                {...field}
+              />
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="password"
+            render={(field) => (
+              <PasswordField
+                ref={passwordRef}
+                label="Mật khẩu khởi tạo"
+                required
+                returnKeyType="next"
+                submitBehavior="submit"
+                onSubmitEditing={() => yearRef.current?.focus()}
+                {...field}
+              />
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="gender"
+            render={(field) => <RadioGroup label="Giới tính" options={GENDER_OPTIONS} {...field} />}
+          />
+          <FormField
+            control={form.control}
+            name="year_of_birth"
+            render={(field) => (
+              <NumberField
+                ref={yearRef}
+                label="Năm sinh"
+                maxLength={4}
+                returnKeyType="next"
+                submitBehavior="submit"
+                onSubmitEditing={() => extraRefs.current[0]?.focus()}
+                {...field}
+              />
+            )}
+          />
+        </Card>
+
+        <Card padding="md" className="gap-3">
+          <Text variant="h3">Hành chính, BHYT & Người nhà (tùy chọn)</Text>
+          <FormField
+            control={form.control}
+            name="career"
+            render={({ value, onChange, error }) => (
+              <SelectField
+                label="Nghề nghiệp"
+                placeholder="Chọn nghề nghiệp"
+                value={value || null}
+                onChange={(next) => onChange(next ?? '')}
+                options={[...OCCUPATION_OPTIONS]}
+                error={error}
+              />
+            )}
+          />
+          {EXTRA_FIELDS.map(([name, label], index) => (
+            <FormField
+              key={name}
+              control={form.control}
+              name={name}
+              render={(field) => (
+                <TextField
+                  ref={(node) => {
+                    extraRefs.current[index] = node;
+                  }}
+                  label={label}
+                  returnKeyType="next"
+                  submitBehavior="submit"
+                  onSubmitEditing={() =>
+                    index + 1 < EXTRA_FIELDS.length
+                      ? extraRefs.current[index + 1]?.focus()
+                      : kinPhoneRef.current?.focus()
+                  }
+                  {...field}
+                />
+              )}
+            />
+          ))}
+          <FormField
+            control={form.control}
+            name="next_of_kin_phone"
+            render={(field) => <PhoneField ref={kinPhoneRef} label="SĐT người nhà" {...field} />}
+          />
+          <FormField
+            control={form.control}
+            name="health_insurance_validate"
+            render={(field) => <DateField label="Hạn BHYT" {...field} />}
+          />
+        </Card>
       </View>
       {confirmDialog}
     </Screen>
