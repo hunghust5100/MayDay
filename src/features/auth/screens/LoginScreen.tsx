@@ -122,11 +122,7 @@ export function LoginScreen() {
 
   if (isDesktopWeb) {
     return (
-      <LoginWebLayout
-        title="Đăng nhập"
-        subtitle="Nhập số điện thoại hoặc tên đăng nhập để truy cập hệ thống."
-        footer={footerContent}
-      >
+      <LoginWebLayout title="Đăng nhập" footer={footerContent}>
         {formContent}
       </LoginWebLayout>
     );
