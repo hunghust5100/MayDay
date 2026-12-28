@@ -54,6 +54,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "build:web": "expo export --platform web",
+    "build:apk:local": "bash scripts/build-apk-local.sh",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "smoke:api": "node scripts/smoke-live-api.cjs"

@@ -17,7 +17,13 @@ module.exports = ({ config }) => {
     );
     if (android) plugins.push(['./scripts/with-android-notification-icon.cjs', { icon }]);
   }
-  if (ios) plugins.push(['expo-build-properties', { ios: { useFrameworks: 'dynamic' } }]);
+  plugins.push([
+    'expo-build-properties',
+    {
+      android: { usesCleartextTraffic: true },
+      ...(ios ? { ios: { useFrameworks: 'dynamic' } } : {}),
+    },
+  ]);
 
   return {
     ...config,

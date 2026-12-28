@@ -3,6 +3,9 @@
     "preview": {
       "distribution": "internal",
       "environment": "preview",
+      "android": {
+        "buildType": "apk"
+      },
       "env": {
         "EXPO_PUBLIC_API_URL": "http://160.191.46.107:8090/api/v1",
         "MAYDAY_FCM_ENABLED": "false",
@@ -12,6 +15,9 @@
     "integration": {
       "distribution": "internal",
       "environment": "production",
+      "android": {
+        "buildType": "apk"
+      },
       "env": {
         "EXPO_PUBLIC_API_URL": "http://160.191.46.107:8090/api/v1",
         "MAYDAY_FCM_ENABLED": "true"
