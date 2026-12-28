@@ -4,7 +4,12 @@ import {
   allergyContext, allergyHistory, changeSuspect, chronicHistory,
   evaluateRiskScreen, familyHistory, historyIssue, triState,
 } from '../src/features/patient-intake/rules/riskRules.ts';
+import {
+  buildAcuteTemplateAnswers,
+  chronicSubgroupToPrimaryDiagnosis,
+} from '../src/features/patient-intake/rules/acuteTemplateAnswers.ts';
 import { latestLesionPhoto } from '../src/features/patient-intake/rules/lesionPhotos.ts';
+import { questionVisible } from '../src/shared/utils/clinical-form.ts';
 
 const empty = {
   allergen: { food: '', medication: '', insect: '', other: '' },
@@ -61,4 +66,122 @@ test('pick newest lesion image regardless of list order, ignoring documents', ()
   assert.equal(latestLesionPhoto([photo, { ...newer, file_type: 'pdf' },
     { ...newer, category: 'prescription' }, recent, { ...newer, file_url: '' }]), recent);
   assert.equal(latestLesionPhoto([]), null);
+});
+
+test('show_if_answer supports { value } format used by CAP_TU_KHAI', () => {
+  const parent = {
+    question_id: 'CAP_A7_DA_DIEU_TRI',
+    type_question: 'radio',
+    question_text: 'Đã điều trị?',
+    order: 1,
+    is_required: 0,
+    options: [
+      { id: 56, option_value: 'co', option_text: 'Có', order: 1 },
+      { id: 57, option_value: 'khong', option_text: 'Không', order: 2 },
+    ],
+  };
+  const child = {
+    question_id: 'CAP_A7_CHI_TIET',
+    type_question: 'text',
+    question_text: 'Chi tiết thuốc',
+    order: 2,
+    is_required: 0,
+    parent_question_id: 'CAP_A7_DA_DIEU_TRI',
+    show_if_answer: { value: 'co' },
+  };
+  assert.equal(questionVisible(child, { CAP_A7_DA_DIEU_TRI: 'co' }, [parent, child]), true);
+  assert.equal(questionVisible(child, { CAP_A7_DA_DIEU_TRI: 'khong' }, [parent, child]), false);
+});
+
+test('buildAcuteTemplateAnswers maps CAP_TU_KHAI option IDs and chronic subgroup enum', () => {
+  const template = {
+    code_template: 'CAP_TU_KHAI',
+    name: 'Test',
+    version: '1.0',
+    is_active: 1,
+    sections: [
+      {
+        section_id: 1,
+        title: 'A',
+        order: 1,
+        is_required: 0,
+        filled_by: 'patient',
+        questions: [
+          { question_id: 'CAP_A1_THOI_GIAN', type_question: 'text', question_text: 't', order: 1, is_required: 0 },
+          {
+            question_id: 'CAP_A2_TRIEU_CHUNG',
+            type_question: 'checkbox',
+            question_text: 's',
+            order: 2,
+            is_required: 0,
+            options: [
+              { id: 19, option_value: 'phu_mach', option_text: 'Phù mạch', order: 1 },
+              { id: 20, option_value: 'san_phu_lan_rong', option_text: 'Sẩn phù', order: 2 },
+            ],
+          },
+          {
+            question_id: 'CAP_A7_DA_DIEU_TRI',
+            type_question: 'radio',
+            question_text: 'd',
+            order: 3,
+            is_required: 0,
+            options: [
+              { id: 56, option_value: 'co', option_text: 'Có', order: 1 },
+              { id: 57, option_value: 'khong', option_text: 'Không', order: 2 },
+            ],
+          },
+          { question_id: 'CAP_A7_CHI_TIET', type_question: 'text', question_text: 'ct', order: 4, is_required: 0 },
+          {
+            question_id: 'CAP_A9_TIEN_SU_GIA_DINH',
+            type_question: 'radio',
+            question_text: 'gd',
+            order: 5,
+            is_required: 0,
+            options: [
+              { id: 59, option_value: 'co', option_text: 'Có', order: 1 },
+              { id: 60, option_value: 'khong', option_text: 'Không', order: 2 },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+
+  const draft = {
+    classify: { photos: [] },
+    risk: { ...empty },
+    acute: {
+      onsetQuick: '2 ngày trước',
+      onsetDate: '2026-12-26',
+      skin: { symptoms: ['Sẩn phù lan rộng'], history: [], vsUsual: 'new' },
+      respiratory: { symptoms: [], history: [], vsUsual: null },
+      cardiovascular: { symptoms: [], history: [], vsUsual: null },
+      gastrointestinal: { symptoms: [], history: [], vsUsual: null },
+      infections: {},
+      infectionOtherDetail: '',
+      treatmentBeforeVisit: 'yes',
+      treatmentDetails: 'Loratadine 10mg',
+      selfHistoryNotes: '',
+      familyHistoryHas: 'yes',
+      familyHistoryDetail: 'Mẹ bị viêm mũi dị ứng',
+    },
+  };
+
+  const answers = buildAcuteTemplateAnswers(template, draft);
+  assert.equal(answers.find((a) => a.question_id === 'CAP_A1_THOI_GIAN')?.answer_text, '2 ngày trước · 2026-12-26');
+  assert.deepEqual(answers.find((a) => a.question_id === 'CAP_A2_TRIEU_CHUNG')?.answer_value, {
+    value: ['san_phu_lan_rong'],
+  });
+  const a7 = answers.find((a) => a.question_id === 'CAP_A7_DA_DIEU_TRI');
+  assert.equal(a7?.question_option_id, 56);
+  assert.deepEqual(a7?.answer_value, { value: 'co' });
+  assert.equal(answers.find((a) => a.question_id === 'CAP_A7_CHI_TIET')?.answer_text, 'Loratadine 10mg');
+  const a9 = answers.find((a) => a.question_id === 'CAP_A9_TIEN_SU_GIA_DINH');
+  assert.equal(a9?.question_option_id, 59);
+  assert.equal(a9?.answer_text, 'Mẹ bị viêm mũi dị ứng');
+
+  assert.equal(chronicSubgroupToPrimaryDiagnosis('csu'), 'CSU');
+  assert.equal(chronicSubgroupToPrimaryDiagnosis('cindu'), 'CIndU');
+  assert.equal(chronicSubgroupToPrimaryDiagnosis('csu_cindu'), 'CSU + CIndU');
+  assert.equal(chronicSubgroupToPrimaryDiagnosis('angioedema_only'), 'Phu mach don thuan');
 });

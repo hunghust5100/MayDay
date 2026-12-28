@@ -1,11 +1,13 @@
-import { api } from '@/core/api';
+import { api, ApiError } from '@/core/api';
 
 import type {
   AddVitalSignsInput,
   CreateExamInput,
   ExamItem,
   LesionDetailItem,
+  PreVisitReport,
   StimulationSession,
+  UpsertPreVisitReportInput,
   VitalSignsItem,
 } from '../types';
 
@@ -52,6 +54,12 @@ export const examsApi = {
       items,
     }),
 
+  updateLesionDetail: (recordType: string, lesionDetailId: number, body: Record<string, unknown>) =>
+    api.put<LesionDetailItem>(
+      `/lesion-details/${encodeURIComponent(recordType)}/${lesionDetailId}`,
+      body,
+    ),
+
   deleteLesionDetail: (recordType: string, lesionDetailId: number) =>
     api.delete<void>(`/lesion-details/${encodeURIComponent(recordType)}/${lesionDetailId}`),
 
@@ -82,6 +90,23 @@ export const examsApi = {
       { items },
     ),
 
+  updateStimulationResult: (resultId: number, body: Record<string, unknown>) =>
+    api.put<unknown>(`/stimulation-test-results/${resultId}`, body),
+
   deleteStimulationResult: (resultId: number) =>
     api.delete<void>(`/stimulation-test-results/${resultId}`),
+
+  getPreVisitReport: async (examId: number, signal?: AbortSignal): Promise<PreVisitReport | null> => {
+    try {
+      return await api.get<PreVisitReport>(`/exams/${examId}/pre-visit-report`, { signal });
+    } catch (error) {
+      if (error instanceof ApiError && (error.httpStatus === 404 || error.code === '1004')) {
+        return null;
+      }
+      throw error;
+    }
+  },
+
+  upsertPreVisitReport: (examId: number, body: UpsertPreVisitReportInput) =>
+    api.put<PreVisitReport>(`/exams/${examId}/pre-visit-report`, body),
 };

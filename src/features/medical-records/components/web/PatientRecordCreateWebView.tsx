@@ -250,6 +250,9 @@ export function PatientRecordCreateWebView({
                   <Divider />
 
                   <View className="gap-4">
+                    <Text className="text-[14.5px] leading-[21px] text-muted">
+                      Hồ sơ được khởi tạo trực tiếp cho bạn; các mục chẩn đoán chuyên sâu sẽ do bác sĩ bổ sung khi thăm khám.
+                    </Text>
                     <View className="flex-row items-start gap-5">
                       <View className="min-w-0 flex-1">
                         <TextField

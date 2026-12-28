@@ -1,4 +1,4 @@
-import { Activity, AlertTriangle, CheckCircle2 } from 'lucide-react-native';
+import { Activity, CheckCircle2 } from 'lucide-react-native';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { SevenDayDiaryStrip, type DiaryDayItem } from '@/features/patient-intake';
@@ -75,6 +75,8 @@ export type Aas7WebViewProps = {
   recordedDays: number;
   liveDailyScore: number;
   chartBars: readonly ScoreBar[];
+  isLoading?: boolean;
+  saving?: boolean;
   onSelectDate: (dateKey: string) => void;
   onChangeDraft: (updater: (prev: Aas7DayEntry) => Aas7DayEntry) => void;
   onSave: () => void;
@@ -84,9 +86,7 @@ export type Aas7WebViewProps = {
 };
 
 /**
- * Nhật ký AAS7 (Phù mạch) trên Desktop Web:
- * - Banner cảnh báo bản xem trước & lưu cục bộ
- * - Bố cục 2 cột tương tự UAS7: Trái (Dải 7 ngày + 6 câu hỏi AAS7), Phải (Tổng điểm /105 + Biểu đồ + Danh sách 7 ngày).
+ * Nhật ký AAS7 (Phù mạch) trên Desktop Web — đồng bộ Backend API (thang 0–12đ/ngày, 0–84đ/7 ngày).
  */
 export function Aas7WebView({
   diaryDays,
@@ -98,6 +98,8 @@ export function Aas7WebView({
   recordedDays,
   liveDailyScore,
   chartBars,
+  isLoading,
+  saving,
   onSelectDate,
   onChangeDraft,
   onSave,
@@ -123,7 +125,11 @@ export function Aas7WebView({
             ]}
             title="Nhật ký AAS7 (Phù mạch)"
             subtitle="Ghi nhận các đợt sưng phù trong 24 giờ qua và theo dõi mức độ ảnh hưởng trong 7 ngày liên tiếp."
-            badge={<WebStatusPill label="Bản xem trước" tone="warning" size="md" />}
+            badge={
+              isLoading
+                ? <WebStatusPill label="Đang tải..." tone="neutral" size="md" />
+                : <WebStatusPill label="Đã kết nối máy chủ" tone="success" size="md" />
+            }
             actions={
               <Button
                 title="Mở nhật ký UAS7"
@@ -133,24 +139,6 @@ export function Aas7WebView({
               />
             }
           />
-
-          {/* Banner cảnh báo bản xem trước */}
-          <Card padding="lg" className="flex-row flex-wrap items-center justify-between gap-4 border-warning bg-warning-soft">
-            <View className="min-w-[280px] flex-1 flex-row items-start gap-3">
-              <View className="mt-0.5 h-10 w-10 shrink-0 items-center justify-center rounded-input bg-warning/20">
-                <Icon as={AlertTriangle} size={20} color="warning" />
-              </View>
-              <View className="min-w-0 flex-1 gap-1">
-                <Text variant="h3" tone="warning">
-                  Bản xem trước — chờ duyệt câu chữ &amp; API Backend
-                </Text>
-                <Text className="text-[15px] leading-[22px] text-text">
-                  Cấu trúc suy luận theo thang AAS7 chuẩn — đang chờ đội chuyên môn duyệt bản dịch chính thức và backend mở endpoint đồng bộ. Dữ liệu hiện được lưu cục bộ trên trình duyệt này.
-                </Text>
-              </View>
-            </View>
-            <WebStatusPill label="Lưu cục bộ" tone="warning" size="md" />
-          </Card>
 
           <WebDetailLayout
             asideWidth={440}
@@ -181,7 +169,7 @@ export function Aas7WebView({
                         1. Trong 24 giờ qua ({formatDate(selectedDateKey)}), bạn có đợt sưng phù nào không?
                       </Text>
                       <Text className="text-[15px] text-muted">
-                        Nếu không có đợt sưng phù nào, tổng điểm ngày tự động là 0/15 điểm.
+                        Nếu không có đợt sưng phù nào, tổng điểm ngày tự động là 0/12 điểm.
                       </Text>
                     </View>
                     {isBackfillYesterday ? (
@@ -230,7 +218,7 @@ export function Aas7WebView({
                       {/* Câu 2: Thời điểm trong ngày */}
                       <View className="gap-2.5">
                         <Text weight="semibold" className="text-[16px] leading-[22px]">
-                          2. Thời điểm xuất hiện trong ngày (chọn tất cả khung giờ bị sưng · tối đa 3đ)
+                          2. Thời điểm xuất hiện trong ngày (ghi nhận khung giờ bị sưng — không cộng điểm)
                         </Text>
                         <View className="flex-row gap-3">
                           {TIME_SLOTS.map((slot) => {
@@ -316,11 +304,11 @@ export function Aas7WebView({
                         Tổng điểm AAS ngày {formatDate(selectedDateKey)}
                       </Text>
                       <Text className="text-[14px] text-muted">
-                        Cộng 5 thành phần (tối đa 15 điểm/ngày)
+                        Cộng 4 thành phần mức độ nặng (tối đa 12 điểm/ngày)
                       </Text>
                     </View>
                     <Text className="font-sans-extrabold text-[24px] text-primary-strong">
-                      {draft.hasEpisode === null ? '—' : liveDailyScore} / 15đ
+                      {draft.hasEpisode === null ? '—' : liveDailyScore} / 12đ
                     </Text>
                   </View>
 
@@ -328,8 +316,11 @@ export function Aas7WebView({
                     title={
                       isBackfillYesterday
                         ? `Lưu bù ngày ${weekdayShort(selectedDateKey)}`
-                        : `Lưu nhật ký ngày ${formatDate(selectedDateKey)}`
+                        : entries[selectedDateKey]?.scoreId
+                          ? `Cập nhật ngày ${formatDate(selectedDateKey)}`
+                          : `Lưu nhật ký ngày ${formatDate(selectedDateKey)}`
                     }
+                    loading={saving}
                     onPress={onSave}
                   />
                 </Card>
@@ -351,13 +342,13 @@ export function Aas7WebView({
                     <Text className="font-sans-extrabold text-[40px] leading-[46px] text-primary-strong">
                       {recordedDays ? weeklyTotal : '—'}
                     </Text>
-                    <Text className="font-sans-semibold text-[18px] text-muted">/ 105 điểm</Text>
+                    <Text className="font-sans-semibold text-[18px] text-muted">/ 84 điểm</Text>
                   </View>
 
                   <ProgressBar value={recordedDays / 7} tone="warning" />
 
                   <Text className="text-[14px] leading-[20px] text-muted">
-                    Điểm tuần AAS7 là tổng điểm của 7 ngày liên tiếp (từ 0 đến 105 điểm).
+                    Điểm tuần AAS7 là tổng điểm của 7 ngày liên tiếp (từ 0 đến 84 điểm).
                   </Text>
                 </Card>
 
@@ -366,9 +357,9 @@ export function Aas7WebView({
                   <Text variant="h3">Biểu đồ 7 ngày gần nhất</Text>
                   <ScoreBarChart
                     data={chartBars}
-                    max={15}
+                    max={12}
                     height={176}
-                    colorFor={(value) => getSeverityColor(value, 15)}
+                    colorFor={(value) => getSeverityColor(value, 12)}
                   />
                 </Card>
 
@@ -408,8 +399,8 @@ export function Aas7WebView({
                                 </Text>
                               </View>
                               <WebStatusPill
-                                label={`${entry.dailyScore}/15đ`}
-                                tone={entry.dailyScore === 0 ? 'success' : entry.dailyScore <= 6 ? 'warning' : 'danger'}
+                                label={`${entry.dailyScore}/12đ`}
+                                tone={entry.dailyScore === 0 ? 'success' : entry.dailyScore <= 4 ? 'warning' : 'danger'}
                               />
                             </Pressable>
                           );

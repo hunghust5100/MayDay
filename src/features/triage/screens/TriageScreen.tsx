@@ -78,7 +78,7 @@ export function TriageScreen() {
   const cfg = configQuery.data;
   const questions = cfg?.questions?.length ? cfg.questions : FALLBACK_QUESTIONS;
   const selectedCount = questions.filter((q) => Boolean(answers[q.field_key])).length;
-  const emergencyPhone = '115';
+  const emergencyPhone = cfg?.default_emergency_phone?.trim() || '115';
 
   const proceedAfterSafe = async () => {
     if (isSignedIn) {

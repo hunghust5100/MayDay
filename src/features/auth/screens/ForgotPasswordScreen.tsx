@@ -30,10 +30,17 @@ export function ForgotPasswordScreen() {
     forgot.mutate(values.phone, {
       onSuccess: () => router.push({ pathname: '/reset-password', params: { phone: values.phone } }),
       onError: (error) =>
-        applyFieldErrors(error, form.setError, {
-          '2004': ['phone', 'Số điện thoại không hợp lệ'],
-          '3007': ['phone', 'Số điện thoại chưa được đăng ký'],
-        }),
+        applyFieldErrors(
+          error,
+          form.setError,
+          {
+            '1001': ['phone', 'Số điện thoại không hợp lệ'],
+            '1006': ['phone', 'Bạn gửi yêu cầu quá nhiều lần. Vui lòng thử lại sau'],
+            '2004': ['phone', 'Số điện thoại không hợp lệ'],
+            '3007': ['phone', 'Số điện thoại chưa được đăng ký'],
+          },
+          { phone_number: 'phone' },
+        ),
     });
   });
 

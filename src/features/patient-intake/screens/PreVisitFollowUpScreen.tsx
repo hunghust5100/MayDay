@@ -1,9 +1,18 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Camera } from 'lucide-react-native';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { getErrorMessage } from '@/core/api';
 import { useSession } from '@/core/auth';
+import {
+  useExamsList,
+  usePreVisitReport,
+  useUpsertPreVisitReport,
+  type MedicationAdherence,
+  type NonAdherenceReason,
+  type TreatmentResponse,
+} from '@/features/exams';
 import { mediaApi, useMedia } from '@/features/media';
 import { RecordSelector } from '@/features/medical-records';
 import { ImagePickerField, TextField, type PickedImage } from '@/shared/form';
@@ -15,60 +24,166 @@ import { SelectableOptionCard } from '../components/SelectableOptionCard';
 import { StepProgressHeader } from '../components/StepProgressHeader';
 import { PreVisitFollowUpWebView } from '../components/web/PreVisitFollowUpWebView';
 
-const ADHERENCE_OPTIONS = [
-  'Dùng đều đặn đúng như đơn',
-  'Có dùng nhưng không đều đặn',
-  'Đã tự dừng thuốc giữa chừng',
-  'Lần trước không được kê thuốc',
-] as const;
+export type PreVisitOption<T extends string> = { value: T; label: string };
 
-const IRREGULAR_REASONS = [
-  'Quên uống',
-  'Thấy đỡ nên tự giảm',
-  'Tác dụng phụ',
-  'Dùng mà không đỡ',
-  'Không mua được',
-  'Khác',
-] as const;
+const ADHERENCE_OPTIONS: readonly PreVisitOption<MedicationAdherence>[] = [
+  { value: 'dung_deu', label: 'Dùng đều đặn đúng như đơn' },
+  { value: 'dung_khong_deu', label: 'Có dùng nhưng không đều đặn' },
+  { value: 'tu_dung_thuoc', label: 'Đã tự dừng thuốc giữa chừng' },
+  { value: 'khong_duoc_ke_don', label: 'Lần trước không được kê thuốc' },
+];
+
+const IRREGULAR_REASONS: readonly PreVisitOption<NonAdherenceReason>[] = [
+  { value: 'quen_uong', label: 'Quên uống' },
+  { value: 'tu_dung_giam_lieu', label: 'Thấy đỡ nên tự giảm' },
+  { value: 'tac_dung_phu', label: 'Tác dụng phụ' },
+  { value: 'dung_khong_do', label: 'Dùng mà không đỡ' },
+  { value: 'khong_mua_duoc', label: 'Không mua được' },
+  { value: 'khac', label: 'Khác' },
+];
 
 const SIDE_EFFECT_CHIPS = ['Buồn ngủ', 'Khô miệng', 'Đau đầu', 'Tăng cân', 'Khác (ghi rõ)'] as const;
 
-const RESPONSE_LEVELS = [
-  'Hết hẳn triệu chứng',
-  'Đỡ nhiều',
-  'Đỡ một phần',
-  'Không đỡ',
-  'Nặng hơn trước',
-] as const;
+const RESPONSE_LEVELS: readonly PreVisitOption<TreatmentResponse>[] = [
+  { value: 'het_trieu_chung', label: 'Hết hẳn triệu chứng' },
+  { value: 'do_nhieu', label: 'Đỡ nhiều' },
+  { value: 'do_mot_phan', label: 'Đỡ một phần' },
+  { value: 'khong_do', label: 'Không đỡ' },
+  { value: 'nang_hon', label: 'Nặng hơn trước' },
+];
+
+type PreVisitFormState = {
+  adherence: MedicationAdherence | null;
+  irregularReasons: NonAdherenceReason[];
+  irregularOther: string;
+  hasSideEffect: 'yes' | 'no' | null;
+  sideEffects: string[];
+  sideEffectOther: string;
+  responseLevel: TreatmentResponse | null;
+  doctorQuestion: string;
+};
+
+const EMPTY_PREVISIT_FORM: PreVisitFormState = {
+  adherence: null,
+  irregularReasons: [],
+  irregularOther: '',
+  hasSideEffect: null,
+  sideEffects: [],
+  sideEffectOther: '',
+  responseLevel: null,
+  doctorQuestion: '',
+};
 
 /** Màn B.9 – B.10 (Slide 15): Khai báo trước mỗi lần tái khám & thư viện ảnh tiến triển. */
 export function PreVisitFollowUpScreen() {
   const router = useRouter();
   const { isDesktopWeb } = useLayoutMode();
-  const { recordId: rawRecordId } = useLocalSearchParams<{ recordId?: string }>();
+  const { recordId: rawRecordId, examId: rawExamId } = useLocalSearchParams<{
+    recordId?: string;
+    examId?: string;
+  }>();
   const auth = useSession();
   const userId = auth.status === 'signedIn' ? (auth.user.person_id ?? auth.user.user_id) : undefined;
 
   const [recordId, setRecordId] = useState<number | null>(
     rawRecordId && /^[1-9]\d*$/.test(rawRecordId) ? Number(rawRecordId) : null,
   );
+  const explicitExamId = rawExamId && /^[1-9]\d*$/.test(rawExamId) ? Number(rawExamId) : null;
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
-  // B.9a
-  const [adherence, setAdherence] = useState<string | null>(null);
-  const [irregularReasons, setIrregularReasons] = useState<string[]>([]);
-
-  // B.9b
-  const [hasSideEffect, setHasSideEffect] = useState<'yes' | 'no' | null>(null);
-  const [sideEffects, setSideEffects] = useState<string[]>([]);
-  const [sideEffectOther, setSideEffectOther] = useState('');
-  const [responseLevel, setResponseLevel] = useState<string | null>(null);
-  const [doctorQuestion, setDoctorQuestion] = useState('');
+  const [formOverrides, setFormOverrides] = useState<Record<string, PreVisitFormState>>({});
 
   // B.10
   const [visitLesionType, setVisitLesionType] = useState<'Sẩn phù' | 'Phù mạch' | 'Khác'>('Sẩn phù');
   const [todayPhotos, setTodayPhotos] = useState<PickedImage[]>([]);
   const [submitting, setSubmitting] = useState(false);
+
+  const examsQuery = useExamsList(recordId);
+  const targetExam = useMemo(() => {
+    const exams = examsQuery.data ?? [];
+    if (explicitExamId) {
+      const found = exams.find((e) => e.exam_id === explicitExamId);
+      if (found) return found;
+    }
+    const eligible = exams
+      .filter((e) => e.record_type === 'MAN' && e.status === 'completed' && Boolean(e.follow_up_date))
+      .sort((a, b) => Number(b.visit_number ?? 0) - Number(a.visit_number ?? 0));
+    return eligible[0] ?? null;
+  }, [examsQuery.data, explicitExamId]);
+
+  const reportQuery = usePreVisitReport(targetExam?.exam_id ?? null);
+  const upsertReport = useUpsertPreVisitReport(targetExam?.exam_id ?? null);
+
+  const serverForm = useMemo<PreVisitFormState>(() => {
+    const report = reportQuery.data;
+    if (!report) return EMPTY_PREVISIT_FORM;
+    let sideEffects: string[] = [];
+    let sideEffectOther = '';
+    if (report.has_side_effects && report.side_effects_description) {
+      const parts = report.side_effects_description
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const known = parts.filter(
+        (p) => (SIDE_EFFECT_CHIPS as readonly string[]).includes(p) && p !== 'Khác (ghi rõ)',
+      );
+      const extras = parts.filter(
+        (p) => !((SIDE_EFFECT_CHIPS as readonly string[]).includes(p) && p !== 'Khác (ghi rõ)'),
+      );
+      sideEffects = extras.length ? [...known, 'Khác (ghi rõ)'] : known;
+      sideEffectOther = extras.join(', ');
+    }
+    return {
+      adherence: report.medication_adherence,
+      irregularReasons: report.non_adherence_reasons ?? [],
+      irregularOther: report.non_adherence_other_reason ?? '',
+      hasSideEffect: report.has_side_effects ? 'yes' : 'no',
+      sideEffects,
+      sideEffectOther,
+      responseLevel: report.treatment_response,
+      doctorQuestion: report.question_for_doctor ?? '',
+    };
+  }, [reportQuery.data]);
+
+  const formKey = String(targetExam?.exam_id ?? recordId ?? 0);
+  const currentForm = formOverrides[formKey] ?? serverForm;
+  const patchForm = (updater: (prev: PreVisitFormState) => PreVisitFormState) => {
+    setFormOverrides((prev) => ({
+      ...prev,
+      [formKey]: updater(prev[formKey] ?? serverForm),
+    }));
+  };
+
+  const {
+    adherence,
+    irregularReasons,
+    irregularOther,
+    hasSideEffect,
+    sideEffects,
+    sideEffectOther,
+    responseLevel,
+    doctorQuestion,
+  } = currentForm;
+  const setAdherence = (val: MedicationAdherence) => patchForm((p) => ({ ...p, adherence: val }));
+  const setIrregularReasons = (updater: (prev: NonAdherenceReason[]) => NonAdherenceReason[]) =>
+    patchForm((p) => ({ ...p, irregularReasons: updater(p.irregularReasons) }));
+  const setIrregularOther = (val: string) => patchForm((p) => ({ ...p, irregularOther: val }));
+  const setHasSideEffect = (val: 'yes' | 'no') => patchForm((p) => ({ ...p, hasSideEffect: val }));
+  const setSideEffects = (updater: (prev: string[]) => string[]) =>
+    patchForm((p) => ({ ...p, sideEffects: updater(p.sideEffects) }));
+  const setSideEffectOther = (val: string) => patchForm((p) => ({ ...p, sideEffectOther: val }));
+  const setResponseLevel = (val: TreatmentResponse) => patchForm((p) => ({ ...p, responseLevel: val }));
+  const setDoctorQuestion = (val: string) => patchForm((p) => ({ ...p, doctorQuestion: val }));
+
+  const isLocked = Boolean(reportQuery.data?.locked);
+  const needsReasons = adherence === 'dung_khong_deu' || adherence === 'tu_dung_thuoc';
+  const eligibleInfo = targetExam
+    ? {
+        examId: targetExam.exam_id,
+        visitNumber: targetExam.visit_number ?? targetExam.exam_id,
+        followUpDate: targetExam.follow_up_date ?? null,
+      }
+    : null;
 
   const mediaQuery = useMedia(userId, recordId ?? undefined);
   const previousPhotos = mediaQuery.data ?? [];
@@ -84,25 +199,136 @@ export function PreVisitFollowUpScreen() {
 
   const handleFinish = async () => {
     if (submitting) return;
+    if (!recordId) {
+      toast.info('Vui lòng chọn hồ sơ bệnh án.');
+      return;
+    }
+
+    if (targetExam && !isLocked) {
+      if (!adherence) {
+        setStep(1);
+        toast.info('Vui lòng chọn mức độ tuân thủ thuốc.');
+        return;
+      }
+      if (needsReasons && irregularReasons.length === 0) {
+        setStep(1);
+        toast.info('Vui lòng chọn ít nhất một lý do dùng thuốc không đều.');
+        return;
+      }
+      if (needsReasons && irregularReasons.includes('khac') && !irregularOther.trim()) {
+        setStep(1);
+        toast.info('Vui lòng ghi rõ lý do khác.');
+        return;
+      }
+      if (!hasSideEffect) {
+        setStep(2);
+        toast.info('Vui lòng chọn Có hoặc Không cho câu tác dụng phụ.');
+        return;
+      }
+      const sideDesc = hasSideEffect === 'yes'
+        ? [
+            ...sideEffects.filter((c) => c !== 'Khác (ghi rõ)'),
+            ...(sideEffects.includes('Khác (ghi rõ)') && sideEffectOther.trim()
+              ? [sideEffectOther.trim()]
+              : []),
+          ].join(', ')
+        : '';
+      if (hasSideEffect === 'yes' && !sideDesc) {
+        setStep(2);
+        toast.info('Vui lòng chọn hoặc ghi rõ tác dụng phụ gặp phải.');
+        return;
+      }
+      if (sideDesc.length > 1000) {
+        setStep(2);
+        toast.info('Mô tả tác dụng phụ tối đa 1000 ký tự.');
+        return;
+      }
+      if (!responseLevel) {
+        setStep(2);
+        toast.info('Vui lòng chọn mức độ đáp ứng với phác đồ hiện tại.');
+        return;
+      }
+      if (doctorQuestion.trim().length > 2000) {
+        setStep(2);
+        toast.info('Câu hỏi cho bác sĩ tối đa 2000 ký tự.');
+        return;
+      }
+
+      setSubmitting(true);
+      try {
+        await upsertReport.mutateAsync({
+          medication_adherence: adherence,
+          ...(needsReasons
+            ? {
+                non_adherence_reasons: irregularReasons,
+                ...(irregularReasons.includes('khac')
+                  ? { non_adherence_other_reason: irregularOther.trim() }
+                  : {}),
+              }
+            : {}),
+          has_side_effects: hasSideEffect === 'yes',
+          ...(hasSideEffect === 'yes' ? { side_effects_description: sideDesc } : {}),
+          treatment_response: responseLevel,
+          question_for_doctor: doctorQuestion.trim() || undefined,
+        });
+
+        let photoFailed = false;
+        if (todayPhotos.length > 0) {
+          for (const p of todayPhotos) {
+            try {
+              await mediaApi.upload(
+                { uri: p.uri, name: p.name, mimeType: p.mimeType, size: p.size },
+                {
+                  medical_record_id: recordId,
+                  category: 'follow_up_progress',
+                  description: `${visitLesionType}${doctorQuestion.trim() ? ` · Câu hỏi BN: ${doctorQuestion.trim()}` : ''}`,
+                },
+              );
+            } catch {
+              photoFailed = true;
+            }
+          }
+        }
+        if (photoFailed) {
+          toast.error('Đã gửi báo cáo trước tái khám, nhưng có ảnh chưa tải lên được.');
+        } else {
+          toast.success('Đã gửi báo cáo chuẩn bị tái khám cho bác sĩ.');
+        }
+        router.replace('/patient/follow-up');
+      } catch (error) {
+        toast.error(getErrorMessage(error));
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    // Chưa có phiên khám đủ điều kiện hoặc báo cáo đã khoá → chỉ tải ảnh theo dõi (B.10) nếu có.
+    if (todayPhotos.length === 0) {
+      toast.info(
+        isLocked
+          ? 'Báo cáo đã khoá do bác sĩ đã mở phiên tái khám tiếp theo.'
+          : 'Báo cáo B.9 mở sau khi bác sĩ hoàn tất phiên khám mạn tính và đặt ngày hẹn tái khám.',
+      );
+      return;
+    }
+
     setSubmitting(true);
     try {
-      if (recordId && todayPhotos.length > 0) {
-        for (const p of todayPhotos) {
-          await mediaApi.upload(
-            { uri: p.uri, name: p.name, mimeType: p.mimeType, size: p.size },
-            {
-              medical_record_id: recordId,
-              category: 'follow_up_progress',
-              description: `${visitLesionType}${doctorQuestion.trim() ? ` · Câu hỏi BN: ${doctorQuestion.trim()}` : ''}`,
-            },
-          );
-        }
+      for (const p of todayPhotos) {
+        await mediaApi.upload(
+          { uri: p.uri, name: p.name, mimeType: p.mimeType, size: p.size },
+          {
+            medical_record_id: recordId,
+            category: 'follow_up_progress',
+            description: visitLesionType,
+          },
+        );
       }
-      toast.success('Đã lưu thông tin chuẩn bị tái khám.');
+      toast.success('Đã tải ảnh theo dõi lên hồ sơ.');
       router.replace('/patient/follow-up');
-    } catch {
-      toast.success('Đã lưu bản ghi tạm trên máy. Ảnh sẽ đồng bộ lại sau.');
-      router.replace('/patient/follow-up');
+    } catch (error) {
+      toast.error(getErrorMessage(error));
     } finally {
       setSubmitting(false);
     }
@@ -119,7 +345,12 @@ export function PreVisitFollowUpScreen() {
     return (
       <PreVisitFollowUpWebView
         recordId={recordId}
-        onChangeRecordId={setRecordId}
+        onChangeRecordId={(id) => {
+          setRecordId(id);
+        }}
+        eligibleExam={eligibleInfo}
+        examsLoading={examsQuery.isLoading || reportQuery.isLoading}
+        reportLocked={isLocked}
         step={step}
         onSelectStep={setStep}
         adherenceOptions={ADHERENCE_OPTIONS}
@@ -134,6 +365,8 @@ export function PreVisitFollowUpScreen() {
             prev.includes(reason) ? prev.filter((x) => x !== reason) : [...prev, reason],
           )
         }
+        irregularOther={irregularOther}
+        onChangeIrregularOther={setIrregularOther}
         hasSideEffect={hasSideEffect}
         onSelectHasSideEffect={setHasSideEffect}
         sideEffects={sideEffects}
@@ -180,9 +413,16 @@ export function PreVisitFollowUpScreen() {
       }
       footer={
         <Button
-          title={step === 3 ? 'Gửi cho bác sĩ' : 'Tiếp tục'}
+          title={
+            step === 3
+              ? targetExam && !isLocked
+                ? 'Gửi cho bác sĩ'
+                : 'Tải ảnh theo dõi'
+              : 'Tiếp tục'
+          }
           fullWidth
           loading={submitting}
+          disabled={step === 3 && (!targetExam || isLocked) && todayPhotos.length === 0}
           onPress={() => {
             if (step < 3) {
               setStep((s) => (s + 1) as 1 | 2 | 3);
@@ -194,7 +434,40 @@ export function PreVisitFollowUpScreen() {
       }
     >
       <View className="gap-4 pb-6 pt-2">
-        <RecordSelector value={recordId} onChange={setRecordId} preferActive />
+        <RecordSelector
+          value={recordId}
+          onChange={(id) => {
+            setRecordId(id);
+          }}
+          preferActive
+        />
+
+        {recordId && !examsQuery.isLoading && !targetExam ? (
+          <Card padding="md" className="gap-1 border-warning bg-warning-soft">
+            <Text weight="bold" tone="warning">
+              Chưa mở báo cáo B.9
+            </Text>
+            <Text variant="caption" tone="muted" className="text-[13.5px] leading-[19px]">
+              Báo cáo trước tái khám chỉ mở sau khi bác sĩ hoàn tất phiên khám mạn tính và đặt ngày hẹn tái khám. Bạn vẫn có thể xem hoặc tải ảnh theo dõi ở bước B.10.
+            </Text>
+          </Card>
+        ) : null}
+
+        {isLocked ? (
+          <Card padding="md" className="gap-1 border-border bg-surface-2">
+            <Text weight="bold">Báo cáo đã khoá</Text>
+            <Text variant="caption" tone="muted">
+              Bác sĩ đã mở phiên tái khám tiếp theo nên bạn không thể chỉnh sửa báo cáo B.9 này nữa.
+            </Text>
+          </Card>
+        ) : eligibleInfo ? (
+          <Card padding="md" className="gap-1 border-primary/35 bg-primary-soft/45">
+            <Text variant="caption" weight="semibold" tone="primary">
+              Áp dụng cho Lần khám #{eligibleInfo.visitNumber}
+              {eligibleInfo.followUpDate ? ` · Hẹn tái khám ${formatDate(eligibleInfo.followUpDate)}` : ''}
+            </Text>
+          </Card>
+        ) : null}
 
         {step === 1 && (
           <View className="gap-3">
@@ -203,29 +476,29 @@ export function PreVisitFollowUpScreen() {
             </Text>
             {ADHERENCE_OPTIONS.map((opt) => (
               <SelectableOptionCard
-                key={opt}
+                key={opt.value}
                 mode="single"
-                title={opt}
-                selected={adherence === opt}
-                onPress={() => setAdherence(opt)}
+                title={opt.label}
+                selected={adherence === opt.value}
+                onPress={() => !isLocked && setAdherence(opt.value)}
               />
             ))}
 
-            {(adherence === 'Có dùng nhưng không đều đặn' ||
-              adherence === 'Đã tự dừng thuốc giữa chừng') && (
+            {needsReasons && (
               <View className="mt-1 gap-2">
                 <Text variant="tiny" weight="bold" tone="muted" className="uppercase tracking-[0.5px]">
                   Vì sao không đều? (Chọn nhiều)
                 </Text>
                 <View className="flex-row flex-wrap gap-2">
                   {IRREGULAR_REASONS.map((reason) => {
-                    const active = irregularReasons.includes(reason);
+                    const active = irregularReasons.includes(reason.value);
                     return (
                       <Pressable
-                        key={reason}
+                        key={reason.value}
+                        disabled={isLocked}
                         onPress={() =>
                           setIrregularReasons((prev) =>
-                            active ? prev.filter((x) => x !== reason) : [...prev, reason],
+                            active ? prev.filter((x) => x !== reason.value) : [...prev, reason.value],
                           )
                         }
                         className={cn(
@@ -234,12 +507,22 @@ export function PreVisitFollowUpScreen() {
                         )}
                       >
                         <Text variant="caption" weight="semibold" tone={active ? 'primary' : 'default'}>
-                          {reason}
+                          {reason.label}
                         </Text>
                       </Pressable>
                     );
                   })}
                 </View>
+                {irregularReasons.includes('khac') && (
+                  <TextField
+                    label="Lý do khác"
+                    required
+                    disabled={isLocked}
+                    placeholder="Ghi rõ lý do..."
+                    value={irregularOther}
+                    onChange={setIrregularOther}
+                  />
+                )}
               </View>
             )}
 
@@ -268,6 +551,7 @@ export function PreVisitFollowUpScreen() {
                   return (
                     <Pressable
                       key={item.v}
+                      disabled={isLocked}
                       onPress={() => setHasSideEffect(item.v)}
                       className={cn(
                         'min-h-[44px] flex-1 items-center justify-center rounded-input border-[1.5px]',
@@ -290,6 +574,7 @@ export function PreVisitFollowUpScreen() {
                       return (
                         <Pressable
                           key={chip}
+                          disabled={isLocked}
                           onPress={() =>
                             setSideEffects((prev) =>
                               active ? prev.filter((x) => x !== chip) : [...prev, chip],
@@ -310,6 +595,8 @@ export function PreVisitFollowUpScreen() {
                   {sideEffects.includes('Khác (ghi rõ)') && (
                     <TextField
                       label="Tác dụng phụ khác"
+                      required
+                      disabled={isLocked}
                       value={sideEffectOther}
                       onChange={setSideEffectOther}
                     />
@@ -324,17 +611,18 @@ export function PreVisitFollowUpScreen() {
               </Text>
               {RESPONSE_LEVELS.map((lvl) => (
                 <SelectableOptionCard
-                  key={lvl}
+                  key={lvl.value}
                   mode="single"
-                  title={lvl}
-                  selected={responseLevel === lvl}
-                  onPress={() => setResponseLevel(lvl)}
+                  title={lvl.label}
+                  selected={responseLevel === lvl.value}
+                  onPress={() => !isLocked && setResponseLevel(lvl.value)}
                 />
               ))}
             </View>
 
             <TextField
               label="Bạn muốn hỏi bác sĩ điều gì trước buổi khám này? (không bắt buộc)"
+              disabled={isLocked}
               placeholder="Ghi câu hỏi để bác sĩ trả lời trực tiếp khi khám..."
               multiline
               value={doctorQuestion}

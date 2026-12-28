@@ -44,6 +44,7 @@ export function MedicalRecordCreateScreen() {
   const [pickedPatientId, setPickedPatientId] = useState<number | null>(null);
   const [recordType, setRecordType] = useState<RecordType>('MAN');
   const [selectedTemplate, setSelectedTemplate] = useState<string>(NO_TEMPLATE);
+  const [templateTouched, setTemplateTouched] = useState(false);
   const [values, setValues] = useState<FormValues>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [images, setImages] = useState<ImageSelections>({});
@@ -70,7 +71,17 @@ export function MedicalRecordCreateScreen() {
     enabled: isAdmin && !patientId,
   });
 
-  const activeTemplateCode = selectedTemplate === NO_TEMPLATE ? undefined : selectedTemplate;
+  // Với bệnh nhân chọn mày đay cấp (CAP), tự động gợi ý mẫu chuẩn CAP_TU_KHAI nếu backend có.
+  const hasAcuteTemplate = useMemo(
+    () => (templatesQuery.data?.items ?? []).some((t) => t.code_template === 'CAP_TU_KHAI'),
+    [templatesQuery.data?.items],
+  );
+  const effectiveSelectedTemplate =
+    patient && !createdId && !templateTouched && recordType === 'CAP' && hasAcuteTemplate
+      ? 'CAP_TU_KHAI'
+      : selectedTemplate;
+  const activeTemplateCode =
+    effectiveSelectedTemplate === NO_TEMPLATE ? undefined : effectiveSelectedTemplate;
   const template = useTemplate(activeTemplateCode);
   const create = useCreateRecord();
 
@@ -232,11 +243,18 @@ export function MedicalRecordCreateScreen() {
         pickedPatientId={pickedPatientId}
         onChangePatient={setPickedPatientId}
         recordType={recordType}
-        onChangeRecordType={setRecordType}
+        onChangeRecordType={(next) => {
+          setRecordType(next);
+          if (patient && !createdId) {
+            setTemplateTouched(false);
+            setSelectedTemplate(next === 'CAP' && hasAcuteTemplate ? 'CAP_TU_KHAI' : NO_TEMPLATE);
+          }
+        }}
         templatesLoading={templatesQuery.isLoading}
         templateOptions={templateOptions}
-        selectedTemplate={selectedTemplate}
+        selectedTemplate={effectiveSelectedTemplate}
         onChangeTemplate={(v) => {
+          setTemplateTouched(true);
           setSelectedTemplate(v);
           setValues({});
           setErrors({});
@@ -282,11 +300,18 @@ export function MedicalRecordCreateScreen() {
         allowed={allowed}
         createdId={createdId}
         recordType={recordType}
-        onChangeRecordType={setRecordType}
+        onChangeRecordType={(next) => {
+          setRecordType(next);
+          if (patient && !createdId) {
+            setTemplateTouched(false);
+            setSelectedTemplate(next === 'CAP' && hasAcuteTemplate ? 'CAP_TU_KHAI' : NO_TEMPLATE);
+          }
+        }}
         templatesLoading={templatesQuery.isLoading}
         templateOptions={templateOptions}
-        selectedTemplate={selectedTemplate}
+        selectedTemplate={effectiveSelectedTemplate}
         onChangeTemplate={(v) => {
+          setTemplateTouched(true);
           setSelectedTemplate(v);
           setValues({});
           setErrors({});
@@ -381,6 +406,10 @@ export function MedicalRecordCreateScreen() {
                 onChange={(next) => {
                   if (createdId) return;
                   setRecordType(next);
+                  if (patient) {
+                    setTemplateTouched(false);
+                    setSelectedTemplate(next === 'CAP' && hasAcuteTemplate ? 'CAP_TU_KHAI' : NO_TEMPLATE);
+                  }
                 }}
                 options={[
                   { value: 'MAN', label: 'Mày đay mạn (MAN)' },
@@ -393,9 +422,10 @@ export function MedicalRecordCreateScreen() {
               label="Biểu mẫu câu hỏi"
               disabled={Boolean(createdId) || templatesQuery.isLoading}
               options={templateOptions}
-              value={selectedTemplate}
+              value={effectiveSelectedTemplate}
               onChange={(v) => {
                 if (createdId) return;
+                setTemplateTouched(true);
                 setSelectedTemplate(v);
                 setValues({});
                 setErrors({});
@@ -436,6 +466,11 @@ export function MedicalRecordCreateScreen() {
             )
           ) : (
             <Card className="gap-4">
+              {patient && (
+                <Text variant="caption" tone="muted">
+                  Hồ sơ mạn tính sẽ được khởi tạo cho bạn; các thông tin chẩn đoán chuyên sâu sẽ do bác sĩ bổ sung khi thăm khám.
+                </Text>
+              )}
               <TextField
                 label="Chẩn đoán ban đầu tại phòng khám"
                 placeholder="VD: Mày đay mạn tính tự phát"

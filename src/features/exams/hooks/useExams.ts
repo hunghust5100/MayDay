@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { examsApi } from '../api/exams-api';
-import type { AddVitalSignsInput, CreateExamInput } from '../types';
+import type { AddVitalSignsInput, CreateExamInput, UpsertPreVisitReportInput } from '../types';
 
 export function useExamsList(recordId: number | null) {
   return useQuery({
@@ -82,6 +82,18 @@ export function useExamMutations(examId: number, recordId?: number) {
     mutationFn: (item: Record<string, unknown>) => examsApi.addLesionDetails(examId, [item]),
     onSuccess: invalidate,
   });
+  const updateLesionDetail = useMutation({
+    mutationFn: ({
+      recordType,
+      detailId,
+      body,
+    }: {
+      recordType: string;
+      detailId: number;
+      body: Record<string, unknown>;
+    }) => examsApi.updateLesionDetail(recordType, detailId, body),
+    onSuccess: invalidate,
+  });
   const deleteLesionDetail = useMutation({
     mutationFn: ({ recordType, detailId }: { recordType: string; detailId: number }) =>
       examsApi.deleteLesionDetail(recordType, detailId),
@@ -100,6 +112,11 @@ export function useExamMutations(examId: number, recordId?: number) {
     mutationFn: (item: Record<string, unknown>) => examsApi.addStimulationResults(recordId!, examId, [item]),
     onSuccess: invalidate,
   });
+  const updateStimResult = useMutation({
+    mutationFn: ({ resultId, body }: { resultId: number; body: Record<string, unknown> }) =>
+      examsApi.updateStimulationResult(resultId, body),
+    onSuccess: invalidate,
+  });
   const deleteStimResult = useMutation({
     mutationFn: (resultId: number) => examsApi.deleteStimulationResult(resultId),
     onSuccess: invalidate,
@@ -111,9 +128,28 @@ export function useExamMutations(examId: number, recordId?: number) {
     upsertAcuteFindings,
     upsertChronicFindings,
     addLesionDetail,
+    updateLesionDetail,
     deleteLesionDetail,
     upsertStimSession,
     addStimResult,
+    updateStimResult,
     deleteStimResult,
   };
+}
+
+export function usePreVisitReport(examId: number | null | undefined) {
+  return useQuery({
+    queryKey: ['exams', 'pre-visit-report', examId ?? 0],
+    queryFn: ({ signal }) => examsApi.getPreVisitReport(examId!, signal),
+    enabled: Boolean(examId && examId > 0),
+  });
+}
+
+export function useUpsertPreVisitReport(examId: number | null | undefined) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: UpsertPreVisitReportInput) => examsApi.upsertPreVisitReport(examId!, body),
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: ['exams', 'pre-visit-report', examId ?? 0] }),
+  });
 }

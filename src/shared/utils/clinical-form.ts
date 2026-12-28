@@ -46,9 +46,17 @@ function extractExpectedOptionValues(rawCondition: unknown): string[] {
   const parsed = parseJsonIfString(rawCondition);
   if (parsed == null || parsed === '') return [];
   if (Array.isArray(parsed)) return parsed.map(String);
-  if (typeof parsed === 'object' && 'option_values' in parsed) {
-    const optionValues = (parsed as { option_values?: unknown }).option_values;
-    if (Array.isArray(optionValues)) return optionValues.map(String);
+  if (typeof parsed === 'object') {
+    if ('option_values' in parsed) {
+      const optionValues = (parsed as { option_values?: unknown }).option_values;
+      if (Array.isArray(optionValues)) return optionValues.map(String);
+    }
+    if ('value' in parsed) {
+      const val = (parsed as { value?: unknown }).value;
+      if (Array.isArray(val)) return val.map(String);
+      if (val != null && val !== '') return [String(val)];
+    }
+    return [];
   }
   return [String(parsed)];
 }

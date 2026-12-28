@@ -1,18 +1,38 @@
 import { useRouter } from 'expo-router';
 import { Activity } from 'lucide-react-native';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { getErrorMessage } from '@/core/api';
 import { useSession } from '@/core/auth';
-import { secureStorage, STORAGE_KEYS } from '@/core/storage';
 import { SevenDayDiaryStrip, type DiaryDayItem } from '@/features/patient-intake';
 import { useLayoutMode } from '@/shared/hooks';
-import { AppHeader, Badge, Button, Card, Screen, StatCard, Text, toast, type ScoreBar } from '@/shared/ui';
+import {
+  AppHeader,
+  Badge,
+  Button,
+  Card,
+  ErrorState,
+  Screen,
+  Spinner,
+  StatCard,
+  Text,
+  toast,
+  type ScoreBar,
+} from '@/shared/ui';
 import { addDays, cn, formatDate, parseApiDate, toApiDate, weekdayShort } from '@/shared/utils';
 
 import { Aas7WebView } from '../components/web/Aas7WebView';
+import {
+  useAas7History,
+  useCreateAas7Score,
+  useUas7Eligibility,
+  useUpdateAas7Score,
+} from '../hooks/useUas7';
+import type { Aas7Score } from '../types';
 
 export type Aas7DayEntry = {
+  scoreId?: number;
   date: string;
   hasEpisode: boolean | null;
   timeSlots: string[];
@@ -66,32 +86,65 @@ function blankEntry(date: string): Aas7DayEntry {
   };
 }
 
-/** Phụ lục B (Slide 16 phải): Nhật ký phù mạch 7 ngày AAS7 (chế độ Preview chờ BE & duyệt bản dịch). */
+function parseTimeSlots(raw: string | null): string[] {
+  if (!raw?.trim()) return [];
+  const parts = raw.split(',').map((s) => s.trim()).filter(Boolean);
+  const matched = parts.filter((p) => (TIME_SLOTS as readonly string[]).includes(p));
+  return matched;
+}
+
+function fromApiScore(row: Aas7Score): Aas7DayEntry {
+  return {
+    scoreId: row.id,
+    date: row.tracking_date,
+    hasEpisode: row.has_swelling_episode,
+    timeSlots: parseTimeSlots(row.onset_at),
+    physicalDiscomfort: row.discomfort_level,
+    dailyActivity: row.activity_limitation,
+    appearanceImpact: row.appearance_impact,
+    overallSeverity: row.overall_severity,
+    dailyScore: row.daily_aas_score,
+  };
+}
+
+/** Phụ lục B: Nhật ký phù mạch 7 ngày AAS7 (đồng bộ trực tiếp Backend API, thang 0–12đ/ngày, 0–84đ/tuần). */
 export function Aas7Screen() {
   const { isDesktopWeb } = useLayoutMode();
   const router = useRouter();
   const auth = useSession();
-  const userId = auth.status === 'signedIn' ? auth.user.user_id : 0;
+  const patientId = auth.status === 'signedIn' ? (auth.user.person_id ?? auth.user.user_id) : 0;
 
   const todayKey = toApiDate(new Date());
   const yesterdayKey = toApiDate(addDays(parseApiDate(todayKey) ?? new Date(), -1));
+  const fromDateKey = toApiDate(addDays(parseApiDate(todayKey) ?? new Date(), -13));
 
-  const [entries, setEntries] = useState<Record<string, Aas7DayEntry>>({});
+  const eligibilityQuery = useUas7Eligibility(patientId > 0);
+  const historyQuery = useAas7History(patientId > 0 ? patientId : undefined, {
+    from_date: fromDateKey,
+    to_date: todayKey,
+  });
+  const createMutation = useCreateAas7Score();
+  const updateMutation = useUpdateAas7Score();
+
+  const entries = useMemo<Record<string, Aas7DayEntry>>(() => {
+    const map: Record<string, Aas7DayEntry> = {};
+    for (const row of historyQuery.data ?? []) {
+      if (row.tracking_date) map[row.tracking_date] = fromApiScore(row);
+    }
+    return map;
+  }, [historyQuery.data]);
+
   const [selectedDateKey, setSelectedDateKey] = useState(todayKey);
-  const [draft, setDraft] = useState<Aas7DayEntry>(() => blankEntry(todayKey));
+  const [draftOverrides, setDraftOverrides] = useState<Record<string, Aas7DayEntry>>({});
 
-  useEffect(() => {
-    let active = true;
-    const key = `${STORAGE_KEYS.aas7LocalDiary}.${userId}`;
-    void secureStorage.getJSON<Record<string, Aas7DayEntry>>(key).then((saved) => {
-      if (!active || !saved) return;
-      setEntries(saved);
-      if (saved[todayKey]) setDraft(saved[todayKey]);
+  const draft = draftOverrides[selectedDateKey] ?? entries[selectedDateKey] ?? blankEntry(selectedDateKey);
+
+  const setDraft = (updater: (prev: Aas7DayEntry) => Aas7DayEntry) => {
+    setDraftOverrides((prev) => {
+      const current = prev[selectedDateKey] ?? entries[selectedDateKey] ?? blankEntry(selectedDateKey);
+      return { ...prev, [selectedDateKey]: updater(current) };
     });
-    return () => {
-      active = false;
-    };
-  }, [userId, todayKey]);
+  };
 
   const { diaryDays, chartBars, weeklyTotal, recordedDays } = useMemo(() => {
     const today = parseApiDate(todayKey) ?? new Date();
@@ -125,15 +178,11 @@ export function Aas7Screen() {
 
   const selectDate = (dateKey: string) => {
     setSelectedDateKey(dateKey);
-    setDraft(entries[dateKey] ?? blankEntry(dateKey));
   };
 
   const computeDailyScore = (e: Aas7DayEntry) => {
-    if (e.hasEpisode === false) return 0;
     if (e.hasEpisode !== true) return 0;
-    const slotPoints = Math.min(3, e.timeSlots.length);
     return (
-      slotPoints +
       (e.physicalDiscomfort ?? 0) +
       (e.dailyActivity ?? 0) +
       (e.appearanceImpact ?? 0) +
@@ -141,19 +190,65 @@ export function Aas7Screen() {
     );
   };
 
+  const saving = createMutation.isPending || updateMutation.isPending;
+
   const handleSave = async () => {
+    if (saving) return;
     if (draft.hasEpisode === null) {
       toast.info('Vui lòng chọn Có hoặc Không cho câu đầu tiên.');
       return;
     }
-    const dailyScore = computeDailyScore(draft);
-    const savedItem: Aas7DayEntry = { ...draft, date: selectedDateKey, dailyScore };
-    const nextMap = { ...entries, [selectedDateKey]: savedItem };
-    setEntries(nextMap);
-    await secureStorage
-      .setJSON(`${STORAGE_KEYS.aas7LocalDiary}.${userId}`, nextMap)
-      .catch(() => {});
-    toast.success(`Đã lưu nhật ký AAS7 ngày ${formatDate(selectedDateKey)} (${dailyScore}/15đ).`);
+    if (draft.hasEpisode === true) {
+      if (
+        draft.physicalDiscomfort === null ||
+        draft.dailyActivity === null ||
+        draft.appearanceImpact === null ||
+        draft.overallSeverity === null
+      ) {
+        toast.info('Vui lòng chấm đủ cả 4 câu hỏi mức độ nặng khi có đợt sưng phù.');
+        return;
+      }
+    }
+
+    const existingId = draft.scoreId ?? entries[selectedDateKey]?.scoreId;
+    const onsetAt =
+      draft.hasEpisode && draft.timeSlots.length > 0
+        ? draft.timeSlots.join(', ').slice(0, 50)
+        : undefined;
+
+    try {
+      const saved = existingId
+        ? await updateMutation.mutateAsync({
+            scoreId: existingId,
+            has_swelling_episode: draft.hasEpisode,
+            onset_at: onsetAt,
+            discomfort_level: draft.hasEpisode ? draft.physicalDiscomfort! : undefined,
+            activity_limitation: draft.hasEpisode ? draft.dailyActivity! : undefined,
+            appearance_impact: draft.hasEpisode ? draft.appearanceImpact! : undefined,
+            overall_severity: draft.hasEpisode ? draft.overallSeverity! : undefined,
+          })
+        : await createMutation.mutateAsync({
+            record_id: eligibilityQuery.data?.medical_record_id ?? undefined,
+            date: selectedDateKey,
+            has_swelling_episode: draft.hasEpisode,
+            onset_at: onsetAt,
+            discomfort_level: draft.hasEpisode ? draft.physicalDiscomfort! : undefined,
+            activity_limitation: draft.hasEpisode ? draft.dailyActivity! : undefined,
+            appearance_impact: draft.hasEpisode ? draft.appearanceImpact! : undefined,
+            overall_severity: draft.hasEpisode ? draft.overallSeverity! : undefined,
+          });
+
+      setDraftOverrides((prev) => {
+        const next = { ...prev };
+        delete next[selectedDateKey];
+        return next;
+      });
+      toast.success(
+        `Đã lưu nhật ký AAS7 ngày ${formatDate(selectedDateKey)} (${saved.daily_aas_score}/12đ).`,
+      );
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    }
   };
 
   if (isDesktopWeb) {
@@ -168,8 +263,10 @@ export function Aas7Screen() {
         recordedDays={recordedDays}
         liveDailyScore={computeDailyScore(draft)}
         chartBars={chartBars}
+        isLoading={historyQuery.isLoading}
+        saving={saving}
         onSelectDate={selectDate}
-        onChangeDraft={(updater) => setDraft(updater)}
+        onChangeDraft={setDraft}
         onSave={() => void handleSave()}
         onNavigateHome={() => router.navigate('/patient')}
         onNavigateTracking={() => router.navigate('/patient/tracking')}
@@ -188,17 +285,14 @@ export function Aas7Screen() {
       }
     >
       <View className="gap-4 pb-8">
-        <Card padding="md" className="gap-1.5 border-warning bg-warning-soft">
-          <View className="flex-row items-center justify-between gap-2">
-            <Text weight="bold" tone="warning">
-              Bản xem trước (Chờ duyệt)
-            </Text>
-            <Badge label="Lưu cục bộ" tone="warning" dot={false} />
-          </View>
-          <Text variant="caption" tone="muted" className="text-[13px] leading-[19px]">
-            Cấu trúc suy luận theo AAS7 chuẩn — đang chờ đội chuyên môn duyệt bản dịch chính thức và backend mở endpoint đồng bộ.
-          </Text>
-        </Card>
+        {historyQuery.isError ? (
+          <ErrorState
+            description={getErrorMessage(historyQuery.error)}
+            onRetry={() => void historyQuery.refetch()}
+          />
+        ) : null}
+
+        {historyQuery.isLoading ? <Spinner className="my-4" /> : null}
 
         <Card padding="lg" className="gap-3">
           <View className="flex-row items-center justify-between">
@@ -247,7 +341,7 @@ export function Aas7Screen() {
             <>
               <View className="gap-2">
                 <Text variant="label" tone="muted">
-                  Thời điểm trong ngày (chọn tất cả khung giờ bị sưng)
+                  Thời điểm trong ngày (ghi nhận khung giờ bị sưng — không cộng điểm)
                 </Text>
                 <View className="flex-row gap-2">
                   {TIME_SLOTS.map((slot) => {
@@ -333,9 +427,12 @@ export function Aas7Screen() {
             title={
               selectedDateKey === yesterdayKey
                 ? `Lưu bù ngày ${weekdayShort(selectedDateKey)}`
-                : 'Lưu hôm nay'
+                : entries[selectedDateKey]?.scoreId
+                  ? 'Cập nhật hôm nay'
+                  : 'Lưu hôm nay'
             }
             fullWidth
+            loading={saving}
             onPress={() => void handleSave()}
           />
         </Card>
@@ -343,7 +440,7 @@ export function Aas7Screen() {
         <StatCard
           label="Tổng điểm AAS7 (7 ngày gần nhất)"
           value={recordedDays ? weeklyTotal : '—'}
-          unit={recordedDays === 7 ? '/ 105' : undefined}
+          unit={recordedDays === 7 ? '/ 84' : undefined}
           icon={Activity}
           tone="teal"
           footer={<Badge label={`Đã ghi ${recordedDays}/7 ngày`} tone="neutral" />}

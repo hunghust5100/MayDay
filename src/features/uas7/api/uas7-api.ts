@@ -1,10 +1,13 @@
 import { api, isApiError } from '@/core/api';
 
 import type {
+  Aas7Score,
+  CreateAas7Payload,
   CreateUas7Payload,
   Uas7Cycle,
   Uas7Eligibility,
   Uas7Score,
+  UpdateAas7Payload,
   UpdateUas7Payload,
 } from '../types';
 
@@ -137,4 +140,95 @@ export const uas7Api = {
 
   updateCycleStatus: (cycleId: string | number, cycle_status: string) =>
     api.put<Uas7Cycle>(`/uas7-cycles/${cycleId}`, { cycle_status }),
+};
+
+type RawAas7Score = {
+  aas7_score_id?: number | string;
+  aas_id?: number | string;
+  patient_id?: number | string;
+  chronic_record_id?: number | string | null;
+  record_id?: number | string | null;
+  tracking_date?: string;
+  has_swelling_episode?: boolean;
+  onset_time?: string | null;
+  onset_at?: string | null;
+  discomfort_level?: number | string | null;
+  activity_limitation?: number | string | null;
+  appearance_impact?: number | string | null;
+  overall_severity?: number | string | null;
+  daily_aas_score?: number | string | null;
+  updated_at?: string;
+};
+
+function normalizeAas7(raw: RawAas7Score, index = 0): Aas7Score {
+  const discomfort = toNumOrNull(raw.discomfort_level);
+  const activity = toNumOrNull(raw.activity_limitation);
+  const appearance = toNumOrNull(raw.appearance_impact);
+  const overall = toNumOrNull(raw.overall_severity);
+  const computed =
+    raw.has_swelling_episode === false
+      ? 0
+      : (discomfort ?? 0) + (activity ?? 0) + (appearance ?? 0) + (overall ?? 0);
+  return {
+    id: toNumOrNull(raw.aas7_score_id ?? raw.aas_id) ?? index + 1,
+    patient_id: Number(raw.patient_id ?? 0),
+    medical_record_id: toNumOrNull(raw.chronic_record_id ?? raw.record_id),
+    tracking_date: String(raw.tracking_date ?? ''),
+    has_swelling_episode: Boolean(raw.has_swelling_episode),
+    onset_at: raw.onset_time ?? raw.onset_at ?? null,
+    discomfort_level: discomfort,
+    activity_limitation: activity,
+    appearance_impact: appearance,
+    overall_severity: overall,
+    daily_aas_score: toNumOrNull(raw.daily_aas_score) ?? computed,
+    updated_at: String(raw.updated_at ?? ''),
+  };
+}
+
+export const aas7Api = {
+  listByPatient: async (
+    patientId: number,
+    params?: { from_date?: string; to_date?: string },
+    signal?: AbortSignal,
+  ): Promise<Aas7Score[]> => {
+    const rows = await api.get<RawAas7Score[]>(`/aas7-scores/patient/${patientId}`, {
+      query: { from_date: params?.from_date, to_date: params?.to_date },
+      signal,
+    });
+    return (Array.isArray(rows) ? rows : []).map(normalizeAas7);
+  },
+
+  create: async (payload: CreateAas7Payload): Promise<Aas7Score> =>
+    normalizeAas7(
+      await api.post<RawAas7Score>('/aas7-scores', {
+        ...(payload.record_id ? { record_id: payload.record_id } : {}),
+        ...(payload.date ? { date: payload.date } : {}),
+        has_swelling_episode: payload.has_swelling_episode,
+        ...(payload.has_swelling_episode
+          ? {
+              onset_at: payload.onset_at?.trim() || undefined,
+              discomfort_level: payload.discomfort_level,
+              activity_limitation: payload.activity_limitation,
+              appearance_impact: payload.appearance_impact,
+              overall_severity: payload.overall_severity,
+            }
+          : {}),
+      }),
+    ),
+
+  update: async ({ scoreId, ...payload }: UpdateAas7Payload): Promise<Aas7Score> =>
+    normalizeAas7(
+      await api.put<RawAas7Score>(`/aas7-scores/${scoreId}`, {
+        has_swelling_episode: payload.has_swelling_episode,
+        ...(payload.has_swelling_episode
+          ? {
+              onset_at: payload.onset_at?.trim() || undefined,
+              discomfort_level: payload.discomfort_level,
+              activity_limitation: payload.activity_limitation,
+              appearance_impact: payload.appearance_impact,
+              overall_severity: payload.overall_severity,
+            }
+          : {}),
+      }),
+    ),
 };

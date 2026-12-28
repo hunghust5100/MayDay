@@ -35,7 +35,7 @@ export function LoginScreen() {
     login.mutate(values, {
       onError: (error) =>
         applyFieldErrors(error, form.setError, {
-          '1006': ['login_identifier', 'Thông tin đăng nhập không hợp lệ'],
+          '1006': ['login_identifier', 'Bạn thao tác quá nhiều lần. Vui lòng thử lại sau'],
           '1007': ['password', 'Tài khoản hoặc mật khẩu không đúng'],
           '2004': ['login_identifier', 'Số điện thoại không hợp lệ'],
           '3007': ['login_identifier', 'Tài khoản chưa được đăng ký'],

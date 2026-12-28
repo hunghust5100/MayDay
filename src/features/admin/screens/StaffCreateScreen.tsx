@@ -42,9 +42,15 @@ export function StaffCreateScreen() {
           router.replace(`/admin/users/${created.user_id}`);
         },
         onError: (err) =>
-          applyFieldErrors(err, form.setError, {
-            '1103': ['phone', 'Số điện thoại đã được sử dụng'],
-          }),
+          applyFieldErrors(
+            err,
+            form.setError,
+            {
+              '1005': ['phone', 'Số điện thoại đã được sử dụng'],
+              '1103': ['phone', 'Số điện thoại đã được sử dụng'],
+            },
+            { phone_number: 'phone' },
+          ),
       },
     ),
   );

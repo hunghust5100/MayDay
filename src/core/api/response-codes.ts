@@ -3,14 +3,18 @@
  * `message` từ server là tiếng Anh kỹ thuật → không hiển thị trực tiếp.
  */
 export const RESPONSE_MESSAGES: Record<string, string> = {
-  // Backend general / auth codes (Swagger v1)
+  // Backend general / auth codes (Swagger v1: 1000–1012)
   '1001': 'Dữ liệu gửi lên không hợp lệ.',
-  '1002': 'Dữ liệu gửi lên không hợp lệ.',
+  '1002': 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.',
   '1003': 'Bạn không có quyền truy cập chức năng này.',
   '1004': 'Không tìm thấy dữ liệu.',
-  '1005': 'Dữ liệu đã tồn tại.',
-  '1006': 'Thông tin đăng nhập không hợp lệ.',
-  '1007': 'Tài khoản hoặc mật khẩu không đúng.',
+  '1005': 'Dữ liệu đã tồn tại hoặc xung đột trạng thái.',
+  '1006': 'Bạn thao tác quá nhiều lần. Vui lòng thử lại sau.',
+  '1007': 'Tài khoản hoặc mật khẩu không chính xác.',
+  '1008': 'Mã xác thực hoặc phiên không hợp lệ hoặc đã hết hạn.',
+  '1009': 'Dung lượng tệp vượt quá giới hạn cho phép.',
+  '1010': 'Định dạng tệp không được hỗ trợ.',
+  '1011': 'Dịch vụ tạm thời gián đoạn. Vui lòng thử lại sau.',
   '1012': 'Máy chủ gặp lỗi xử lý. Vui lòng thử lại sau.',
   // Validation
   '2001': 'Vui lòng nhập đầy đủ thông tin bắt buộc.',
@@ -99,4 +103,4 @@ export const SUCCESS_CODE = '1000';
 export const SUCCESS_CODES = new Set([SUCCESS_CODE]);
 
 /** Mã khiến phiên đăng nhập bị hủy (token sai/hết hạn/thiếu). */
-export const SESSION_EXPIRED_CODES = new Set(['3001', '3002', '3003']);
+export const SESSION_EXPIRED_CODES = new Set(['1002', '3001', '3002', '3003']);

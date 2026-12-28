@@ -30,6 +30,7 @@ import { useVisitAccess } from '../clinical/access';
 import { readScores, saveSection } from '../api/consultation';
 import { diagnosisLabels, regimens, sections, visibleValues, type Values } from '../clinical/sections';
 import { PatientDiary } from '../components/PatientDiary';
+import { PreVisitReportCard } from '../components/PreVisitReportCard';
 import { useExamDetail, useExamsList } from '../hooks/useExams';
 import type { ExamItem } from '../types';
 
@@ -236,6 +237,18 @@ function Workspace({
               tone="info"
             />
           </View>
+          <View className="flex-row flex-wrap items-center gap-2">
+            <Badge
+              label={exam.status === 'completed' ? 'Đã hoàn tất' : 'Đang khám'}
+              tone={exam.status === 'completed' ? 'success' : 'warning'}
+              dot={false}
+            />
+            {exam.follow_up_date ? (
+              <Text variant="caption" tone="muted">
+                Hẹn tái khám: {formatDate(exam.follow_up_date)}
+              </Text>
+            ) : null}
+          </View>
           {exam.doctor?.doctor_name && <Text tone="muted">Bác sĩ {exam.doctor.doctor_name}</Text>}
           <Text tone="muted">
             Hồ sơ #{rid} · {exam.exam_date ? formatDate(exam.exam_date) : 'Chưa có ngày khám'} ·{' '}
@@ -427,32 +440,36 @@ function Workspace({
           </View>
         )}
         {tab === 2 && (
-          <Card className="gap-3">
-            <Text variant="h3">Lịch sử khám</Text>
-            {link('Hẹn khám, tóm tắt và dặn dò', () => open('visit'))}
-            {visits.isError ? (
-              <ErrorState description={getErrorMessage(visits.error)} onRetry={() => void visits.refetch()} />
-            ) : visits.isLoading ? (
-              <Spinner />
-            ) : (
-              visits.data?.map((v) => (
-                <View key={v.exam_id} className="gap-1">
-                  <Text weight="semibold">
-                    Lần {v.visit_number} · {v.exam_date && formatDate(v.exam_date)}
-                  </Text>
-                  {!!v.visit_summary && <Text>{v.visit_summary}</Text>}
-                  {!!v.follow_up_date && <Text>Hẹn lại {formatDate(v.follow_up_date)}</Text>}
-                  {v.exam_id !== id &&
-                    link('Xem lần ' + v.visit_number, () =>
-                      router.push({
-                        pathname: '/doctor/exams/consultation',
-                        params: { examId: String(v.exam_id) },
-                      }),
-                    )}
-                </View>
-              ))
-            )}
-          </Card>
+          <View className="gap-3">
+            {chronic && <PreVisitReportCard examId={id} />}
+            <Card className="gap-3">
+              <Text variant="h3">Lịch sử khám</Text>
+              {link('Hẹn khám, tóm tắt và dặn dò', () => open('visit'))}
+              {visits.isError ? (
+                <ErrorState description={getErrorMessage(visits.error)} onRetry={() => void visits.refetch()} />
+              ) : visits.isLoading ? (
+                <Spinner />
+              ) : (
+                visits.data?.map((v) => (
+                  <View key={v.exam_id} className="gap-1">
+                    <Text weight="semibold">
+                      Lần {v.visit_number} · {v.exam_date && formatDate(v.exam_date)}
+                      {v.status === 'completed' ? ' (Đã hoàn tất)' : ' (Đang khám)'}
+                    </Text>
+                    {!!v.visit_summary && <Text>{v.visit_summary}</Text>}
+                    {!!v.follow_up_date && <Text>Hẹn lại {formatDate(v.follow_up_date)}</Text>}
+                    {v.exam_id !== id &&
+                      link('Xem lần ' + v.visit_number, () =>
+                        router.push({
+                          pathname: '/doctor/exams/consultation',
+                          params: { examId: String(v.exam_id) },
+                        }),
+                      )}
+                  </View>
+                ))
+              )}
+            </Card>
+          </View>
         )}
         {tab === 3 && (
           <Card className="gap-3">

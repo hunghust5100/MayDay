@@ -333,6 +333,11 @@ export const sections: Record<string, Section> = {
     path: '/exams/',
     fields: [
       { key: 'exam_date', label: 'Ngày khám', kind: 'date' },
+      {
+        key: 'status',
+        label: 'Trạng thái phiên khám',
+        options: { draft: 'Đang khám (nháp)', completed: 'Đã hoàn tất' },
+      },
       bool('serum_sample_collected', 'Lưu huyết thanh'),
       bool('has_fever', 'Có sốt'),
       {

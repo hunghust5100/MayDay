@@ -26,6 +26,7 @@ import {
 import { formatDate, formatDateTime } from '@/shared/utils';
 import { useQuery } from '@tanstack/react-query';
 
+import { PreVisitReportCard } from '../components/PreVisitReportCard';
 import {
   useExamDetail,
   useExamLesionDetails,
@@ -372,12 +373,20 @@ export function ExamDetailScreen() {
             <Card className="gap-1.5">
               <View className="flex-row items-center justify-between gap-2">
                 <Text variant="h3">Thông tin lần khám</Text>
-                {exam.record_type && (
-                  <Badge label={isAcute ? 'Cấp tính' : 'Mạn tính'} tone="info" dot={false} />
-                )}
+                <View className="flex-row items-center gap-1.5">
+                  <Badge
+                    label={exam.status === 'completed' ? 'Đã hoàn tất' : 'Đang khám'}
+                    tone={exam.status === 'completed' ? 'success' : 'warning'}
+                    dot={false}
+                  />
+                  {exam.record_type && (
+                    <Badge label={isAcute ? 'Cấp tính' : 'Mạn tính'} tone="info" dot={false} />
+                  )}
+                </View>
               </View>
               <InfoRow label="Bệnh án" value={`#${exam.record_id}`} />
               {exam.exam_date && <InfoRow label="Ngày khám" value={formatDate(exam.exam_date)} />}
+              {exam.follow_up_date && <InfoRow label="Hẹn tái khám" value={formatDate(exam.follow_up_date)} />}
               {exam.clinic?.clinic_name && <InfoRow label="Phòng khám" value={exam.clinic.clinic_name} />}
               {(exam.doctor?.doctor_name || exam.doctor?.full_name) && (
                 <InfoRow label="Bác sĩ" value={exam.doctor.doctor_name || exam.doctor.full_name || ''} />
@@ -385,6 +394,8 @@ export function ExamDetailScreen() {
               {exam.visit_summary && <InfoRow label="Tóm tắt" value={exam.visit_summary} />}
               {exam.instructions && <InfoRow label="Dặn dò" value={exam.instructions} />}
             </Card>
+
+            {!isAcute && <PreVisitReportCard examId={exam.exam_id} />}
 
             <Card className="gap-3">
               <View className="flex-row items-center justify-between gap-2">

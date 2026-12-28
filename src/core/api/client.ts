@@ -110,6 +110,37 @@ async function tryRefreshAccessToken(failedToken: string): Promise<string | null
   return refreshingPromise;
 }
 
+const FIELD_REASON_MESSAGES: Record<string, string> = {
+  required: 'Vui lòng nhập thông tin này.',
+  missing: 'Vui lòng nhập thông tin này.',
+  invalid_format: 'Định dạng không hợp lệ.',
+  invalid_value: 'Giá trị không hợp lệ.',
+  invalid_type: 'Kiểu dữ liệu không hợp lệ.',
+  too_short: 'Giá trị quá ngắn.',
+  too_long: 'Giá trị quá dài.',
+};
+
+function extractFieldErrors(data: unknown): Record<string, string> | undefined {
+  if (!data || typeof data !== 'object') return undefined;
+  const record = data as { errors?: unknown; field_errors?: unknown };
+  const rawErrors = Array.isArray(record.field_errors)
+    ? record.field_errors
+    : Array.isArray(record.errors)
+      ? record.errors
+      : null;
+  if (!rawErrors) return undefined;
+  const out: Record<string, string> = {};
+  for (const item of rawErrors) {
+    if (!item || typeof item !== 'object') continue;
+    const { field, reason } = item as { field?: unknown; reason?: unknown };
+    if (typeof field === 'string' && field.trim() && typeof reason === 'string' && reason.trim()) {
+      const cleanReason = reason.trim();
+      out[field.trim()] = FIELD_REASON_MESSAGES[cleanReason] ?? cleanReason;
+    }
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 async function request<T>(
   method: string,
   path: string,
@@ -173,7 +204,11 @@ async function request<T>(
       if (refreshed) return request<T>(method, path, options, false);
     }
 
-    const error = new ApiError(json.code, { serverMessage: json.message, httpStatus: response.status });
+    const error = new ApiError(json.code, {
+      serverMessage: json.message,
+      httpStatus: response.status,
+      fieldErrors: extractFieldErrors(json.data),
+    });
     if (
       !logoutToken &&
       token &&

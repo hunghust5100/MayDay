@@ -1,9 +1,12 @@
+export type ExamStatus = 'draft' | 'completed';
+
 export type ExamItem = {
   exam_id: number;
   record_id: number;
   doctor_id?: number | null;
   clinic_id?: number | null;
   record_type?: string | null;
+  status?: ExamStatus | string | null;
   exam_date?: string | null;
   visit_number?: number | null;
   exam_session_type?: string | null;
@@ -31,6 +34,55 @@ export type CreateExamInput = {
   visit_summary?: string;
   next_visit_plan?: string;
   instructions?: string;
+  status?: ExamStatus;
+};
+
+export type MedicationAdherence =
+  | 'dung_deu'
+  | 'dung_khong_deu'
+  | 'tu_dung_thuoc'
+  | 'khong_duoc_ke_don';
+
+export type NonAdherenceReason =
+  | 'quen_uong'
+  | 'tu_dung_giam_lieu'
+  | 'tac_dung_phu'
+  | 'dung_khong_do'
+  | 'khong_mua_duoc'
+  | 'khac';
+
+export type TreatmentResponse =
+  | 'het_trieu_chung'
+  | 'do_nhieu'
+  | 'do_mot_phan'
+  | 'khong_do'
+  | 'nang_hon';
+
+export type PreVisitReport = {
+  report_id: number;
+  exam_id: number;
+  record_id: number;
+  follow_up_date?: string | null;
+  medication_adherence: MedicationAdherence;
+  non_adherence_reasons?: NonAdherenceReason[] | null;
+  non_adherence_other_reason?: string | null;
+  has_side_effects: boolean;
+  side_effects_description?: string | null;
+  treatment_response: TreatmentResponse;
+  question_for_doctor?: string | null;
+  locked: boolean;
+  created_at?: string | null;
+  updated_at?: string | null;
+};
+
+export type UpsertPreVisitReportInput = {
+  medication_adherence: MedicationAdherence;
+  non_adherence_reasons?: NonAdherenceReason[];
+  non_adherence_other_reason?: string;
+  has_side_effects: boolean;
+  side_effects_description?: string;
+  treatment_response: TreatmentResponse;
+  question_for_doctor?: string;
 };
 
 export type VitalSignsItem = {

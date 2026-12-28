@@ -150,20 +150,23 @@ export const recordsApi = {
     api.put<{ count: number }>(`/medical_records/${id}/answers`, { answers }),
 
   create: async (body: CreateRecordRequest): Promise<MedicalRecord> => {
-    if (body.template_id) {
+    const auth = session.getState();
+    const user = auth.status === 'signedIn' ? auth.user : null;
+    const isPatient = Boolean(user && isPatientUser(user));
+    const fallbackPatientId = user ? (user.person_id ?? user.user_id) : 0;
+    const patientId = body.patient_id ?? fallbackPatientId;
+
+    // Bệnh nhân chỉ được phép tạo hồ sơ qua POST /api/v1/medical_records (FormRecordController).
+    if (body.template_id || isPatient) {
       const raw = await api.post<Record<string, unknown>>('/medical_records', {
-        template_id: body.template_id,
+        ...(body.template_id ? { template_id: body.template_id } : {}),
         loai_benh_an: body.loai_benh_an ?? 'MAN',
-        patient_id: body.patient_id,
+        ...(patientId > 0 ? { patient_id: patientId } : {}),
         answers: body.answers ?? [],
       });
       return normalizeRecord(raw);
     }
 
-    const auth = session.getState();
-    const fallbackPatientId =
-      auth.status === 'signedIn' ? (auth.user.person_id ?? auth.user.user_id) : 0;
-    const patientId = body.patient_id ?? fallbackPatientId;
     const raw = await api.post<Record<string, unknown>>(`/patients/${patientId}/medical-records`, {
       patient_id: patientId,
       loai_benh_an: body.loai_benh_an ?? 'MAN',

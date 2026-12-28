@@ -67,10 +67,17 @@ export function ResetPasswordScreen() {
           backToLogin(phone);
         },
         onError: (error) =>
-          applyFieldErrors(error, form.setError, {
-            '3004': ['otp', 'Mã OTP không đúng'],
-            '3005': ['otp', 'Mã OTP đã hết hạn, vui lòng gửi lại mã'],
-          }),
+          applyFieldErrors(
+            error,
+            form.setError,
+            {
+              '1001': ['confirm_password', 'Mật khẩu xác nhận không khớp'],
+              '1008': ['otp', 'Mã xác thực không hợp lệ hoặc đã hết hạn'],
+              '3004': ['otp', 'Mã OTP không đúng'],
+              '3005': ['otp', 'Mã OTP đã hết hạn, vui lòng gửi lại mã'],
+            },
+            { reset_token: 'otp' },
+          ),
       },
     );
   });

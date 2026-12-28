@@ -1,5 +1,7 @@
 export const MEDICINE_TREATMENT_GROUPS = [
   { value: '', label: 'Không chọn' },
+  { value: 'Khang histamine H1 TH2', label: 'Kháng histamine H1 thế hệ 2' },
+  { value: 'Sinh hoc/dich', label: 'Sinh học / đích' },
   { value: 'Corticosteroid toan than', label: 'Corticosteroid toàn thân' },
   { value: 'Uc che mien dich', label: 'Ức chế miễn dịch' },
   { value: 'Khac', label: 'Khác' },

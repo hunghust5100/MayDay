@@ -48,3 +48,39 @@ export type UpdateUas7Payload = {
   note?: string;
   daily_status?: string;
 };
+
+export type Aas7Score = {
+  id: number;
+  patient_id: number;
+  medical_record_id: number | null;
+  tracking_date: string;
+  has_swelling_episode: boolean;
+  onset_at: string | null;
+  discomfort_level: number | null;
+  activity_limitation: number | null;
+  appearance_impact: number | null;
+  overall_severity: number | null;
+  daily_aas_score: number;
+  updated_at: string;
+};
+
+export type CreateAas7Payload = {
+  record_id?: number;
+  date?: string;
+  has_swelling_episode: boolean;
+  onset_at?: string;
+  discomfort_level?: number;
+  activity_limitation?: number;
+  appearance_impact?: number;
+  overall_severity?: number;
+};
+
+export type UpdateAas7Payload = {
+  scoreId: number;
+  has_swelling_episode?: boolean;
+  onset_at?: string;
+  discomfort_level?: number;
+  activity_limitation?: number;
+  appearance_impact?: number;
+  overall_severity?: number;
+};

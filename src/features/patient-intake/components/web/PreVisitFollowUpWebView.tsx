@@ -3,6 +3,11 @@ import { ArrowRight, Camera, Check, Maximize2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import type {
+  MedicationAdherence,
+  NonAdherenceReason,
+  TreatmentResponse,
+} from '@/features/exams';
 import type { MediaAttachment } from '@/features/media';
 import { RecordSelector } from '@/features/medical-records';
 import { ImagePickerField, TextField, type PickedImage } from '@/shared/form';
@@ -41,24 +46,29 @@ function groupAttachmentsByVisit(photos: readonly MediaAttachment[]) {
 export type PreVisitFollowUpWebViewProps = {
   recordId: number | null;
   onChangeRecordId: (id: number) => void;
+  eligibleExam: { examId: number; visitNumber: number; followUpDate: string | null } | null;
+  examsLoading: boolean;
+  reportLocked: boolean;
   step: 1 | 2 | 3;
   onSelectStep: (step: 1 | 2 | 3) => void;
-  adherenceOptions: readonly string[];
-  irregularReasonsOptions: readonly string[];
+  adherenceOptions: readonly { value: MedicationAdherence; label: string }[];
+  irregularReasonsOptions: readonly { value: NonAdherenceReason; label: string }[];
   sideEffectChips: readonly string[];
-  responseLevels: readonly string[];
-  adherence: string | null;
-  onSelectAdherence: (val: string) => void;
-  irregularReasons: readonly string[];
-  onToggleIrregularReason: (reason: string) => void;
+  responseLevels: readonly { value: TreatmentResponse; label: string }[];
+  adherence: MedicationAdherence | null;
+  onSelectAdherence: (val: MedicationAdherence) => void;
+  irregularReasons: readonly NonAdherenceReason[];
+  onToggleIrregularReason: (reason: NonAdherenceReason) => void;
+  irregularOther: string;
+  onChangeIrregularOther: (val: string) => void;
   hasSideEffect: 'yes' | 'no' | null;
   onSelectHasSideEffect: (val: 'yes' | 'no') => void;
   sideEffects: readonly string[];
   onToggleSideEffect: (chip: string) => void;
   sideEffectOther: string;
   onChangeSideEffectOther: (val: string) => void;
-  responseLevel: string | null;
-  onSelectResponseLevel: (val: string) => void;
+  responseLevel: TreatmentResponse | null;
+  onSelectResponseLevel: (val: TreatmentResponse) => void;
   doctorQuestion: string;
   onChangeDoctorQuestion: (val: string) => void;
   previousPhotos: readonly MediaAttachment[];
@@ -79,6 +89,9 @@ export type PreVisitFollowUpWebViewProps = {
 export function PreVisitFollowUpWebView({
   recordId,
   onChangeRecordId,
+  eligibleExam,
+  examsLoading,
+  reportLocked,
   step,
   onSelectStep,
   adherenceOptions,
@@ -89,6 +102,8 @@ export function PreVisitFollowUpWebView({
   onSelectAdherence,
   irregularReasons,
   onToggleIrregularReason,
+  irregularOther,
+  onChangeIrregularOther,
   hasSideEffect,
   onSelectHasSideEffect,
   sideEffects,
@@ -183,9 +198,15 @@ export function PreVisitFollowUpWebView({
       onBack={onBack}
       backDisabled={submitting}
       primaryAction={{
-        title: step === 3 ? 'Gửi cho bác sĩ' : 'Tiếp tục',
+        title:
+          step === 3
+            ? eligibleExam && !reportLocked
+              ? 'Gửi cho bác sĩ'
+              : 'Tải ảnh theo dõi'
+            : 'Tiếp tục',
         rightIcon: step === 3 ? Check : ArrowRight,
         loading: submitting,
+        disabled: step === 3 && (!eligibleExam || reportLocked) && todayPhotos.length === 0,
         onPress: onNextOrFinish,
       }}
     >
@@ -198,18 +219,45 @@ export function PreVisitFollowUpWebView({
         />
       </Card>
 
+      {recordId && !examsLoading && !eligibleExam ? (
+        <Card padding="md" className="gap-1 border-warning bg-warning-soft">
+          <Text weight="bold" tone="warning">
+            Chưa mở báo cáo B.9
+          </Text>
+          <Text className="text-[14.5px] leading-[21px] text-text">
+            Báo cáo trước tái khám chỉ mở sau khi bác sĩ hoàn tất phiên khám mạn tính và đặt ngày hẹn tái khám. Bạn vẫn có thể xem hoặc tải ảnh theo dõi ở bước B.10.
+          </Text>
+        </Card>
+      ) : reportLocked ? (
+        <Card padding="md" className="gap-1 border-border bg-surface-2">
+          <Text weight="bold">Báo cáo đã khoá</Text>
+          <Text className="text-[14.5px] text-muted">
+            Bác sĩ đã mở phiên tái khám tiếp theo nên bạn không thể chỉnh sửa báo cáo B.9 này nữa.
+          </Text>
+        </Card>
+      ) : eligibleExam ? (
+        <Card padding="md" className="border-primary/35 bg-primary-soft/45">
+          <Text weight="semibold" tone="primary" className="text-[14.5px]">
+            Áp dụng cho Lần khám #{eligibleExam.visitNumber}
+            {eligibleExam.followUpDate
+              ? ` · Hẹn tái khám ${formatDate(eligibleExam.followUpDate)}`
+              : ''}
+          </Text>
+        </Card>
+      ) : null}
+
       {step === 1 && (
         <Card padding="lg" className="gap-5">
           <View className="gap-3">
             {adherenceRows.map((row, idx) => (
               <View key={`adh-${idx}`} className="flex-row gap-3">
                 {row.map((opt) => (
-                  <View key={opt} className="min-w-0 flex-1">
+                  <View key={opt.value} className="min-w-0 flex-1">
                     <SelectableOptionCard
                       mode="single"
-                      title={opt}
-                      selected={adherence === opt}
-                      onPress={() => onSelectAdherence(opt)}
+                      title={opt.label}
+                      selected={adherence === opt.value}
+                      onPress={() => !reportLocked && onSelectAdherence(opt.value)}
                     />
                   </View>
                 ))}
@@ -218,19 +266,19 @@ export function PreVisitFollowUpWebView({
             ))}
           </View>
 
-          {(adherence === 'Có dùng nhưng không đều đặn' ||
-            adherence === 'Đã tự dừng thuốc giữa chừng') ? (
+          {(adherence === 'dung_khong_deu' || adherence === 'tu_dung_thuoc') ? (
             <View className="gap-2.5 rounded-input bg-surface-2 p-4">
               <Text variant="tiny" weight="bold" tone="muted" className="uppercase tracking-[0.5px]">
                 Vì sao không đều? (Chọn nhiều)
               </Text>
               <View className="flex-row flex-wrap gap-2.5">
                 {irregularReasonsOptions.map((reason) => {
-                  const active = irregularReasons.includes(reason);
+                  const active = irregularReasons.includes(reason.value);
                   return (
                     <Pressable
-                      key={reason}
-                      onPress={() => onToggleIrregularReason(reason)}
+                      key={reason.value}
+                      disabled={reportLocked}
+                      onPress={() => onToggleIrregularReason(reason.value)}
                       className={cn(
                         'min-h-[42px] items-center justify-center rounded-input border-[1.5px] px-3.5 py-2',
                         active
@@ -243,12 +291,22 @@ export function PreVisitFollowUpWebView({
                         weight="semibold"
                         tone={active ? 'primary' : 'default'}
                       >
-                        {reason}
+                        {reason.label}
                       </Text>
                     </Pressable>
                   );
                 })}
               </View>
+              {irregularReasons.includes('khac') ? (
+                <TextField
+                  label="Lý do khác"
+                  required
+                  disabled={reportLocked}
+                  placeholder="Ghi rõ lý do..."
+                  value={irregularOther}
+                  onChange={onChangeIrregularOther}
+                />
+              ) : null}
             </View>
           ) : null}
 
@@ -276,6 +334,7 @@ export function PreVisitFollowUpWebView({
                 return (
                   <Pressable
                     key={item.v}
+                    disabled={reportLocked}
                     onPress={() => onSelectHasSideEffect(item.v)}
                     className={cn(
                       'min-h-[46px] flex-1 items-center justify-center rounded-input border-[1.5px]',
@@ -304,6 +363,7 @@ export function PreVisitFollowUpWebView({
                     return (
                       <Pressable
                         key={chip}
+                        disabled={reportLocked}
                         onPress={() => onToggleSideEffect(chip)}
                         className={cn(
                           'min-h-[42px] items-center justify-center rounded-input border-[1.5px] px-3.5',
@@ -327,6 +387,8 @@ export function PreVisitFollowUpWebView({
                 {sideEffects.includes('Khác (ghi rõ)') ? (
                   <TextField
                     label="Tác dụng phụ khác"
+                    required
+                    disabled={reportLocked}
                     placeholder="Ghi rõ biểu hiện bạn gặp phải..."
                     value={sideEffectOther}
                     onChange={onChangeSideEffectOther}
@@ -342,12 +404,12 @@ export function PreVisitFollowUpWebView({
               {responseRows.map((row, idx) => (
                 <View key={`res-${idx}`} className="flex-row gap-3">
                   {row.map((lvl) => (
-                    <View key={lvl} className="min-w-0 flex-1">
+                    <View key={lvl.value} className="min-w-0 flex-1">
                       <SelectableOptionCard
                         mode="single"
-                        title={lvl}
-                        selected={responseLevel === lvl}
-                        onPress={() => onSelectResponseLevel(lvl)}
+                        title={lvl.label}
+                        selected={responseLevel === lvl.value}
+                        onPress={() => !reportLocked && onSelectResponseLevel(lvl.value)}
                       />
                     </View>
                   ))}
@@ -360,6 +422,7 @@ export function PreVisitFollowUpWebView({
           <Card padding="lg" className="gap-3">
             <TextField
               label="Bạn muốn hỏi bác sĩ điều gì trước buổi khám này? (không bắt buộc)"
+              disabled={reportLocked}
               placeholder="Ghi câu hỏi để bác sĩ trả lời trực tiếp khi khám..."
               multiline
               value={doctorQuestion}

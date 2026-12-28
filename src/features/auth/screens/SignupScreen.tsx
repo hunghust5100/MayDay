@@ -87,6 +87,7 @@ export function SignupScreen() {
         },
         onError: (error) =>
           applyFieldErrors(error, form.setError, {
+            '1001': ['phone_number', 'Thông tin đăng ký chưa hợp lệ'],
             '1005': ['phone_number', 'Số điện thoại hoặc tên đăng nhập đã tồn tại'],
             '2004': ['phone_number', 'Số điện thoại không hợp lệ'],
             '3006': ['phone_number', 'Số điện thoại đã được đăng ký'],

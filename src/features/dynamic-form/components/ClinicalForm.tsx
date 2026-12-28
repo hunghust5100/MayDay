@@ -46,6 +46,21 @@ export function ClinicalForm({
                 label: o.option_text,
               }));
               const renderField = () => {
+                if (q.type_question === 'label') {
+                  return (
+                    <View
+                      key={q.question_id}
+                      className="rounded-input border border-primary/25 bg-primary-soft/45 px-4 py-3"
+                    >
+                      <Text className="text-[14.5px] leading-[21px] text-text">{q.question_text}</Text>
+                      {q.help_text ? (
+                        <Text variant="caption" tone="muted" className="mt-1">
+                          {q.help_text}
+                        </Text>
+                      ) : null}
+                    </View>
+                  );
+                }
                 if (q.type_question === 'image_upload' && renderAttachments)
                   return (
                     <View>

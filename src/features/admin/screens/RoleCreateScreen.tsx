@@ -28,7 +28,16 @@ export function RoleCreateScreen() {
           toast.success('Đã tạo vai trò.');
           router.replace(`/admin/roles/${role.id}`);
         },
-        onError: (err) => applyFieldErrors(err, form.setError, { '4001': ['name', 'Tên vai trò đã tồn tại'] }),
+        onError: (err) =>
+          applyFieldErrors(
+            err,
+            form.setError,
+            {
+              '1005': ['name', 'Tên vai trò đã tồn tại'],
+              '4001': ['name', 'Tên vai trò đã tồn tại'],
+            },
+            { role_name: 'name' },
+          ),
       },
     ),
   );

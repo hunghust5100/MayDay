@@ -3,7 +3,8 @@ import { api } from '@/core/api';
 import type { SubmitTriageRequest, TriageConfig, TriageScreening } from '../types';
 
 export const triageApi = {
-  getConfig: (signal?: AbortSignal) => api.get<TriageConfig>('/triage/red-alert/config', { signal }),
+  getConfig: (signal?: AbortSignal) =>
+    api.get<TriageConfig>('/triage/red-alert/config', { signal, auth: false }),
 
   list: async (patientId?: number, signal?: AbortSignal): Promise<TriageScreening[]> => {
     const rows = await api.get<TriageScreening[]>('/triage/red-alert', {
