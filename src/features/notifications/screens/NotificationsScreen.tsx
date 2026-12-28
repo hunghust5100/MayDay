@@ -45,9 +45,13 @@ export function NotificationsScreen() {
     setConfirmDelete(false);
   };
 
-  if (isDesktopWeb && auth.status === 'signedIn' && isPatientUser(auth.user)) {
+  const roleGroup =
+    auth.status === 'signedIn' ? getRoleGroup(auth.user.role_id, auth.user.role_name) : 'patient';
+
+  if (isDesktopWeb && auth.status === 'signedIn' && (isPatientUser(auth.user) || roleGroup === 'staff')) {
     return (
       <PatientNotificationsWebView
+        roleGroup={roleGroup === 'staff' ? 'staff' : 'patient'}
         items={query.items}
         total={query.total}
         unreadCount={query.unreadCount}
@@ -81,7 +85,7 @@ export function NotificationsScreen() {
             },
           });
         }}
-        onNavigateHome={() => router.navigate('/patient')}
+        onNavigateHome={() => router.navigate(roleGroup === 'staff' ? '/doctor' : '/patient')}
         onNavigateTarget={(route) => router.push(route)}
       />
     );

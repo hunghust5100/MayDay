@@ -7,12 +7,15 @@ import { canCreatePatient, useSession } from '@/core/auth';
 import { RecordList, useRecords } from '@/features/medical-records';
 import { occupationLabel } from '@/features/profile';
 import { genderLabel } from '@/shared/constants';
+import { useLayoutMode } from '@/shared/hooks';
 import { AppHeader, Button, Card, Divider, EmptyState, InfoRow, Screen } from '@/shared/ui';
 import { formatDate, formatPhone } from '@/shared/utils';
 
+import { PatientHistoryWebView } from '../components/web/PatientHistoryWebView';
 import { usePatientDetail } from '../hooks/usePatients';
 
 export function PatientHistoryScreen() {
+  const { isDesktopWeb } = useLayoutMode();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const [showProfile, setShowProfile] = useState(false);
@@ -21,7 +24,7 @@ export function PatientHistoryScreen() {
   const patientIdNum = /^[1-9]\d*$/.test(id ?? '') ? Number(id) : undefined;
   const patientQuery = usePatientDetail(patientIdNum);
   const patient = patientQuery.data;
-  const recordsPreview = useRecords({}, patientIdNum);
+  const recordsPreview = useRecords({}, patientIdNum, !isDesktopWeb);
   const patientName = patient?.full_name ?? recordsPreview.items[0]?.patient_name;
   if (!patientIdNum)
     return (
@@ -29,6 +32,35 @@ export function PatientHistoryScreen() {
         <EmptyState title="Bệnh nhân không hợp lệ" />
       </Screen>
     );
+
+  if (isDesktopWeb) {
+    return (
+      <PatientHistoryWebView
+        patientId={patientIdNum}
+        patient={patient}
+        patientLoading={patientQuery.isLoading}
+        patientError={patientQuery.error}
+        onRetryPatient={() => void patientQuery.refetch()}
+        canCreateRecord={Boolean(user && canCreatePatient(user.role_id, user.role_name))}
+        onBack={back}
+        onNavigateHome={() => router.navigate('/doctor')}
+        onNavigatePatients={() => router.navigate('/doctor/patients')}
+        onCreateRecord={() =>
+          router.push({ pathname: '/doctor/records/new', params: { patientId: String(patientIdNum) } })
+        }
+        onOpenRecord={(recordId) => router.push(`/doctor/records/${recordId}`)}
+        onOpenConsultation={(examId) =>
+          router.push({
+            pathname: '/doctor/exams/consultation',
+            params: { examId: String(examId) },
+          })
+        }
+        onOpenExams={(recordId) =>
+          router.push({ pathname: '/doctor/exams', params: { recordId: String(recordId) } })
+        }
+      />
+    );
+  }
 
   const address = patient
     ? [patient.hamlet_address, patient.commune_address, patient.city_address].filter(Boolean).join(', ')

@@ -14,6 +14,7 @@ import {
   type FormValues,
 } from '@/features/dynamic-form';
 import { QuestionImageField } from '@/features/media';
+import { patientsApi } from '@/features/patients/api/patients-api';
 import { INTAKE_START } from '@/features/patient-intake';
 import type { ImageSelections } from '@/shared/types/clinical-form';
 import { NumberField, SelectField, SwitchField, TextField } from '@/shared/form';
@@ -65,10 +66,16 @@ export function MedicalRecordCreateScreen() {
     queryKey: ['templates', 'active-for-record'],
     queryFn: ({ signal }) => templatesApi.list({ is_active: 1, page: 1, limit: 50, signal }),
   });
-  const patientsQuery = useQuery({
+  const isStaff = group === 'staff';
+  const adminPatientsQuery = useQuery({
     queryKey: ['admin', 'patients-for-record'],
     queryFn: ({ signal }) => adminApi.users({ role_id: ROLE_IDS.PATIENT, page: 1, limit: 100 }, signal),
     enabled: isAdmin && !patientId,
+  });
+  const doctorPatientsQuery = useQuery({
+    queryKey: ['doctor', 'patients-for-record'],
+    queryFn: ({ signal }) => patientsApi.search({ page: 1, limit: 100 }, signal),
+    enabled: isStaff && !patientId,
   });
 
   // Với bệnh nhân chọn mày đay cấp (CAP), tự động gợi ý mẫu chuẩn CAP_TU_KHAI nếu backend có.
@@ -113,15 +120,31 @@ export function MedicalRecordCreateScreen() {
     ? (user.person_id ?? user.user_id)
     : patientId && /^[1-9]\d*$/.test(patientId)
       ? Number(patientId)
-      : isAdmin
+      : isAdmin || isStaff
         ? (pickedPatientId ?? 0)
         : 0;
   const allowed =
-    patient || isAdmin || (canCreatePatient(user.role_id, user.role_name) && /^[1-9]\d*$/.test(patientId ?? ''));
+    patient ||
+    isAdmin ||
+    (canCreatePatient(user.role_id, user.role_name) &&
+      (isDesktopWeb || /^[1-9]\d*$/.test(patientId ?? '')));
   const basePath = patient ? 'patient' : isAdmin ? 'admin' : 'doctor';
+  const selectablePatients = isAdmin
+    ? (adminPatientsQuery.data?.items ?? []).map((p) => ({
+        value: p.person_id ?? p.user_id,
+        label: p.full_name,
+        description: p.phone,
+      }))
+    : (doctorPatientsQuery.data?.items ?? []).map((p) => ({
+        value: p.user_id,
+        label: p.full_name,
+        description: p.phone,
+      }));
+  const patientsLoading = isAdmin ? adminPatientsQuery.isLoading : doctorPatientsQuery.isLoading;
   const familyHistoryField = (
     <>
       <SelectField
+        presentation={isDesktopWeb ? 'dialog' : 'sheet'}
         label="Tiền sử gia đình"
         value={familyHistory || null}
         onChange={setFamilyHistory}
@@ -228,18 +251,15 @@ export function MedicalRecordCreateScreen() {
 
   const showFooter = allowed && (!activeTemplateCode || Boolean(!template.isLoading && !template.error && template.data));
 
-  if (isDesktopWeb && isAdmin) {
+  if (isDesktopWeb && (isAdmin || isStaff)) {
+    const base = isAdmin ? '/admin' : '/doctor';
     return (
       <AdminRecordCreateWebView
         allowed={allowed}
         hasExplicitPatientId={Boolean(patientId)}
         createdId={createdId}
-        patientsLoading={patientsQuery.isLoading}
-        patientOptions={(patientsQuery.data?.items ?? []).map((p) => ({
-          value: p.person_id ?? p.user_id,
-          label: p.full_name,
-          description: p.phone,
-        }))}
+        patientsLoading={patientsLoading}
+        patientOptions={selectablePatients}
         pickedPatientId={pickedPatientId}
         onChangePatient={setPickedPatientId}
         recordType={recordType}
@@ -286,9 +306,9 @@ export function MedicalRecordCreateScreen() {
         submitting={finishing || create.isPending}
         hasDraft={hasDraft}
         onSubmit={() => void (activeTemplateCode ? submitWithTemplate() : submitClinicalDirect())}
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/records'))}
-        onNavigateHome={() => router.navigate('/admin')}
-        onNavigateRecords={() => router.navigate('/admin/records')}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace(`${base}/records`))}
+        onNavigateHome={() => router.navigate(base)}
+        onNavigateRecords={() => router.navigate(`${base}/records`)}
         confirmDialog={confirmDialog}
       />
     );
@@ -383,13 +403,9 @@ export function MedicalRecordCreateScreen() {
               <SelectField
                 label="Bệnh nhân"
                 required
-                disabled={Boolean(createdId) || patientsQuery.isLoading}
-                placeholder={patientsQuery.isLoading ? 'Đang tải danh sách...' : 'Chọn bệnh nhân'}
-                options={(patientsQuery.data?.items ?? []).map((p) => ({
-                  value: p.person_id ?? p.user_id,
-                  label: p.full_name,
-                  description: p.phone,
-                }))}
+                disabled={Boolean(createdId) || patientsLoading}
+                placeholder={patientsLoading ? 'Đang tải danh sách...' : 'Chọn bệnh nhân'}
+                options={selectablePatients}
                 value={pickedPatientId}
                 onChange={(v) => {
                   if (createdId) return;

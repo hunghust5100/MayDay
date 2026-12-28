@@ -2,5 +2,7 @@
 export { PatientCreateScreen } from './screens/PatientCreateScreen';
 export { PatientSearchScreen } from './screens/PatientSearchScreen';
 export { PatientHistoryScreen } from './screens/PatientHistoryScreen';
-export { usePatientDetail } from './hooks/usePatients';
+export { usePatientDetail, usePatientsPage } from './hooks/usePatients';
+export { useDoctorRecordStats, useVisitQueuePage } from './hooks/useVisitQueuePage';
+export type { VisitKind, VisitQueueRow } from './hooks/useVisitQueuePage';
 export type { Patient } from './types';

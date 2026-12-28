@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { usePaginatedQuery } from '@/core/api';
+import { usePageQuery, usePaginatedQuery, WEB_DEFAULT_PAGE_SIZE } from '@/core/api';
 
 import { patientsApi } from '../api/patients-api';
 import type { Patient, PatientFilters } from '../types';
@@ -11,6 +11,19 @@ export function usePatients(filters: PatientFilters, enabled = true) {
     queryFn: ({ page, limit, signal }) => patientsApi.search({ ...filters, page, limit }, signal),
     enabled,
     pageErrorFeedback: true,
+  });
+}
+
+export function usePatientsPage(
+  filters: PatientFilters,
+  options: { page: number; limit?: number; enabled?: boolean },
+) {
+  return usePageQuery({
+    queryKey: ['patients', 'search-page', filters],
+    queryFn: ({ page, limit, signal }) => patientsApi.search({ ...filters, page, limit }, signal),
+    page: options.page,
+    limit: options.limit ?? WEB_DEFAULT_PAGE_SIZE,
+    enabled: options.enabled,
   });
 }
 

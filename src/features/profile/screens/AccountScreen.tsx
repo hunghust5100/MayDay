@@ -30,6 +30,7 @@ import { formatPhone } from '@/shared/utils';
 import { AvatarPickerSheet } from '../components/AvatarPickerSheet';
 import { MenuItem } from '../components/MenuItem';
 import { AdminAccountWebView } from '../components/web/AdminAccountWebView';
+import { DoctorAccountWebView } from '../components/web/DoctorAccountWebView';
 import { PatientAccountWebView } from '../components/web/PatientAccountWebView';
 import { useEmployeeProfile, useUpdateAvatar } from '../hooks/useProfile';
 
@@ -112,6 +113,29 @@ export function AccountScreen() {
   const branchName = branchId
     ? (branches.data?.find((b) => b.id === branchId)?.name ?? `Chi nhánh #${branchId}`)
     : null;
+
+  if (isDesktopWeb && group === 'staff') {
+    return (
+      <DoctorAccountWebView
+        user={user}
+        roleLabel={user.role_name === 'bac_si' ? 'Bác sĩ' : ROLE_GROUP_LABELS[group]}
+        branchName={branchName}
+        avatarPending={updateAvatar.isPending}
+        logoutPending={logout.isPending}
+        confirmingLogout={confirming}
+        onOpenLogout={() => setConfirming(true)}
+        onCloseLogout={() => setConfirming(false)}
+        onConfirmLogout={() => logout.mutate()}
+        avatarModalOpen={avatarSheet}
+        onOpenAvatarModal={() => setAvatarSheet(true)}
+        onCloseAvatarModal={() => setAvatarSheet(false)}
+        onSelectAvatar={(file) => updateAvatar.mutate(file)}
+        onNavigateHome={() => router.navigate('/doctor')}
+        onChangePassword={() => router.push('/change-password')}
+        appVersion={Constants.expoConfig?.version ?? '1.0.0'}
+      />
+    );
+  }
 
   return (
     <Screen padded={false} safeTop={false}>

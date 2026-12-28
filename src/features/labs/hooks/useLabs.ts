@@ -23,6 +23,15 @@ export function useRecordExams(recordId: number | null) {
   });
 }
 
+export function useExamLabPanel(examId: number | null) {
+  const valid = examId !== null && Number.isInteger(examId) && examId > 0;
+  return useQuery({
+    queryKey: ['labs', 'panel', examId],
+    queryFn: ({ signal }) => labsApi.getPanel(examId!, signal),
+    enabled: valid,
+  });
+}
+
 export function useCreateLabRequest(recordId: number | null) {
   const queryClient = useQueryClient();
   return useMutation({

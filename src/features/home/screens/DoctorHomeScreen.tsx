@@ -12,17 +12,49 @@ import {
   UserPlus,
 } from 'lucide-react-native';
 
-import { useSession } from '@/core/auth';
+import { canCreatePatient, useSession } from '@/core/auth';
+import { useLayoutMode } from '@/shared/hooks';
 import { IconButton, Screen, ScreenTitle, SectionHeader } from '@/shared/ui';
 
 import { ActionBanner } from '../components/ActionBanner';
 import { QuickActions } from '../components/QuickActions';
+import { DoctorHomeWebView } from '../components/web/DoctorHomeWebView';
 
 /** Trang chủ nhân viên y tế (bác sĩ, điều dưỡng…). */
 export function DoctorHomeScreen() {
+  const { isDesktopWeb } = useLayoutMode();
   const router = useRouter();
   const auth = useSession();
   const user = auth.status === 'signedIn' ? auth.user : null;
+
+  if (isDesktopWeb) {
+    return (
+      <DoctorHomeWebView
+        doctorName={user?.display_name ?? user?.full_name ?? ''}
+        canCreatePatient={Boolean(user && canCreatePatient(user.role_id, user.role_name))}
+        onNavigatePatients={() => router.push('/doctor/patients')}
+        onNavigateNewPatient={() => router.push('/doctor/patients/new')}
+        onNavigateRecords={(status) =>
+          router.push({ pathname: '/doctor/records', params: status ? { status } : undefined })
+        }
+        onNavigateExams={(recordId) =>
+          router.push(
+            recordId
+              ? { pathname: '/doctor/exams', params: { recordId: String(recordId) } }
+              : '/doctor/exams',
+          )
+        }
+        onOpenConsultation={(examId) =>
+          router.push({ pathname: '/doctor/exams/consultation', params: { examId: String(examId) } })
+        }
+        onOpenRecord={(recordId) => router.push(`/doctor/records/${recordId}`)}
+        onOpenPatient={(patientId) => router.push(`/doctor/patients/${patientId}`)}
+        onNavigatePrescriptions={() => router.push('/doctor/prescriptions')}
+        onNavigateLabs={() => router.push('/doctor/labs')}
+        onNavigateMedia={() => router.push('/doctor/media')}
+      />
+    );
+  }
 
   return (
     <Screen

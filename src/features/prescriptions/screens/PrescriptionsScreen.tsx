@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pill, Plus, Trash2 } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { useFieldArray, useWatch } from 'react-hook-form';
+import { useFieldArray, useFormState, useWatch } from 'react-hook-form';
 import { View } from 'react-native';
 
 import { canEditClinicalRecord, isPatientUser, useSession } from '@/core/auth';
@@ -35,6 +35,7 @@ import {
   useUpsertStopInstructions,
 } from '../hooks/usePrescriptions';
 import { prescriptionSchema, type PrescriptionFormValues } from '../schemas';
+import { DoctorPrescriptionsWebView } from '../components/web/DoctorPrescriptionsWebView';
 import { PatientPrescriptionsWebView } from '../components/web/PatientPrescriptionsWebView';
 import type { StopInstruction } from '../types';
 
@@ -116,7 +117,7 @@ export function PrescriptionsScreen() {
   });
   const watchedItems = useWatch({ control: form.control, name: 'items' });
 
-  const { isDirty } = form.formState;
+  const { isDirty } = useFormState({ control: form.control });
   const { confirmDialog } = useUnsavedChangesGuard(isDirty);
   const [nextRecordId, setNextRecordId] = useState<number | null>(null);
   const selectRecord = (nextId: number) => {
@@ -129,6 +130,21 @@ export function PrescriptionsScreen() {
   };
 
   const onBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
+  if (isDesktopWeb && !isPatientUser(user)) {
+    return (
+      <DoctorPrescriptionsWebView
+        recordId={recordId}
+        examId={parseRecordId(examId)}
+        initialRecordId={parseRecordId(paramRecordId)}
+        onSelectRecord={setRecordId}
+        editable={Boolean(canPrescribe)}
+        detailError={detail.isError}
+        onRetryDetail={() => void detail.refetch()}
+        onNavigateHome={() => router.navigate('/doctor')}
+      />
+    );
+  }
 
   if (isDesktopWeb && isPatientUser(user)) {
     return (

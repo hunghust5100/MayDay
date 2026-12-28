@@ -8,5 +8,5 @@ export { MedicalRecordDetailScreen } from './screens/MedicalRecordDetailScreen';
 export { RecordList } from './components/RecordList';
 export { RecordSelector } from './components/RecordSelector';
 export { recordsApi } from './api/records-api';
-export { useRecord, useRecordDetail, useRecords } from './hooks/useRecords';
-export type { MedicalRecord } from './types';
+export { useRecord, useRecordDetail, useRecords, useRecordsPage } from './hooks/useRecords';
+export type { MedicalRecord, RecordAnswer, RecordFilters, RecordType } from './types';

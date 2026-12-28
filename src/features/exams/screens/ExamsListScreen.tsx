@@ -6,6 +6,7 @@ import { RefreshControl, View } from 'react-native';
 import { getErrorMessage } from '@/core/api';
 import { RecordSelector } from '@/features/medical-records';
 import { DateField, SwitchField, TextField } from '@/shared/form';
+import { useLayoutMode } from '@/shared/hooks';
 import {
   AppHeader,
   Badge,
@@ -24,9 +25,11 @@ import {
 import { formatDate, toApiDate } from '@/shared/utils';
 
 import { useVisitAccess } from '../clinical/access';
+import { DoctorExamsListWebView } from '../components/web/DoctorExamsListWebView';
 import { useCreateExam, useExamsList } from '../hooks/useExams';
 
 export function ExamsListScreen() {
+  const { isDesktopWeb } = useLayoutMode();
   const router = useRouter();
   const { recordId: paramRecordId } = useLocalSearchParams<{ recordId?: string }>();
   const initialId = paramRecordId && /^[1-9]\d*$/.test(paramRecordId) ? Number(paramRecordId) : null;
@@ -41,14 +44,26 @@ export function ExamsListScreen() {
   const temp = Number(temperature.replace(',', '.'));
   const validTemperature = !hasFever || (/^\d{2}([.,]\d)?$/.test(temperature) && temp >= 30 && temp <= 45);
 
-  const examsQuery = useExamsList(recordId);
+  const examsQuery = useExamsList(isDesktopWeb ? null : recordId);
   const createMutation = useCreateExam(recordId);
 
   const exams = examsQuery.data ?? [];
-  const { record, editable } = useVisitAccess(recordId);
+  const { record, editable } = useVisitAccess(isDesktopWeb ? null : recordId);
   const canCreate = editable && examsQuery.isSuccess;
   const openVisit = (examId: number) =>
     router.push({ pathname: '/doctor/exams/consultation', params: { examId: String(examId) } });
+
+  if (isDesktopWeb) {
+    return (
+      <DoctorExamsListWebView
+        recordId={recordId}
+        initialRecordId={initialId}
+        onChangeRecordId={setRecordId}
+        onNavigateHome={() => router.navigate('/doctor')}
+        onOpenConsultation={openVisit}
+      />
+    );
+  }
 
   const handleCreate = () => {
     if (!recordId || !canCreate || !examDate || !validTemperature) return;

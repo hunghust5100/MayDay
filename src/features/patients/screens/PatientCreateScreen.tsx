@@ -1,12 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useRef } from 'react';
+import { useFormState } from 'react-hook-form';
 import { View, type TextInputInstance } from 'react-native';
 import { applyFieldErrors } from '@/core/api';
 import { canCreatePatient, useSession } from '@/core/auth';
 import { OCCUPATION_OPTIONS } from '@/features/profile';
 import { GENDER_OPTIONS } from '@/shared/constants';
-import { useUnsavedChangesGuard } from '@/shared/hooks';
+import { useLayoutMode, useUnsavedChangesGuard } from '@/shared/hooks';
 import {
   DateField,
   FormField,
@@ -19,6 +20,7 @@ import {
   useZodForm,
 } from '@/shared/form';
 import { AppHeader, Button, EmptyState, Screen, Text, toast } from '@/shared/ui';
+import { PatientCreateWebView } from '../components/web/PatientCreateWebView';
 import { useCreatePatient } from '../hooks/usePatients';
 import { patientSchema } from '../schemas';
 
@@ -31,6 +33,7 @@ const EXTRA_FIELDS = [
   ['next_of_kin_name', 'Họ tên người nhà'],
 ] as const;
 export function PatientCreateScreen() {
+  const { isDesktopWeb } = useLayoutMode();
   const router = useRouter();
   const client = useQueryClient();
   const create = useCreatePatient();
@@ -59,7 +62,8 @@ export function PatientCreateScreen() {
       next_of_kin_phone: '',
     },
   });
-  const { confirmDialog, allowExit } = useUnsavedChangesGuard(form.formState.isDirty);
+  const { isDirty } = useFormState({ control: form.control });
+  const { confirmDialog, allowExit, guardAction } = useUnsavedChangesGuard(isDirty);
   const submit = form.handleSubmit((values) =>
     create.mutate(values, {
       onSuccess: (patient) => {
@@ -76,9 +80,28 @@ export function PatientCreateScreen() {
         }),
     }),
   );
-  if (!user || !canCreatePatient(user.role_id, user.role_name))
+  const allowed = Boolean(user && canCreatePatient(user.role_id, user.role_name));
+  const goBack = () =>
+    guardAction(() => (router.canGoBack() ? router.back() : router.replace('/doctor/patients')));
+
+  if (isDesktopWeb) {
     return (
-      <Screen header={<AppHeader title="Thêm bệnh nhân" onBack={() => router.canGoBack() ? router.back() : router.replace('/doctor/patients')} />}>
+      <PatientCreateWebView
+        allowed={allowed}
+        control={form.control}
+        isDirty={isDirty}
+        isPending={create.isPending}
+        onSubmit={() => submit()}
+        onBack={goBack}
+        onNavigateHome={() => guardAction(() => router.navigate('/doctor'))}
+        onNavigatePatients={() => guardAction(() => router.navigate('/doctor/patients'))}
+        confirmDialog={confirmDialog}
+      />
+    );
+  }
+  if (!allowed)
+    return (
+      <Screen header={<AppHeader title="Thêm bệnh nhân" onBack={goBack} />}>
         <EmptyState title="Bạn không có quyền tạo bệnh nhân" />
       </Screen>
     );

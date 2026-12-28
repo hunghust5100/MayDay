@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { FlaskConical, Plus, Trash2 } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { useFieldArray } from 'react-hook-form';
+import { useFieldArray, useFormState } from 'react-hook-form';
 import { View } from 'react-native';
 
 import { canEditClinicalRecord, isPatientUser, useSession } from '@/core/auth';
@@ -26,6 +26,7 @@ import {
 import { formatDateTime } from '@/shared/utils';
 
 import { useCreateLabRequest, useLabResults, useUpsertLabPanel } from '../hooks/useLabs';
+import { DoctorLabsWebView } from '../components/web/DoctorLabsWebView';
 import { PatientLabsWebView } from '../components/web/PatientLabsWebView';
 import { labRequestSchema, type LabRequestFormValues } from '../schemas';
 
@@ -73,7 +74,7 @@ export function LabsScreen() {
     name: 'items',
   });
 
-  const { isDirty } = form.formState;
+  const { isDirty } = useFormState({ control: form.control });
   const { confirmDialog } = useUnsavedChangesGuard(isDirty);
   const selectRecord = (nextId: number) => {
     if (nextId === recordId || submitting.current) return;
@@ -85,6 +86,18 @@ export function LabsScreen() {
   };
 
   const onBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
+  if (isDesktopWeb && !isPatientUser(user)) {
+    return (
+      <DoctorLabsWebView
+        recordId={recordId}
+        initialRecordId={parseRecordId(paramRecordId)}
+        onSelectRecord={setRecordId}
+        canRequestLabs={canRequestLabs}
+        onNavigateHome={() => router.navigate('/doctor')}
+      />
+    );
+  }
 
   if (isDesktopWeb && isPatientUser(user)) {
     return (

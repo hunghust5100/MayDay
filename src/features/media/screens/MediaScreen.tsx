@@ -7,7 +7,7 @@ import { Image } from 'expo-image';
 import { isPatientUser, canUploadMedia, useSession } from '@/core/auth';
 import { RecordSelector } from '@/features/medical-records';
 import { SearchBar, TextField } from '@/shared/form';
-import { useUnsavedChangesGuard } from '@/shared/hooks';
+import { useLayoutMode, useUnsavedChangesGuard } from '@/shared/hooks';
 import {
   AppHeader,
   Button,
@@ -25,9 +25,11 @@ import {
 import { formatDateTime, removeDiacritics } from '@/shared/utils';
 
 import { MediaUploadPanel } from '../components/MediaUploadPanel';
+import { DoctorMediaWebView } from '../components/web/DoctorMediaWebView';
 import { useDeleteMedia, useMedia } from '../hooks/useMedia';
 
 export function MediaScreen() {
+  const { isDesktopWeb } = useLayoutMode();
   const router = useRouter();
   const {
     userId: target,
@@ -73,6 +75,18 @@ export function MediaScreen() {
   const closeDetail = () => {
     setSelected(null);
   };
+
+  if (isDesktopWeb && user && !isPatientUser(user)) {
+    return (
+      <DoctorMediaWebView
+        recordId={selectedRecordId}
+        lockedRecordId={recordNumber}
+        recordStatus={recordStatus}
+        onSelectRecord={setSelectedRecordId}
+        onNavigateHome={() => router.navigate('/doctor')}
+      />
+    );
+  }
 
   return (
     <Screen

@@ -22,13 +22,22 @@ export function RecordsScreen() {
   const group = getRoleGroup(user.role_id, user.role_name);
   const canCreate = group === 'patient' || canCreatePatient(user.role_id, user.role_name);
 
-  if (isDesktopWeb && group === 'admin') {
+  const initialStatus: '' | MedicalRecordStatus =
+    status && Object.prototype.hasOwnProperty.call(MEDICAL_RECORD_STATUS, status)
+      ? (status as MedicalRecordStatus)
+      : '';
+
+  if (isDesktopWeb && (group === 'admin' || group === 'staff')) {
+    const base = group === 'admin' ? '/admin' : '/doctor';
     return (
       <AdminRecordsWebView
+        key={`${group}-${initialStatus}`}
+        title={group === 'admin' ? 'Quản lý hồ sơ bệnh án' : 'Hồ sơ bệnh án'}
+        initialStatus={initialStatus}
         canCreate={canCreate}
-        onNavigateHome={() => router.navigate('/admin')}
-        onCreate={() => router.push('/admin/records/new')}
-        onOpenRecord={(recordId) => router.push(`/admin/records/${recordId}`)}
+        onNavigateHome={() => router.navigate(base)}
+        onCreate={() => router.push(`${base}/records/new` as Href)}
+        onOpenRecord={(recordId) => router.push(`${base}/records/${recordId}` as Href)}
       />
     );
   }

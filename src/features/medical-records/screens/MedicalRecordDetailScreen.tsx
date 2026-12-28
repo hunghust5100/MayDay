@@ -24,6 +24,7 @@ import {
   validateForm,
 } from '@/features/dynamic-form';
 import { QuestionImageField, useRecordImages } from '@/features/media';
+import { usePatientDetail } from '@/features/patients';
 import { useOnline } from '@/core/providers';
 import { SwitchField, TextField } from '@/shared/form';
 import { useLayoutMode, useUnsavedChangesGuard } from '@/shared/hooks';
@@ -232,8 +233,11 @@ function DetailBody({
   const [values, setValues] = useState<FormValues>(initialValues);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [images, setImages] = useState(linkedImages.images);
-  const [instructions, setInstructions] = useState(record.instructions ?? '');
+  const [insuranceOutcome, setInsuranceOutcome] = useState(record.insurance_treatment_outcome ?? '');
   const [confirm, setConfirm] = useState<'completed' | 'cancelled' | 'delete' | null>(null);
+  const patientDetailQuery = usePatientDetail(
+    isDesktopWeb && !patient && !isAdmin ? record.patient_id : undefined,
+  );
 
   // Modals cập nhật bối cảnh & chẩn đoán (dành cho bác sĩ)
   const [editModal, setEditModal] = useState<
@@ -345,7 +349,10 @@ function DetailBody({
         else router.replace(isAdmin ? '/admin/records' : patient ? '/patient/records' : '/doctor/records');
         return;
       }
-      const parsed = recordUpdateSchema.parse({ status: confirm, instructions });
+      const parsed = recordUpdateSchema.parse({
+        status: confirm,
+        insurance_treatment_outcome: insuranceOutcome || undefined,
+      });
       if (confirm === 'completed' && !(await saveAnswers())) {
         setConfirm(null);
         return;
@@ -427,7 +434,8 @@ function DetailBody({
     mutations.upsertInfectionStatus.isPending ||
     mutations.upsertPreviousEpisodes.isPending;
 
-  if (isDesktopWeb && isAdmin) {
+  if (isDesktopWeb && (isAdmin || !patient)) {
+    const base = isAdmin ? '/admin' : '/doctor';
     return (
       <AdminRecordDetailWebView
         record={record}
@@ -458,8 +466,39 @@ function DetailBody({
             }
           })();
         }}
-        instructions={instructions}
-        onChangeInstructions={setInstructions}
+        insuranceOutcome={insuranceOutcome}
+        onChangeInsuranceOutcome={setInsuranceOutcome}
+        patientDetail={patientDetailQuery.data}
+        doctorActions={
+          !isAdmin
+            ? {
+                onOpenPatient: () => router.push(`/doctor/patients/${record.patient_id}`),
+                onOpenExams: () =>
+                  router.push({
+                    pathname: '/doctor/exams',
+                    params: { recordId: String(record.medical_record_id) },
+                  }),
+                onOpenPrescriptions: () =>
+                  router.push({
+                    pathname: '/doctor/prescriptions',
+                    params: { recordId: String(record.medical_record_id) },
+                  }),
+                onOpenLabs: () =>
+                  router.push({
+                    pathname: '/doctor/labs',
+                    params: { recordId: String(record.medical_record_id) },
+                  }),
+                onOpenMedia: () =>
+                  router.push({
+                    pathname: '/doctor/media',
+                    params: {
+                      recordId: String(record.medical_record_id),
+                      recordStatus: record.status,
+                    },
+                  }),
+              }
+            : undefined
+        }
         confirm={confirm}
         onOpenConfirm={setConfirm}
         onCloseConfirm={() => setConfirm(null)}
@@ -518,9 +557,9 @@ function DetailBody({
           episodeCourse,
           setEpisodeCourse,
         }}
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/records'))}
-        onNavigateHome={() => router.navigate('/admin')}
-        onNavigateRecords={() => router.navigate('/admin/records')}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace(`${base}/records` as Href))}
+        onNavigateHome={() => router.navigate(base)}
+        onNavigateRecords={() => router.navigate(`${base}/records` as Href)}
         confirmDialog={confirmDialog}
       />
     );
@@ -1043,7 +1082,8 @@ function RecordDetail({ id }: { id: number }) {
     (needsTemplate && (answers.isLoading || template.isLoading));
 
   if (!detail.data || (needsTemplate && (!answers.data || !template.data))) {
-    if (isDesktopWeb && isAdmin) {
+    if (isDesktopWeb && !isPatient) {
+      const base = isAdmin ? '/admin' : '/doctor';
       return (
         <AdminRecordDetailWebFallback
           title={`Bệnh án #${id}`}
@@ -1062,9 +1102,9 @@ function RecordDetail({ id }: { id: number }) {
               void template.refetch();
             }
           }}
-          onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/records'))}
-          onNavigateHome={() => router.navigate('/admin')}
-          onNavigateRecords={() => router.navigate('/admin/records')}
+          onBack={() => (router.canGoBack() ? router.back() : router.replace(`${base}/records` as Href))}
+          onNavigateHome={() => router.navigate(base)}
+          onNavigateRecords={() => router.navigate(`${base}/records` as Href)}
         />
       );
     }
@@ -1145,14 +1185,15 @@ export function MedicalRecordDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   if (!/^[1-9]\d*$/.test(id ?? '')) {
-    if (isDesktopWeb && isAdmin) {
+    if (isDesktopWeb && !isPatient) {
+      const base = isAdmin ? '/admin' : '/doctor';
       return (
         <AdminRecordDetailWebFallback
           title="Chi tiết bệnh án"
           errorMessage="Mã bệnh án không hợp lệ."
-          onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/records'))}
-          onNavigateHome={() => router.navigate('/admin')}
-          onNavigateRecords={() => router.navigate('/admin/records')}
+          onBack={() => (router.canGoBack() ? router.back() : router.replace(`${base}/records` as Href))}
+          onNavigateHome={() => router.navigate(base)}
+          onNavigateRecords={() => router.navigate(`${base}/records` as Href)}
         />
       );
     }

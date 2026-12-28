@@ -2,7 +2,8 @@ import { z } from 'zod';
 
 export const recordUpdateSchema = z.object({
   status: z.enum(['completed', 'cancelled', 'in_progress', 'draft']),
-  instructions: z.string().trim(),
+  instructions: z.string().trim().optional(),
+  insurance_treatment_outcome: z.string().trim().optional(),
 });
 
 export const createRecordSchema = z.object({

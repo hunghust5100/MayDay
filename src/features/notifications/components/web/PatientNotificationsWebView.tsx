@@ -11,6 +11,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
+import { useClientPagination } from '@/shared/hooks';
 import {
   Avatar,
   Badge,
@@ -42,6 +43,7 @@ const TYPE_META: Record<NotificationType, { label: string; icon: typeof Bell }> 
 };
 
 export type PatientNotificationsWebViewProps = {
+  roleGroup?: 'patient' | 'staff';
   items: readonly Notification[];
   total: number;
   unreadCount: number;
@@ -70,6 +72,7 @@ export type PatientNotificationsWebViewProps = {
  * - Bố cục hộp thư 2 cột (danh sách rộng rãi + khung đọc chi tiết & điều hướng thẳng màn đích).
  */
 export function PatientNotificationsWebView({
+  roleGroup = 'patient',
   items,
   total,
   unreadCount,
@@ -105,13 +108,16 @@ export function PatientNotificationsWebView({
     });
   }, [filterMode, items, search]);
 
+  const { pageItems, page, totalPages, setPage } = useClientPagination(filteredItems, 10);
+
   const selected = useMemo(
-    () => filteredItems.find((it) => it.id === selectedId) ?? filteredItems[0] ?? null,
-    [filteredItems, selectedId],
+    () => pageItems.find((it) => it.id === selectedId) ?? pageItems[0] ?? null,
+    [pageItems, selectedId],
   );
 
-  const relatedRoute = selected ? getNotificationRoute(selected, 'patient') : null;
+  const relatedRoute = selected ? getNotificationRoute(selected, roleGroup) : null;
   const hasFilters = filterMode !== 'all' || Boolean(search.trim());
+  const homeBreadcrumb = roleGroup === 'staff' ? 'Tổng quan' : 'Trang chủ';
 
   const handleSelect = (item: Notification) => {
     setSelectedId(item.id);
@@ -128,15 +134,19 @@ export function PatientNotificationsWebView({
         <View className="mx-auto w-full max-w-[1280px] gap-5">
           <WebPageHeader
             breadcrumbs={[
-              { label: 'Trang chủ', onPress: onNavigateHome },
+              { label: homeBreadcrumb, onPress: onNavigateHome },
               { label: 'Thông báo' },
             ]}
             title="Hộp thư thông báo"
-            subtitle="Theo dõi thông báo lịch tái khám, kết quả xét nghiệm và đơn thuốc mới nhất."
+            subtitle={
+              roleGroup === 'patient'
+                ? 'Theo dõi thông báo lịch tái khám, kết quả xét nghiệm và đơn thuốc mới nhất.'
+                : undefined
+            }
             badge={
               unreadCount > 0 ? (
                 <Badge label={`${unreadCount} chưa đọc`} tone="primary" />
-              ) : total > 0 ? (
+              ) : roleGroup === 'patient' && total > 0 ? (
                 <Badge label={`${total} thông báo`} tone="neutral" />
               ) : undefined
             }
@@ -155,25 +165,35 @@ export function PatientNotificationsWebView({
 
           <WebFilterBar
             searchValue={search}
-            onSearchChange={setSearch}
+            onSearchChange={(v) => {
+              setSearch(v);
+              setPage(1);
+            }}
             searchPlaceholder="Tìm theo tiêu đề hoặc nội dung thông báo…"
             showReset={hasFilters}
             onReset={() => {
               setFilterMode('all');
               setSearch('');
+              setPage(1);
             }}
           >
             <WebFilterPill
               label="Tất cả"
               count={total || items.length}
               active={filterMode === 'all'}
-              onPress={() => setFilterMode('all')}
+              onPress={() => {
+                setFilterMode('all');
+                setPage(1);
+              }}
             />
             <WebFilterPill
               label="Chưa đọc"
               count={unreadCount}
               active={filterMode === 'unread'}
-              onPress={() => setFilterMode('unread')}
+              onPress={() => {
+                setFilterMode('unread');
+                setPage(1);
+              }}
             />
           </WebFilterBar>
 
@@ -231,7 +251,7 @@ export function PatientNotificationsWebView({
               asidePosition="right"
               main={
                 <View className="gap-3">
-                  {filteredItems.map((item) => {
+                  {pageItems.map((item) => {
                     const meta = TYPE_META[item.type] ?? TYPE_META.general;
                     const unread = item.is_read === 0;
                     const isSelected = selected?.id === item.id;
@@ -306,14 +326,38 @@ export function PatientNotificationsWebView({
                     );
                   })}
 
-                  {hasNextPage ? (
-                    <View className="items-center pt-2">
-                      <Button
-                        title="Tải thêm thông báo"
-                        variant="soft"
-                        loading={isFetchingNextPage}
-                        onPress={onLoadMore}
-                      />
+                  {(totalPages > 1 || hasNextPage) ? (
+                    <View className="flex-row flex-wrap items-center justify-between gap-3 pt-2">
+                      {totalPages > 1 ? (
+                        <View className="flex-row items-center gap-1.5">
+                          <Button
+                            title="Trước"
+                            size="sm"
+                            variant="outline"
+                            disabled={page <= 1}
+                            onPress={() => setPage(page - 1)}
+                          />
+                          <Text variant="caption" tone="muted" className="px-2">
+                            Trang {page} / {totalPages}
+                          </Text>
+                          <Button
+                            title="Sau"
+                            size="sm"
+                            variant="outline"
+                            disabled={page >= totalPages}
+                            onPress={() => setPage(page + 1)}
+                          />
+                        </View>
+                      ) : <View />}
+                      {hasNextPage ? (
+                        <Button
+                          title="Tải thêm dữ liệu"
+                          size="sm"
+                          variant="soft"
+                          loading={isFetchingNextPage}
+                          onPress={onLoadMore}
+                        />
+                      ) : null}
                     </View>
                   ) : null}
                 </View>

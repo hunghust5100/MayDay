@@ -127,7 +127,6 @@ export function AdminRecordCreateWebView({
               { label: 'Tạo bệnh án mới' },
             ]}
             title="Tạo hồ sơ bệnh án mới"
-            subtitle="Chọn bệnh nhân, phân loại mày đay cấp/mạn và nhập thông tin lâm sàng hoặc điền theo mẫu phiếu."
             actions={
               <Button
                 title="Quay lại"

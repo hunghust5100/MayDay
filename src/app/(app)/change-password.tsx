@@ -1,6 +1,6 @@
 import { getRoleGroup, useSession } from '@/core/auth';
 import { ChangePasswordScreen } from '@/features/auth';
-import { AdminWebShell, PatientWebShell } from '@/features/home';
+import { AdminWebShell, DoctorWebShell, PatientWebShell } from '@/features/home';
 import { useLayoutMode } from '@/shared/hooks';
 
 export default function ChangePasswordRoute() {
@@ -14,6 +14,13 @@ export default function ChangePasswordRoute() {
         <AdminWebShell>
           <ChangePasswordScreen />
         </AdminWebShell>
+      );
+    }
+    if (group === 'staff') {
+      return (
+        <DoctorWebShell>
+          <ChangePasswordScreen />
+        </DoctorWebShell>
       );
     }
     if (group === 'patient') {

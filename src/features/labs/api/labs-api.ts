@@ -30,6 +30,9 @@ const METRIC_META: [keyof LabPanelInput, string, string][] = [
 
 const TEXT_META: [keyof LabPanelInput, string][] = [
   ['autologous_serum_skin_test_result', 'Test huyết thanh tự thân (ASST)'],
+  ['basophil_activation_test_result', 'Basophil Activation Test (BAT)'],
+  ['anti_tpo_ige_result', 'IgE kháng TPO'],
+  ['anti_il24_ige_result', 'IgE kháng IL-24'],
   ['ana_hep2_result', 'ANA HEp-2'],
   ['thyroid_ultrasound', 'Siêu âm tuyến giáp'],
   ['other_tests', 'Xét nghiệm khác'],
@@ -116,6 +119,17 @@ function flattenPanel(
 
 export const labsApi = {
   examsForRecord: listExamsForRecord,
+
+  getPanel: async (examId: number, signal?: AbortSignal): Promise<Record<string, unknown>> => {
+    try {
+      return await api.get<Record<string, unknown>>('/lab-results', {
+        query: { exam_id: examId },
+        signal,
+      });
+    } catch {
+      return {};
+    }
+  },
 
   getResults: async (recordId: number, signal?: AbortSignal): Promise<LabResult[]> => {
     const exams = await listExamsForRecord(recordId, signal);

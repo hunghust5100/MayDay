@@ -6,6 +6,7 @@ import { RefreshControl, View } from 'react-native';
 import { useVisitAccess } from '../clinical/access';
 import { api, ApiError, getErrorMessage } from '@/core/api';
 import { SelectField, SwitchField, TextField } from '@/shared/form';
+import { useLayoutMode } from '@/shared/hooks';
 import {
   AppHeader,
   Badge,
@@ -27,6 +28,7 @@ import { formatDate, formatDateTime } from '@/shared/utils';
 import { useQuery } from '@tanstack/react-query';
 
 import { PreVisitReportCard } from '../components/PreVisitReportCard';
+import { DoctorExamDetailWebView } from '../components/web/DoctorExamDetailWebView';
 import {
   useExamDetail,
   useExamLesionDetails,
@@ -115,6 +117,7 @@ function FindingsCard({
 }
 
 export function ExamDetailScreen() {
+  const { isDesktopWeb } = useLayoutMode();
   const router = useRouter();
   const { examId: paramId, part } = useLocalSearchParams<{ examId: string; part?: string }>();
   const examId = /^[1-9]\d*$/.test(paramId ?? '') ? Number(paramId) : 0;
@@ -203,6 +206,25 @@ export function ExamDetailScreen() {
           onRetry={() => void examQuery.refetch()}
         />
       </Screen>
+    );
+  }
+
+  if (isDesktopWeb) {
+    return (
+      <DoctorExamDetailWebView
+        exam={exam}
+        initialTab={part}
+        editable={editable}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/doctor/exams'))}
+        onNavigateHome={() => router.navigate('/doctor')}
+        onNavigateExams={() => router.navigate('/doctor/exams')}
+        onOpenConsultation={() =>
+          router.push({
+            pathname: '/doctor/exams/consultation',
+            params: { examId: String(exam.exam_id) },
+          })
+        }
+      />
     );
   }
 

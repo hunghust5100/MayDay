@@ -36,7 +36,7 @@ const ROLE_NAV: Record<
     accountHref: '/patient/account',
   },
   staff: {
-    homeLabel: 'Trang chủ',
+    homeLabel: 'Tổng quan',
     homeHref: '/doctor',
     accountLabel: 'Tài khoản',
     accountHref: '/doctor/account',
@@ -76,7 +76,7 @@ export function ChangePasswordScreen() {
     });
   });
 
-  if (isDesktopWeb && group !== 'staff') {
+  if (isDesktopWeb) {
     return (
       <ChangePasswordWebView
         control={form.control}

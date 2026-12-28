@@ -29,8 +29,13 @@ export function saveSection(
   if (name === 'visit') return api.put(section.path + examId, body);
   if (name === 'record') return api.put(section.path + recordId, body);
   const id =
-    name === 'history' || name === 'episodes' || name === 'diagnosis'
+    name === 'history' ||
+    name === 'episodes' ||
+    name === 'diagnosis' ||
+    name === 'acute_diagnosis' ||
+    name === 'allergy' ||
+    name === 'infection'
       ? { record_id: recordId }
-      : { exam_id: name === 'findings' ? String(examId) : examId };
+      : { exam_id: name === 'findings' || name === 'acute_findings' ? String(examId) : examId };
   return api.put(section.path, { ...id, ...body });
 }

@@ -11,7 +11,7 @@ import { usePatientDetail } from '@/features/patients';
 import { occupationLabel } from '@/features/profile';
 import { genderLabel } from '@/shared/constants';
 import { DateField, SelectField, TextField } from '@/shared/form';
-import { useUnsavedChangesGuard } from '@/shared/hooks';
+import { useLayoutMode, useUnsavedChangesGuard } from '@/shared/hooks';
 import {
   AppHeader,
   Badge,
@@ -31,6 +31,7 @@ import { readScores, saveSection } from '../api/consultation';
 import { diagnosisLabels, regimens, sections, visibleValues, type Values } from '../clinical/sections';
 import { PatientDiary } from '../components/PatientDiary';
 import { PreVisitReportCard } from '../components/PreVisitReportCard';
+import { DoctorConsultationWebView } from '../components/web/DoctorConsultationWebView';
 import { useExamDetail, useExamsList } from '../hooks/useExams';
 import type { ExamItem } from '../types';
 
@@ -48,6 +49,7 @@ async function writeDraft(key: string, draft: Draft) {
 }
 
 export function ConsultationScreen() {
+  const { isDesktopWeb } = useLayoutMode();
   const { examId } = useLocalSearchParams<{ examId: string }>();
   const id = Number(examId);
   const exam = useExamDetail(id);
@@ -88,6 +90,34 @@ export function ConsultationScreen() {
           <Spinner />
         )}
       </Screen>
+    );
+  }
+
+  if (isDesktopWeb) {
+    return (
+      <DoctorConsultationWebView
+        key={key}
+        storageKey={key}
+        exam={exam.data}
+        record={record.data}
+        editable={editable}
+        initial={editable ? draft.data : {}}
+        onWriteDraft={writeDraft}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/doctor/exams'))}
+        onNavigateHome={() => router.navigate('/doctor')}
+        onNavigatePatients={() => router.navigate('/doctor/patients')}
+        onNavigateExams={() => router.navigate('/doctor/exams')}
+        onOpenPatient={(patientId) => router.push(`/doctor/patients/${patientId}`)}
+        onOpenRecord={(recordId) =>
+          router.push({ pathname: '/doctor/records/[id]', params: { id: String(recordId) } })
+        }
+        onOpenExam={(nextExamId) =>
+          router.push({
+            pathname: '/doctor/exams/consultation',
+            params: { examId: String(nextExamId) },
+          })
+        }
+      />
     );
   }
 

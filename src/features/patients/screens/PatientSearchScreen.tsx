@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { GENDER_OPTIONS, genderLabel } from '@/shared/constants';
 import { NumberField, SearchBar } from '@/shared/form';
+import { useLayoutMode } from '@/shared/hooks';
 import {
   BottomSheet,
   Button,
@@ -18,11 +19,13 @@ import {
   Text,
 } from '@/shared/ui';
 import { VisitQueue } from '../components/VisitQueue';
+import { DoctorPatientsWebView } from '../components/web/DoctorPatientsWebView';
 import { usePatients } from '../hooks/usePatients';
 import { patientFilterSchema } from '../schemas';
 import type { PatientFilters } from '../types';
 
 export function PatientSearchScreen() {
+  const { isDesktopWeb } = useLayoutMode();
   const router = useRouter();
   const client = useQueryClient();
   const { user } = useSession();
@@ -34,7 +37,35 @@ export function PatientSearchScreen() {
   const [min, setMin] = useState<number | null>(null);
   const [max, setMax] = useState<number | null>(null);
   const [error, setError] = useState('');
-  const query = usePatients({ ...filters, keyword: keyword.trim() || undefined }, !!keyword.trim());
+  const query = usePatients(
+    { ...filters, keyword: keyword.trim() || undefined },
+    !isDesktopWeb && !!keyword.trim(),
+  );
+
+  if (isDesktopWeb) {
+    return (
+      <DoctorPatientsWebView
+        canCreatePatient={Boolean(user && canCreatePatient(user.role_id, user.role_name))}
+        onNavigateHome={() => router.navigate('/doctor')}
+        onCreatePatient={() => router.push('/doctor/patients/new')}
+        onOpenPatient={(patient) => {
+          client.setQueryData(['patients', 'selected', patient.user_id], patient);
+          router.push(`/doctor/patients/${patient.user_id}`);
+        }}
+        onOpenPatientById={(patientId) => router.push(`/doctor/patients/${patientId}`)}
+        onOpenRecord={(recordId) => router.push(`/doctor/records/${recordId}`)}
+        onOpenExams={(recordId) =>
+          router.push({ pathname: '/doctor/exams', params: { recordId: String(recordId) } })
+        }
+        onOpenConsultation={(examId) =>
+          router.push({
+            pathname: '/doctor/exams/consultation',
+            params: { examId: String(examId) },
+          })
+        }
+      />
+    );
+  }
   const activeFilters =
     Number(Boolean(filters.gender)) + Number(filters.min_year != null || filters.max_year != null);
   const yearChipLabel =

@@ -1,19 +1,27 @@
 import {
   ArrowLeft,
+  Camera,
   ClipboardCheck,
   ClipboardList,
+  CreditCard,
   FilePlus2,
   FileText,
+  FlaskConical,
   Pencil,
+  Pill,
+  Search,
+  Stethoscope,
   Trash2,
   UserRound,
 } from 'lucide-react-native';
-import { useMemo, type ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { useMemo, useState, type ReactNode } from 'react';
+import { ScrollView, TextInput, View } from 'react-native';
 
 import { ClinicalForm, type ClinicalTemplate, type FormValues } from '@/features/dynamic-form';
 import { QuestionImageField } from '@/features/media';
-import { SwitchField, TextField } from '@/shared/form';
+import type { Patient } from '@/features/patients';
+import { SelectField, SwitchField, TextField } from '@/shared/form';
+import { colors } from '@/shared/theme';
 import type { ImageSelections } from '@/shared/types/clinical-form';
 import {
   Button,
@@ -32,7 +40,7 @@ import {
   WebRecordStatusPill,
   WebStatusPill,
 } from '@/shared/ui';
-import { formatDate, formatDateTime } from '@/shared/utils';
+import { formatDate, formatDateTime, formatPhone, removeDiacritics, toApiDate } from '@/shared/utils';
 
 import type { MedicalRecord, RecordSummary } from '../../types';
 
@@ -63,8 +71,16 @@ export type AdminRecordDetailWebViewProps = {
   onChangeImage: (questionId: string, next: ImageSelections[string]) => void;
   saveAnswersPending: boolean;
   onSaveAnswers: () => void;
-  instructions: string;
-  onChangeInstructions: (value: string) => void;
+  insuranceOutcome: string;
+  onChangeInsuranceOutcome: (value: string) => void;
+  patientDetail?: Patient;
+  doctorActions?: {
+    onOpenPatient: () => void;
+    onOpenExams: () => void;
+    onOpenPrescriptions: () => void;
+    onOpenLabs: () => void;
+    onOpenMedia: () => void;
+  };
   confirm: 'completed' | 'cancelled' | 'delete' | null;
   onOpenConfirm: (kind: 'completed' | 'cancelled' | 'delete') => void;
   onCloseConfirm: () => void;
@@ -210,8 +226,10 @@ export function AdminRecordDetailWebView({
   onChangeImage,
   saveAnswersPending,
   onSaveAnswers,
-  instructions,
-  onChangeInstructions,
+  insuranceOutcome,
+  onChangeInsuranceOutcome,
+  patientDetail,
+  doctorActions,
   confirm,
   onOpenConfirm,
   onCloseConfirm,
@@ -226,13 +244,32 @@ export function AdminRecordDetailWebView({
   onNavigateRecords,
   confirmDialog,
 }: AdminRecordDetailWebViewProps) {
-  const patientName = summary?.patient_name ?? `Bệnh nhân #${record.patient_id}`;
+  const [templateSearch, setTemplateSearch] = useState('');
+  const patientName = patientDetail?.full_name ?? summary?.patient_name ?? `Bệnh nhân #${record.patient_id}`;
   const recordTypeLabel =
     record.record_type === 'CAP'
       ? 'Mày đay cấp'
       : record.record_type === 'MAN'
         ? 'Mày đay mạn'
         : undefined;
+  const bhytValidUntil = patientDetail?.health_insurance_validate ?? null;
+  const bhytExpired = bhytValidUntil ? bhytValidUntil.slice(0, 10) < toApiDate(new Date()) : false;
+
+  const filteredTemplate = useMemo(() => {
+    if (!template) return undefined;
+    const key = removeDiacritics(templateSearch.trim());
+    if (!key) return template;
+    const sections = template.sections
+      .map((sec) => {
+        if (removeDiacritics(sec.title).includes(key)) return sec;
+        const matchedQuestions = sec.questions.filter((q) =>
+          removeDiacritics(`${q.question_text} ${q.question_id}`).includes(key),
+        );
+        return matchedQuestions.length > 0 ? { ...sec, questions: matchedQuestions } : null;
+      })
+      .filter((s): s is ClinicalTemplate['sections'][number] => s !== null);
+    return { ...template, sections };
+  }, [template, templateSearch]);
 
   return (
     <View className="flex-1 bg-bg">
@@ -325,39 +362,57 @@ export function AdminRecordDetailWebView({
                   />
                 </Card>
 
-                {/* Câu trả lời mẫu phiếu hoặc tóm tắt bối cảnh */}
+                {/* Câu trả lời mẫu phiếu (dữ liệu tự khai) hoặc tóm tắt bối cảnh */}
                 {template ? (
                   <Card padding="lg" className="gap-4">
-                    <View className="flex-row items-center gap-2">
-                      <Icon as={FileText} size={18} color="primary" />
-                      <Text variant="h3">{template.name}</Text>
+                    <View className="flex-row flex-wrap items-center justify-between gap-3">
+                      <View className="flex-row items-center gap-2">
+                        <Icon as={FileText} size={18} color="primary" />
+                        <Text variant="h3">{template.name}</Text>
+                      </View>
+                      <View className="w-[260px] flex-row items-center gap-2 rounded-input border border-border bg-bg px-3 py-1.5">
+                        <Icon as={Search} size={15} color="muted" />
+                        <TextInput
+                          value={templateSearch}
+                          onChangeText={setTemplateSearch}
+                          placeholder="Tìm câu hỏi tự khai…"
+                          placeholderTextColor={colors.subtle}
+                          className="min-w-0 flex-1 font-sans text-sm text-text"
+                        />
+                      </View>
                     </View>
                     <Divider />
-                    <ClinicalForm
-                      readOnly={!editable}
-                      template={template}
-                      actor={actor}
-                      values={values}
-                      onChange={editable ? onChangeValues : () => {}}
-                      errors={errors}
-                      renderAttachments={
-                        linkedImagesLoading
-                          ? undefined
-                          : (question, canEdit) => (
-                              <QuestionImageField
-                                question={question}
-                                answer={values[question.question_id]}
-                                images={images[question.question_id]}
-                                onChange={(next) => onChangeImage(question.question_id, next)}
-                                editable={editable && canEdit}
-                                context={{
-                                  medical_record_id: record.medical_record_id,
-                                  question_id: question.question_id,
-                                }}
-                              />
-                            )
-                      }
-                    />
+                    {filteredTemplate && filteredTemplate.sections.length === 0 ? (
+                      <Text variant="caption" tone="muted" className="py-4 text-center">
+                        Không tìm thấy câu hỏi phù hợp từ khóa.
+                      </Text>
+                    ) : (
+                      <ClinicalForm
+                        readOnly={!editable}
+                        template={filteredTemplate ?? template}
+                        actor={actor}
+                        values={values}
+                        onChange={editable ? onChangeValues : () => {}}
+                        errors={errors}
+                        renderAttachments={
+                          linkedImagesLoading
+                            ? undefined
+                            : (question, canEdit) => (
+                                <QuestionImageField
+                                  question={question}
+                                  answer={values[question.question_id]}
+                                  images={images[question.question_id]}
+                                  onChange={(next) => onChangeImage(question.question_id, next)}
+                                  editable={editable && canEdit}
+                                  context={{
+                                    medical_record_id: record.medical_record_id,
+                                    question_id: question.question_id,
+                                  }}
+                                />
+                              )
+                        }
+                      />
+                    )}
                     {editable && online ? (
                       <Button
                         title="Lưu câu trả lời"
@@ -440,15 +495,104 @@ export function AdminRecordDetailWebView({
                   </View>
                 </Card>
 
+                {patientDetail ? (
+                  <Card padding="lg" className="gap-3">
+                    <View className="flex-row items-center justify-between gap-2">
+                      <View className="flex-row items-center gap-2">
+                        <Icon as={CreditCard} size={18} color="primary" />
+                        <Text variant="h3">Hành chính & BHYT</Text>
+                      </View>
+                      {bhytValidUntil ? (
+                        <WebStatusPill
+                          label={bhytExpired ? 'Hết hạn' : 'Còn hiệu lực'}
+                          tone={bhytExpired ? 'danger' : 'success'}
+                        />
+                      ) : null}
+                    </View>
+                    <Divider />
+                    <View className="gap-1.5">
+                      {patientDetail.his_code ? (
+                        <InfoRow label="Mã HIS" value={patientDetail.his_code} />
+                      ) : null}
+                      {patientDetail.phone ? (
+                        <InfoRow label="Điện thoại" value={formatPhone(patientDetail.phone)} />
+                      ) : null}
+                      <InfoRow
+                        label="Số thẻ BHYT"
+                        value={patientDetail.health_insurance_number || 'Chưa cập nhật'}
+                      />
+                      <InfoRow
+                        label="Hạn BHYT"
+                        value={bhytValidUntil ? formatDate(bhytValidUntil) : 'Chưa cập nhật'}
+                      />
+                    </View>
+                    {doctorActions ? (
+                      <Button
+                        title="Hồ sơ bệnh nhân"
+                        size="sm"
+                        variant="outline"
+                        fullWidth
+                        onPress={doctorActions.onOpenPatient}
+                      />
+                    ) : null}
+                  </Card>
+                ) : null}
+
+                {doctorActions ? (
+                  <Card padding="lg" className="gap-2.5">
+                    <Text variant="h3">Phân hệ lâm sàng</Text>
+                    <Divider />
+                    <Button
+                      title="Khám mới & Tái khám"
+                      size="sm"
+                      leftIcon={Stethoscope}
+                      fullWidth
+                      onPress={doctorActions.onOpenExams}
+                    />
+                    <Button
+                      title="Đơn thuốc & Ngưng thuốc"
+                      size="sm"
+                      variant="soft"
+                      leftIcon={Pill}
+                      fullWidth
+                      onPress={doctorActions.onOpenPrescriptions}
+                    />
+                    <Button
+                      title="Kết quả xét nghiệm"
+                      size="sm"
+                      variant="soft"
+                      leftIcon={FlaskConical}
+                      fullWidth
+                      onPress={doctorActions.onOpenLabs}
+                    />
+                    <Button
+                      title="Kho ảnh & tài liệu"
+                      size="sm"
+                      variant="outline"
+                      leftIcon={Camera}
+                      fullWidth
+                      onPress={doctorActions.onOpenMedia}
+                    />
+                  </Card>
+                ) : null}
+
                 {doctor && online && record.status !== 'completed' && record.status !== 'cancelled' ? (
                   <Card padding="lg" className="gap-3">
                     <Text variant="h3">Kết luận & chốt bệnh án</Text>
-                    <TextField
-                      label="Hướng dẫn / Kết quả điều trị BHYT"
-                      multiline
-                      placeholder="Ghi chú dặn dò hoặc kết quả điều trị..."
-                      value={instructions}
-                      onChange={onChangeInstructions}
+                    <SelectField
+                      presentation="dialog"
+                      label="Kết quả điều trị BHYT"
+                      placeholder="Chọn kết quả điều trị"
+                      value={insuranceOutcome || null}
+                      onChange={(next) => onChangeInsuranceOutcome(next ?? '')}
+                      options={[
+                        { value: 'Khoi benh', label: 'Khỏi bệnh' },
+                        { value: 'Do', label: 'Đỡ' },
+                        { value: 'Khong do', label: 'Không đỡ' },
+                        { value: 'Nang hon', label: 'Nặng hơn' },
+                        { value: 'Bien chung', label: 'Biến chứng' },
+                        { value: 'Chet', label: 'Tử vong' },
+                      ]}
                     />
                     <View className="flex-row gap-2">
                       <Button

@@ -23,6 +23,8 @@ import { useRecordsPage } from '../../hooks/useRecords';
 import type { MedicalRecord, RecordType } from '../../types';
 
 export type AdminRecordsWebViewProps = {
+  title?: string;
+  initialStatus?: '' | MedicalRecordStatus;
   canCreate: boolean;
   onNavigateHome: () => void;
   onCreate: () => void;
@@ -40,6 +42,8 @@ const STATUS_FILTERS: { value: '' | MedicalRecordStatus; label: string }[] = [
 
 /** Giao diện Quản lý Hồ sơ bệnh án Desktop Web (phía Admin): WebFilterBar + WebDataTable. */
 export function AdminRecordsWebView({
+  title = 'Quản lý hồ sơ bệnh án',
+  initialStatus = '',
   canCreate,
   onNavigateHome,
   onCreate,
@@ -47,7 +51,7 @@ export function AdminRecordsWebView({
 }: AdminRecordsWebViewProps) {
   const [search, setSearch] = useState('');
   const [recordType, setRecordType] = useState<'' | RecordType>('');
-  const [status, setStatus] = useState<'' | MedicalRecordStatus>('');
+  const [status, setStatus] = useState<'' | MedicalRecordStatus>(initialStatus);
   const [page, setPage] = useState(1);
 
   const isSearching = Boolean(search.trim());
@@ -234,7 +238,7 @@ export function AdminRecordsWebView({
               { label: 'Tổng quan', onPress: onNavigateHome },
               { label: 'Hồ sơ bệnh án' },
             ]}
-            title="Quản lý hồ sơ bệnh án"
+            title={title}
             actions={
               canCreate ? (
                 <Button title="Tạo bệnh án" size="sm" leftIcon={Plus} onPress={onCreate} />

@@ -31,6 +31,9 @@ export type LabPanelInput = {
   baseline_tryptase?: number;
   autologous_serum_skin_test_result?: string;
   asst_wheal_diameter_mm?: number;
+  basophil_activation_test_result?: string;
+  anti_tpo_ige_result?: string;
+  anti_il24_ige_result?: string;
   ana_hep2_result?: string;
   thyroid_ultrasound?: string;
   other_tests?: string;

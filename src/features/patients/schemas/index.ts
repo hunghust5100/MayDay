@@ -24,6 +24,8 @@ export const patientSchema = z.object({
     .refine((v) => !v || isValidPhone(v), 'Số điện thoại không hợp lệ'),
 });
 
+export type PatientFormValues = z.infer<typeof patientSchema>;
+
 export const patientFilterSchema = z
   .object({
     min_year: rules.yearOfBirth().nullable(),
