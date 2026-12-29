@@ -10,6 +10,7 @@ import {
   WebFilterPill,
   WebPageHeader,
   WebStatusPill,
+  WEB_PAGE_PADDING,
   type WebTableColumn,
   type WebTablePagination,
 } from '@/shared/ui';
@@ -95,7 +96,7 @@ export function TemplatesWebView({
     {
       key: 'status',
       header: 'Trạng thái',
-      width: 142,
+      width: 160,
       render: (item) =>
         item.is_active === 1 ? (
           <WebStatusPill label="Đang hoạt động" tone="success" />
@@ -116,31 +117,30 @@ export function TemplatesWebView({
     {
       key: 'actions',
       header: 'Thao tác',
-      width: 196,
+      width: 188,
       align: 'right',
+      allowOverflow: true,
       render: (item) => (
         <View className="flex-row items-center justify-end gap-1.5">
           <Button
             title="Thiết kế"
-            size="sm"
+            size="xs"
             variant="soft"
             leftIcon={SlidersHorizontal}
             onPress={(e) => {
               e.stopPropagation();
               onOpenBuilder(item.code_template);
             }}
-            className="min-h-[32px] px-2.5"
           />
           <Button
             title="Sửa"
-            size="sm"
+            size="xs"
             variant="outline"
             leftIcon={Pencil}
             onPress={(e) => {
               e.stopPropagation();
               onEditInfo(item.code_template);
             }}
-            className="min-h-[32px] px-2.5"
           />
         </View>
       ),
@@ -151,10 +151,10 @@ export function TemplatesWebView({
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1360px]">
+        <View className="w-full">
           <WebPageHeader
             breadcrumbs={[
               { label: 'Tổng quan', onPress: onNavigateHome },
@@ -226,7 +226,7 @@ export function TemplatesWebView({
             onEmptyAction={hasFilters ? onReset : onCreate}
             pagination={pagination}
             totalCount={totalCount}
-            minTableWidth={720}
+            minTableWidth={760}
           />
         </View>
       </ScrollView>

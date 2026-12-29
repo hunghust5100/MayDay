@@ -22,6 +22,8 @@ export type WebTableColumn<T> = {
   /** Tỷ lệ co giãn khi không truyền `width` (mặc định 1). */
   flex?: number;
   align?: WebTableAlign;
+  /** Cho phép nội dung ô không bị cắt bởi `overflow-hidden` (mặc định tự bật cho cột `align: 'right'`). */
+  allowOverflow?: boolean;
   render: (item: T, index: number) => ReactNode;
   headerClassName?: string;
   cellClassName?: string;
@@ -147,7 +149,7 @@ export function WebDataTable<T>({
   const tableContent = (
     <View style={minTableWidth ? { minWidth: minTableWidth, flex: 1 } : { width: '100%' }}>
       {/* Header row */}
-      <View className="flex-row items-center gap-3 border-b border-border bg-surface-2 px-4 py-3">
+      <View className="flex-row items-center gap-2.5 border-b border-border bg-surface-2 px-3 py-2.5">
         {columns.map((col) => {
           const align = col.align ?? 'left';
           return (
@@ -181,7 +183,7 @@ export function WebDataTable<T>({
             <View
               key={`skeleton-${rowIdx}`}
               className={cn(
-                'flex-row items-center gap-3 px-4 py-3.5',
+                'flex-row items-center gap-2.5 px-3 py-2.5',
                 rowIdx < skeletonRows - 1 && 'border-b border-border/60',
               )}
             >
@@ -225,10 +227,16 @@ export function WebDataTable<T>({
             const customRowClass = rowClassName?.(item, index);
             const cells = columns.map((col) => {
               const align = col.align ?? 'left';
+              const unclipped = col.allowOverflow ?? align === 'right';
               return (
                 <View
                   key={col.key}
-                  className={cn('min-w-0 justify-center overflow-hidden', ALIGN_CELL_CLASS[align], col.cellClassName)}
+                  className={cn(
+                    'min-w-0 justify-center',
+                    unclipped ? 'overflow-visible' : 'overflow-hidden',
+                    ALIGN_CELL_CLASS[align],
+                    col.cellClassName,
+                  )}
                   style={getColumnStyle(col)}
                 >
                   {col.render(item, index)}
@@ -243,7 +251,7 @@ export function WebDataTable<T>({
                   accessibilityRole="button"
                   onPress={() => onRowPress(item, index)}
                   className={cn(
-                    'flex-row items-center gap-3 bg-surface px-4 py-3.5 hover:bg-primary-soft/25 active:bg-primary-soft/45',
+                    'flex-row items-center gap-2.5 bg-surface px-3 py-2 hover:bg-primary-soft/25 active:bg-primary-soft/45',
                     !isLast && 'border-b border-border/70',
                     customRowClass,
                   )}
@@ -257,7 +265,7 @@ export function WebDataTable<T>({
               <View
                 key={key}
                 className={cn(
-                  'flex-row items-center gap-3 bg-surface px-4 py-3.5 hover:bg-bg/75',
+                  'flex-row items-center gap-2.5 bg-surface px-3 py-2 hover:bg-bg/75',
                   !isLast && 'border-b border-border/70',
                   customRowClass,
                 )}
@@ -310,7 +318,7 @@ export function WebDataTable<T>({
       )}
 
       {showFooter && (
-        <View className="flex-row flex-wrap items-center justify-between gap-3 border-t border-border bg-bg/50 px-4 py-3">
+        <View className="flex-row flex-wrap items-center justify-between gap-2.5 border-t border-border bg-bg/50 px-3 py-2">
           <View className="flex-row items-center gap-3">
             <Text variant="caption" tone="muted">
               {rangeLabel}
@@ -387,10 +395,10 @@ export function WebDataTable<T>({
               <Button
                 title={loadMoreLabel}
                 variant="soft"
-                size="sm"
+                size="xs"
                 loading={loadingMore}
                 onPress={onLoadMore}
-                className="min-h-[36px] px-4"
+                className="px-3.5"
               />
             ) : null}
           </View>

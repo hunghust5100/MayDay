@@ -39,6 +39,7 @@ import {
   WebPageHeader,
   WebRecordStatusPill,
   WebStatusPill,
+  WEB_PAGE_PADDING,
 } from '@/shared/ui';
 import { formatDate, formatDateTime, formatPhone, removeDiacritics, toApiDate } from '@/shared/utils';
 
@@ -275,10 +276,10 @@ export function AdminRecordDetailWebView({
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1280px]">
+        <View className="w-full">
           <WebPageHeader
             breadcrumbs={[
               { label: 'Tổng quan', onPress: onNavigateHome },
@@ -863,8 +864,8 @@ export function AdminRecordDetailWebFallback({
 }) {
   return (
     <View className="flex-1 bg-bg">
-      <ScrollView className="flex-1" contentContainerClassName="px-8 py-7 xl:px-10">
-        <View className="mx-auto w-full max-w-[1280px]">
+      <ScrollView className="flex-1" contentContainerClassName={WEB_PAGE_PADDING}>
+        <View className="w-full">
           <WebPageHeader
             breadcrumbs={[
               { label: 'Tổng quan', onPress: onNavigateHome },

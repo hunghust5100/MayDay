@@ -34,6 +34,7 @@ import {
   WebDetailLayout,
   WebPageHeader,
   WebStatusPill,
+  WEB_PAGE_PADDING,
   type IconTileTone,
   type WebTableColumn,
 } from '@/shared/ui';
@@ -169,7 +170,7 @@ export function AdminHomeWebView({
       {
         key: 'phone',
         header: 'Số điện thoại',
-        width: 112,
+        width: 124,
         render: (item) => (
           <Text variant="caption" tone="muted" numberOfLines={1}>
             {formatPhone(item.phone) || '—'}
@@ -179,7 +180,7 @@ export function AdminHomeWebView({
       {
         key: 'role',
         header: 'Vai trò',
-        width: 112,
+        width: 128,
         render: (item) => (
           <View className="self-start rounded-full bg-primary-soft px-2.5 py-1">
             <Text className="font-sans-semibold text-xs text-primary-strong" numberOfLines={1}>
@@ -191,7 +192,7 @@ export function AdminHomeWebView({
       {
         key: 'status',
         header: 'Trạng thái',
-        width: 124,
+        width: 152,
         render: (item) =>
           item.is_active === 1 ? (
             <WebStatusPill label="Đang hoạt động" tone="success" />
@@ -209,10 +210,10 @@ export function AdminHomeWebView({
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1360px] gap-6">
+        <View className="w-full gap-4">
           <WebPageHeader
             title="Tổng quan hệ thống"
             actions={
@@ -235,7 +236,7 @@ export function AdminHomeWebView({
           />
 
           {/* 4 thẻ KPI trên 1 hàng */}
-          <View className="flex-row gap-4">
+          <View className="flex-row gap-3">
             {(
               [
                 { label: 'Tổng tài khoản', value: stats?.total, icon: UsersRound, tone: 'teal' },
@@ -263,17 +264,17 @@ export function AdminHomeWebView({
           </View>
 
           {/* Lưới thao tác nhanh 3 cột */}
-          <View className="gap-3">
+          <View className="gap-2">
             <Text variant="h2">Thao tác nhanh</Text>
 
-            <View className="-mx-2 flex-row flex-wrap">
+            <View className="-mx-1.5 flex-row flex-wrap">
               {quickActions.map((action) => (
-                <View key={action.key} className="mb-3 w-1/3 px-2">
+                <View key={action.key} className="mb-2.5 w-1/3 px-1.5">
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={action.label}
                     onPress={action.onPress}
-                    className="h-full flex-row items-center gap-3 rounded-card border border-border bg-surface p-3.5 hover:border-primary/45 hover:bg-primary-soft/15 active:opacity-85"
+                    className="h-full flex-row items-center gap-3 rounded-card border border-border bg-surface p-3 hover:border-primary/45 hover:bg-primary-soft/15 active:opacity-85"
                     style={shadowStyle.card}
                   >
                     <IconTile icon={action.icon} tone={action.tone} size="md" />
@@ -289,7 +290,7 @@ export function AdminHomeWebView({
 
           {/* Khối xem nhanh 2 cột: Người dùng gần đây + Cơ sở hoạt động */}
           <WebDetailLayout
-            asideWidth={330}
+            asideWidth={300}
             stickyAside={false}
             main={
               <View className="gap-3">
@@ -318,6 +319,7 @@ export function AdminHomeWebView({
                   emptyTitle="Chưa có người dùng"
                   emptyActionLabel="Thêm người dùng"
                   onEmptyAction={onNavigateNewUser}
+                  minTableWidth={600}
                 />
               </View>
             }

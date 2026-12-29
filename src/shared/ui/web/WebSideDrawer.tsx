@@ -81,7 +81,7 @@ export function WebSideDrawer({
           ]}
         >
           {(title || subtitle || showCloseButton) && (
-            <View className="flex-row items-start justify-between gap-4 border-b border-border px-6 py-4">
+            <View className="flex-row items-start justify-between gap-3 border-b border-border px-5 py-3">
               <View className="min-w-0 flex-1 gap-0.5">
                 {title ? (
                   <Text variant="h2" accessibilityRole="header">
@@ -110,17 +110,17 @@ export function WebSideDrawer({
           {scroll ? (
             <ScrollView
               className="flex-1"
-              contentContainerClassName={cn('p-6', bodyClassName)}
+              contentContainerClassName={cn('p-4', bodyClassName)}
               keyboardShouldPersistTaps="handled"
             >
               {children}
             </ScrollView>
           ) : (
-            <View className={cn('min-h-0 flex-1 p-6', bodyClassName)}>{children}</View>
+            <View className={cn('min-h-0 flex-1 p-4', bodyClassName)}>{children}</View>
           )}
 
           {footer ? (
-            <View className="flex-row flex-wrap items-center justify-end gap-2.5 border-t border-border bg-bg/60 px-6 py-4">
+            <View className="flex-row flex-wrap items-center justify-end gap-2 border-t border-border bg-bg/60 px-5 py-3">
               {footer}
             </View>
           ) : null}

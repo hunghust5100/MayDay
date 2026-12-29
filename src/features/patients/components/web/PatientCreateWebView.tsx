@@ -24,6 +24,7 @@ import {
   Text,
   WebPageHeader,
   WebStickyActionBar,
+  WEB_PAGE_PADDING,
 } from '@/shared/ui';
 
 import type { PatientFormValues } from '../../schemas';
@@ -56,11 +57,11 @@ export function PatientCreateWebView({
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1120px] gap-5">
+        <View className="w-full gap-3.5">
           <WebPageHeader
             breadcrumbs={[
               { label: 'Tổng quan', onPress: onNavigateHome },
@@ -243,7 +244,6 @@ export function PatientCreateWebView({
       {allowed ? (
         <WebStickyActionBar
           mode="static"
-          maxWidth={1120}
           statusText={isDirty ? 'Có thay đổi chưa lưu' : 'Nhập thông tin bệnh nhân mới'}
           statusTone={isDirty ? 'warning' : 'neutral'}
         >

@@ -22,6 +22,7 @@ import {
   WebPageHeader,
   WebStatusPill,
   type ScoreBar,
+  WEB_PAGE_PADDING,
   type WebTableColumn,
 } from '@/shared/ui';
 import { cn, formatDate, weekdayShort } from '@/shared/utils';
@@ -308,10 +309,10 @@ export function Uas7WebView({
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1340px] gap-6">
+        <View className="w-full gap-4">
           <WebPageHeader
             breadcrumbs={[
               { label: 'Trang chủ', onPress: onNavigateHome },

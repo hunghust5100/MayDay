@@ -40,6 +40,7 @@ import {
   WebPageHeader,
   WebRecordStatusPill,
   WebStatusPill,
+  WEB_PAGE_PADDING,
   type IconTileTone,
   type WebTableColumn,
 } from '@/shared/ui';
@@ -276,7 +277,7 @@ export function PatientHomeWebView({
       {
         key: 'status',
         header: 'Trạng thái',
-        width: 120,
+        width: 138,
         render: (item) => <WebRecordStatusPill status={item.status} size="sm" />,
       },
       {
@@ -300,10 +301,10 @@ export function PatientHomeWebView({
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1360px] gap-6">
+        <View className="w-full gap-4">
           <WebPageHeader
             title={user?.display_name ? `Xin chào, ${user.display_name}` : 'Trang chủ bệnh nhân'}
             actions={
@@ -515,7 +516,7 @@ export function PatientHomeWebView({
                     emptyDescription="Bấm Khai báo bệnh án để bắt đầu tạo hồ sơ mới."
                     emptyActionLabel="Khai báo bệnh án"
                     onEmptyAction={onStartIntake}
-                    minTableWidth={540}
+                    minTableWidth={580}
                   />
                 </View>
               </>

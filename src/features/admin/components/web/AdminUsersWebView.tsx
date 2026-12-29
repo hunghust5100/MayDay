@@ -28,6 +28,7 @@ import {
   WebModal,
   WebPageHeader,
   WebStatusPill,
+  WEB_PAGE_PADDING,
   type WebTableColumn,
   type WebTablePagination,
 } from '@/shared/ui';
@@ -172,7 +173,7 @@ export function AdminUsersWebView({
       {
         key: 'role',
         header: 'Vai trò',
-        width: 122,
+        width: 136,
         render: (item) => (
           <View className="self-start rounded-full bg-primary-soft px-2.5 py-1">
             <Text className="font-sans-semibold text-xs text-primary-strong" numberOfLines={1}>
@@ -237,7 +238,7 @@ export function AdminUsersWebView({
       {
         key: 'status',
         header: 'Trạng thái',
-        width: 126,
+        width: 152,
         render: (item) =>
           item.is_active === 1 ? (
             <WebStatusPill label="Đang hoạt động" tone="success" />
@@ -250,6 +251,7 @@ export function AdminUsersWebView({
         header: 'Thao tác',
         width: 112,
         align: 'right',
+        allowOverflow: true,
         render: (item) => {
           const isSelf =
             currentUser != null &&
@@ -315,10 +317,10 @@ export function AdminUsersWebView({
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1360px]">
+        <View className="w-full">
           <WebPageHeader
             breadcrumbs={[{ label: 'Tổng quan', onPress: onNavigateHome }, { label: 'Người dùng' }]}
             title="Quản lý người dùng"
@@ -363,7 +365,7 @@ export function AdminUsersWebView({
                 accessibilityRole="button"
                 onPress={() => setRoleModalOpen(true)}
                 className={cn(
-                  'h-[36px] flex-row items-center gap-2 rounded-full border px-3.5',
+                  'h-[32px] flex-row items-center gap-1.5 rounded-full border px-3',
                   filters.role_id !== undefined
                     ? 'border-primary bg-primary-soft'
                     : 'border-border bg-surface hover:border-primary/40 hover:bg-bg',
@@ -416,7 +418,7 @@ export function AdminUsersWebView({
             onEmptyAction={hasActiveFilters ? onResetAll : onCreateUser}
             pagination={pagination}
             totalCount={totalCount}
-            minTableWidth={780}
+            minTableWidth={820}
           />
         </View>
       </ScrollView>

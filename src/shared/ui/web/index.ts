@@ -16,6 +16,7 @@ export {
   useDesktopShell,
   type DesktopShellContextValue,
 } from './desktop-shell-context';
+export { WEB_PAGE_PADDING } from './layout';
 export {
   WebDataTable,
   type WebDataTableProps,

@@ -33,6 +33,7 @@ import {
   Text,
   WebPageHeader,
   WebStickyActionBar,
+  WEB_PAGE_PADDING,
 } from '@/shared/ui';
 
 import { OCCUPATION_OPTIONS, type PatientProfile } from '../../types';
@@ -95,11 +96,11 @@ export function PatientProfileEditWebView({
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1120px] gap-5">
+        <View className="w-full gap-3.5">
           <WebPageHeader
             breadcrumbs={[
               { label: 'Trang chủ', onPress: onNavigateHome },
@@ -393,7 +394,6 @@ export function PatientProfileEditWebView({
 
       <WebStickyActionBar
         mode="static"
-        maxWidth={1120}
         statusText={isDirty ? 'Có thay đổi chưa lưu' : 'Chưa có thay đổi mới'}
         statusTone={isDirty ? 'warning' : 'neutral'}
       >
@@ -437,8 +437,8 @@ export function PatientProfileEditWebFallback({
 }) {
   return (
     <View className="flex-1 bg-bg">
-      <ScrollView className="flex-1" contentContainerClassName="px-8 py-7 xl:px-10">
-        <View className="mx-auto w-full max-w-[1120px]">
+      <ScrollView className="flex-1" contentContainerClassName={WEB_PAGE_PADDING}>
+        <View className="w-full">
           <WebPageHeader
             breadcrumbs={[
               { label: 'Trang chủ', onPress: onNavigateHome },

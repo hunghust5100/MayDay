@@ -7,9 +7,9 @@ export type DesktopShellContextValue = {
   topbarHeight: number;
 };
 
-export const DESKTOP_TOPBAR_HEIGHT = 58;
-export const DESKTOP_SIDEBAR_WIDTH = 260;
-export const DESKTOP_SIDEBAR_COLLAPSED_WIDTH = 72;
+export const DESKTOP_TOPBAR_HEIGHT = 50;
+export const DESKTOP_SIDEBAR_WIDTH = 228;
+export const DESKTOP_SIDEBAR_COLLAPSED_WIDTH = 60;
 
 export const DesktopShellContext = createContext<DesktopShellContextValue>({
   isInDesktopShell: false,

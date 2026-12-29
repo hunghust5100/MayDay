@@ -358,7 +358,7 @@ export function ConsultationCinduStep({
                       {editable ? (
                         <Button
                           title="Xóa"
-                          size="sm"
+                          size="xs"
                           variant="danger-soft"
                           leftIcon={Trash2}
                           onPress={() =>
@@ -370,7 +370,6 @@ export function ConsultationCinduStep({
                                 `test #${r.stimulation_test_result_id}`,
                             })
                           }
-                          className="min-h-[30px] px-2.5"
                         />
                       ) : null}
                     </View>

@@ -29,6 +29,7 @@ import {
   WebDetailLayout,
   WebPageHeader,
   WebStatusPill,
+  WEB_PAGE_PADDING,
 } from '@/shared/ui';
 import { genderLabel } from '@/shared/constants';
 import { cn, formatDate, formatDateTime, formatPhone } from '@/shared/utils';
@@ -159,10 +160,10 @@ export function UserDetailWebView({
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1200px]">
+        <View className="w-full">
           <WebPageHeader
             breadcrumbs={[
               { label: 'Tổng quan', onPress: onNavigateHome },

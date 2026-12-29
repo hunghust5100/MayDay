@@ -3,7 +3,7 @@ import { ScrollView, View } from 'react-native';
 
 import { ConsultationTreatmentStep } from '@/features/exams';
 import { RecordSelector } from '@/features/medical-records';
-import { Card, EmptyState, ErrorState, WebPageHeader } from '@/shared/ui';
+import { Card, EmptyState, ErrorState, WebPageHeader, WEB_PAGE_PADDING } from '@/shared/ui';
 
 export type DoctorPrescriptionsWebViewProps = {
   recordId: number | null;
@@ -34,10 +34,10 @@ export function DoctorPrescriptionsWebView({
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1360px] gap-5">
+        <View className="w-full gap-3.5">
           <WebPageHeader
             breadcrumbs={[
               { label: 'Tổng quan', onPress: onNavigateHome },

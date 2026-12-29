@@ -34,6 +34,7 @@ import {
   WebPageHeader,
   WebRecordStatusPill,
   WebStatusPill,
+  WEB_PAGE_PADDING,
   type IconTileTone,
   type WebTableColumn,
 } from '@/shared/ui';
@@ -188,7 +189,7 @@ export function DoctorHomeWebView({
       {
         key: 'kind',
         header: 'Loại khám',
-        width: 112,
+        width: 140,
         render: ({ visitKind, latestVisitNumber }) =>
           visitKind === 'loading' ? (
             <WebStatusPill label="Đang tải…" tone="neutral" />
@@ -206,14 +207,15 @@ export function DoctorHomeWebView({
       {
         key: 'status',
         header: 'Trạng thái',
-        width: 120,
+        width: 138,
         render: ({ record }) => <WebRecordStatusPill status={record.status} />,
       },
       {
         key: 'actions',
         header: 'Thao tác',
-        width: 170,
+        width: 168,
         align: 'right',
+        allowOverflow: true,
         render: ({ record, visitKind, latestExamId, onRetryExamCheck }) => {
           const closed = ['completed', 'cancelled'].includes(record.status);
           return (
@@ -221,45 +223,41 @@ export function DoctorHomeWebView({
               {visitKind === 'unknown' ? (
                 <Button
                   title="Thử lại"
-                  size="sm"
+                  size="xs"
                   variant="outline"
                   onPress={(e) => {
                     e.stopPropagation();
                     onRetryExamCheck();
                   }}
-                  className="min-h-[30px] px-2.5"
                 />
               ) : latestExamId && !closed ? (
                 <Button
                   title="Mở khám"
-                  size="sm"
+                  size="xs"
                   onPress={(e) => {
                     e.stopPropagation();
                     onOpenConsultation(latestExamId);
                   }}
-                  className="min-h-[30px] px-2.5"
                 />
               ) : (
                 <Button
                   title={closed ? 'Lần khám' : visitKind === 'follow_up' ? 'Tái khám' : 'Khám mới'}
-                  size="sm"
+                  size="xs"
                   variant={closed ? 'soft' : 'primary'}
                   onPress={(e) => {
                     e.stopPropagation();
                     onNavigateExams(record.medical_record_id);
                   }}
-                  className="min-h-[30px] px-2.5"
                 />
               )}
               <Button
                 title="Hồ sơ"
-                size="sm"
+                size="xs"
                 variant="soft"
                 onPress={(e) => {
                   e.stopPropagation();
                   onOpenRecord(record.medical_record_id);
                 }}
-                className="min-h-[30px] px-2.5"
               />
             </View>
           );
@@ -275,10 +273,10 @@ export function DoctorHomeWebView({
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1360px] gap-6">
+        <View className="w-full gap-4">
           <WebPageHeader
             title={doctorName ? `Xin chào, ${doctorName}` : 'Tổng quan'}
             actions={
@@ -302,7 +300,7 @@ export function DoctorHomeWebView({
             }
           />
 
-          <View className="flex-row gap-4">
+          <View className="flex-row gap-3">
             {(
               [
                 {
@@ -349,7 +347,7 @@ export function DoctorHomeWebView({
           </View>
 
           <WebDetailLayout
-            asideWidth={310}
+            asideWidth={270}
             stickyAside={false}
             main={
               <View className="gap-3">
@@ -404,21 +402,21 @@ export function DoctorHomeWebView({
                     onPageChange: setPage,
                   }}
                   totalCount={queueQuery.total}
-                  minTableWidth={600}
+                  minTableWidth={640}
                 />
               </View>
             }
             aside={
-              <View className="gap-3">
+              <View className="gap-2.5">
                 <Text variant="h2">Lối tắt</Text>
-                <View className="gap-2.5">
+                <View className="gap-2">
                   {quickActions.map((action) => (
                     <Pressable
                       key={action.key}
                       accessibilityRole="button"
                       accessibilityLabel={action.label}
                       onPress={action.onPress}
-                      className="flex-row items-center gap-3 rounded-card border border-border bg-surface p-3.5 hover:border-primary/45 hover:bg-primary-soft/15 active:opacity-85"
+                      className="flex-row items-center gap-2.5 rounded-card border border-border bg-surface p-2.5 hover:border-primary/45 hover:bg-primary-soft/15 active:opacity-85"
                       style={shadowStyle.card}
                     >
                       <IconTile icon={action.icon} tone={action.tone} size="sm" />

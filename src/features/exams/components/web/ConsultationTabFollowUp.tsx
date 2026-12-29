@@ -129,7 +129,7 @@ export function ConsultationTabFollowUp({
       {
         key: 'visit',
         header: 'Lần khám',
-        width: 120,
+        width: 156,
         render: (item) => (
           <View className="flex-row items-center gap-1.5">
             <Text variant="caption" weight="bold" tone={item.exam_id === currentExam.exam_id ? 'primary' : 'default'}>
@@ -154,7 +154,7 @@ export function ConsultationTabFollowUp({
       {
         key: 'status',
         header: 'Trạng thái',
-        width: 120,
+        width: 136,
         render: (item) => (
           <WebStatusPill
             label={item.status === 'completed' ? 'Đã hoàn tất' : 'Đang khám'}
@@ -196,20 +196,20 @@ export function ConsultationTabFollowUp({
       {
         key: 'actions',
         header: 'Thao tác',
-        width: 88,
+        width: 86,
         align: 'right',
+        allowOverflow: true,
         render: (item) =>
           item.exam_id === currentExam.exam_id ? null : (
             <Button
               title="Mở"
-              size="sm"
+              size="xs"
               variant="soft"
               leftIcon={Eye}
               onPress={(e) => {
                 e.stopPropagation();
                 onOpenExam(item.exam_id);
               }}
-              className="min-h-[30px] px-2.5"
             />
           ),
       },

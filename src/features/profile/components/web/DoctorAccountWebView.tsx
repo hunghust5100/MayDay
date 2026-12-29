@@ -28,6 +28,7 @@ import {
   WebDetailLayout,
   WebPageHeader,
   WebStatusPill,
+  WEB_PAGE_PADDING,
 } from '@/shared/ui';
 import { formatPhone } from '@/shared/utils';
 
@@ -75,10 +76,10 @@ export function DoctorAccountWebView({
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1120px]">
+        <View className="w-full">
           <WebPageHeader
             breadcrumbs={[
               { label: 'Tổng quan', onPress: onNavigateHome },

@@ -36,13 +36,13 @@ export function WebDetailLayout({
   const asideStyle: ViewStyle = {
     width: asideWidth,
     ...(Platform.OS === 'web' && stickyAside
-      ? ({ position: 'sticky', top: 24 } as unknown as ViewStyle)
+      ? ({ position: 'sticky', top: 12 } as unknown as ViewStyle)
       : undefined),
   };
 
-  const mainNode = <View className={cn('min-w-0 flex-1 gap-5', mainClassName)}>{main}</View>;
+  const mainNode = <View className={cn('min-w-0 flex-1 gap-3.5', mainClassName)}>{main}</View>;
   const asideNode = (
-    <View className={cn('shrink-0 gap-4', asideClassName)} style={asideStyle}>
+    <View className={cn('shrink-0 gap-3', asideClassName)} style={asideStyle}>
       {aside}
     </View>
   );
@@ -51,7 +51,7 @@ export function WebDetailLayout({
     <View
       className={cn(
         'w-full flex-row items-start',
-        gap === 'lg' ? 'gap-6' : 'gap-4',
+        gap === 'lg' ? 'gap-4' : 'gap-3',
         className,
       )}
     >

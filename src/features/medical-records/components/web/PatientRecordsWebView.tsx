@@ -14,6 +14,7 @@ import {
   WebPageHeader,
   WebRecordStatusPill,
   WebStatusPill,
+  WEB_PAGE_PADDING,
   type WebTableColumn,
 } from '@/shared/ui';
 import { formatDateTime, removeDiacritics } from '@/shared/utils';
@@ -119,7 +120,7 @@ export function PatientRecordsWebView({
       {
         key: 'type',
         header: 'Loại bệnh án',
-        width: 155,
+        width: 164,
         render: (item) =>
           item.record_type === 'CAP' ? (
             <WebStatusPill label="Mày đay cấp" tone="warning" size="md" />
@@ -152,14 +153,15 @@ export function PatientRecordsWebView({
       {
         key: 'status',
         header: 'Trạng thái',
-        width: 145,
+        width: 158,
         render: (item) => <WebRecordStatusPill status={item.status} size="md" />,
       },
       {
         key: 'actions',
         header: 'Chi tiết',
-        width: 130,
+        width: 148,
         align: 'right',
+        allowOverflow: true,
         render: (item) => (
           <Button
             title="Xem chi tiết"
@@ -170,7 +172,7 @@ export function PatientRecordsWebView({
               e.stopPropagation();
               onOpenRecord(item.medical_record_id);
             }}
-            className="min-h-[36px] px-3"
+            className="min-h-[34px] px-3 roomy:px-3"
           />
         ),
       },
@@ -182,10 +184,10 @@ export function PatientRecordsWebView({
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1360px]">
+        <View className="w-full">
           <WebPageHeader
             breadcrumbs={[
               { label: 'Trang chủ', onPress: onNavigateHome },
@@ -274,7 +276,7 @@ export function PatientRecordsWebView({
               onPageChange: setPage,
             }}
             totalCount={filteredItems.length}
-            minTableWidth={900}
+            minTableWidth={940}
           />
         </View>
       </ScrollView>

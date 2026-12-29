@@ -60,11 +60,11 @@ export function ChangePasswordWebView({
 
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName="px-4 py-3"
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[720px]">
+        <View className="mx-auto w-full max-w-[640px]">
           <WebPageHeader
             breadcrumbs={[
               { label: homeLabel, onPress: onNavigateHome },
@@ -85,7 +85,7 @@ export function ChangePasswordWebView({
 
           <Card
             padding="none"
-            className="gap-5 rounded-card border border-border bg-surface p-7"
+            className="gap-4 rounded-card border border-border bg-surface p-5"
             style={shadowStyle.card}
           >
             <View className="flex-row items-start gap-3 rounded-input border border-info-soft bg-info-soft px-4 py-3">

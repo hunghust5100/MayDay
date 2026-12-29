@@ -31,6 +31,7 @@ import {
   WebPageHeader,
   WebRecordStatusPill,
   WebStatusPill,
+  WEB_PAGE_PADDING,
   type WebTableColumn,
 } from '@/shared/ui';
 import { formatDate, formatDateTime, formatPhone, toApiDate } from '@/shared/utils';
@@ -146,7 +147,7 @@ export function PatientHistoryWebView({
       {
         key: 'status',
         header: 'Trạng thái',
-        width: 120,
+        width: 138,
         render: (item) => <WebRecordStatusPill status={item.status} />,
       },
       {
@@ -162,30 +163,29 @@ export function PatientHistoryWebView({
       {
         key: 'actions',
         header: 'Thao tác',
-        width: 162,
+        width: 176,
         align: 'right',
+        allowOverflow: true,
         render: (item) => (
           <View className="flex-row items-center justify-end gap-1.5">
             <Button
               title="Lần khám"
-              size="sm"
+              size="xs"
               variant="outline"
               onPress={(e) => {
                 e.stopPropagation();
                 onOpenExams(item.medical_record_id);
               }}
-              className="min-h-[30px] px-2.5"
             />
             <Button
               title="Xem"
-              size="sm"
+              size="xs"
               variant="soft"
               leftIcon={Eye}
               onPress={(e) => {
                 e.stopPropagation();
                 onOpenRecord(item.medical_record_id);
               }}
-              className="min-h-[30px] px-2.5"
             />
           </View>
         ),
@@ -198,10 +198,10 @@ export function PatientHistoryWebView({
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1360px]">
+        <View className="w-full">
           <WebPageHeader
             breadcrumbs={[
               { label: 'Tổng quan', onPress: onNavigateHome },
@@ -231,10 +231,10 @@ export function PatientHistoryWebView({
           />
 
           <WebDetailLayout
-            asideWidth={350}
+            asideWidth={320}
             asidePosition="right"
             main={
-              <View className="gap-5">
+              <View className="gap-3.5">
                 {current ? (
                   <Card padding="lg" className="gap-4 border-primary/30">
                     <View className="flex-row flex-wrap items-center justify-between gap-2">

@@ -34,6 +34,7 @@ import {
   Text,
   WebPageHeader,
   WebStatusPill,
+  WEB_PAGE_PADDING,
   toast,
 } from '@/shared/ui';
 import { cn, formatDate } from '@/shared/utils';
@@ -603,11 +604,11 @@ export function TemplateDetailWebView({
           <ScrollView
             ref={inspectorScrollRef}
             className="flex-1"
-            contentContainerClassName="px-7 py-6"
+            contentContainerClassName={WEB_PAGE_PADDING}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            <View className="mx-auto w-full max-w-[860px] gap-4">
+            <View className="w-full gap-3.5">
               {resolvedTarget === null ? (
                 <Card padding="lg" className="gap-5">
                   <View className="flex-row items-center gap-3.5">
@@ -863,8 +864,8 @@ export function TemplateDetailWebFallback({
 }) {
   return (
     <View className="flex-1 bg-bg">
-      <ScrollView className="flex-1" contentContainerClassName="px-8 py-7 xl:px-10">
-        <View className="mx-auto w-full max-w-[1200px]">
+      <ScrollView className="flex-1" contentContainerClassName={WEB_PAGE_PADDING}>
+        <View className="w-full">
           <WebPageHeader
             breadcrumbs={[
               { label: 'Tổng quan', onPress: onNavigateHome },

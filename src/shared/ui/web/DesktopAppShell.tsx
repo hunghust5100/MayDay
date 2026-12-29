@@ -156,8 +156,8 @@ function TopbarAvatar({ name, uri }: { name: string; uri?: string | null }) {
 
 /**
  * Khung điều hướng Desktop Web dùng chung:
- * - Topbar cố định 58px nền `bg-primary` (logo MayDay, nút thu gọn sidebar, tiện ích phải, chip user + menu nhanh)
- * - Sidebar trái 260px (thu gọn 72px) hỗ trợ nhóm menu, active state kể cả sub-route và badge số lượng
+ * - Topbar cố định 50px nền `bg-primary` (logo MayDay, nút thu gọn sidebar, tiện ích phải, chip user + menu nhanh)
+ * - Sidebar trái 228px (thu gọn 60px) hỗ trợ nhóm menu, active state kể cả sub-route và badge số lượng
  * - Vùng nội dung chính nền `bg-bg` cung cấp `DesktopShellContext` cho các màn con
  */
 export function DesktopAppShell({
@@ -204,21 +204,21 @@ export function DesktopAppShell({
       <View className="flex-1 bg-bg">
         <StatusBar style="light" />
 
-        {/* Topbar cố định 58px */}
+        {/* Topbar cố định 50px */}
         <View
           accessibilityRole="header"
-          className="z-30 h-[58px] shrink-0 flex-row items-center gap-3.5 bg-primary px-5"
+          className="z-30 h-[50px] shrink-0 flex-row items-center gap-2.5 bg-primary px-3.5"
           style={shadowStyle.primary}
         >
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}
             onPress={toggleSidebar}
-            className="h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-white/20 bg-white/10 hover:bg-white/20 active:opacity-80"
+            className="h-8 w-8 shrink-0 items-center justify-center rounded-[9px] border border-white/20 bg-white/10 hover:bg-white/20 active:opacity-80"
           >
             <Icon
               as={collapsed ? PanelLeftOpen : PanelLeftClose}
-              size={18}
+              size={17}
               color="on-primary"
             />
           </Pressable>
@@ -228,9 +228,9 @@ export function DesktopAppShell({
             accessibilityLabel={portalLabel ? `${APP_NAME} · ${portalLabel}` : APP_NAME}
             onPress={onBrandPress}
             disabled={!onBrandPress}
-            className="flex-row items-center gap-2.5 rounded-btn py-1 pr-2 hover:opacity-95 active:opacity-80"
+            className="flex-row items-center gap-2 rounded-btn py-0.5 pr-1.5 hover:opacity-95 active:opacity-80"
           >
-            <BrandLogo size={32} variant="surface" />
+            <BrandLogo size={28} variant="surface" />
             <View className="flex-row items-center gap-2">
               <Text className="font-sans-bold text-[15.5px] tracking-[-0.2px] text-on-primary">
                 {APP_NAME}
@@ -291,21 +291,21 @@ export function DesktopAppShell({
           >
             <ScrollView
               className="flex-1"
-              contentContainerClassName={cn('py-3', collapsed ? 'px-2' : 'px-3')}
+              contentContainerClassName={cn('py-2', collapsed ? 'px-1.5' : 'px-2')}
               showsVerticalScrollIndicator={false}
             >
               {groups.map((group, groupIndex) => (
-                <View key={group.key} className={cn(groupIndex > 0 && (collapsed ? 'mt-2' : 'mt-4'))}>
+                <View key={group.key} className={cn(groupIndex > 0 && (collapsed ? 'mt-2' : 'mt-3'))}>
                   {group.label && !collapsed ? (
-                    <Text className="mb-1.5 px-3 font-sans-bold text-[11px] uppercase tracking-[0.6px] text-subtle">
+                    <Text className="mb-1 px-2.5 font-sans-bold text-[10.5px] uppercase tracking-[0.55px] text-subtle">
                       {group.label}
                     </Text>
                   ) : null}
                   {collapsed && groupIndex > 0 ? (
-                    <Divider className="mx-2 mb-2.5" />
+                    <Divider className="mx-1.5 mb-2" />
                   ) : null}
 
-                  <View className="gap-1">
+                  <View className="gap-0.5">
                     {group.items.map((item) => {
                       const active = isDesktopNavItemActive(pathname, item);
                       const isDanger = item.tone === 'danger';
@@ -338,8 +338,8 @@ export function DesktopAppShell({
                             }
                           }}
                           className={cn(
-                            'relative flex-row items-center rounded-[12px] py-2.5',
-                            collapsed ? 'justify-center px-0' : 'gap-3 px-3',
+                            'relative flex-row items-center rounded-[10px] py-2',
+                            collapsed ? 'justify-center px-0' : 'gap-2.5 px-2.5',
                             active
                               ? isDanger
                                 ? 'bg-danger-soft'
@@ -454,7 +454,7 @@ export function DesktopAppShell({
             />
             <View
               accessibilityRole="menu"
-              className="absolute right-5 top-[64px] w-[264px] overflow-hidden rounded-card border border-border bg-surface"
+              className="absolute right-3.5 top-[54px] w-[256px] overflow-hidden rounded-card border border-border bg-surface"
               style={shadowStyle.overlay}
             >
               <View className="flex-row items-center gap-3 bg-bg/70 px-4 py-3.5">

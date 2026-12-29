@@ -12,6 +12,7 @@ import {
   WebStatusPill,
   WebStickyActionBar,
   type WebActionBarStatusTone,
+  WEB_PAGE_PADDING,
   type WebBreadcrumbItem,
 } from '@/shared/ui';
 import { cn } from '@/shared/utils';
@@ -96,17 +97,20 @@ export function IntakeWebWizardShell({
   footerRight,
   children,
 }: IntakeWebWizardShellProps) {
-  const maxWidth = contentMaxWidth ?? (aside ? 1160 : 840);
+  const maxWidth = contentMaxWidth ?? (aside ? undefined : 960);
 
   return (
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full gap-5" style={{ maxWidth }}>
+        <View
+          className={cn('w-full gap-4', maxWidth ? 'mx-auto' : '')}
+          style={maxWidth ? { maxWidth } : undefined}
+        >
           <View className="gap-3">
             <WebPageHeader
               breadcrumbs={breadcrumbs}

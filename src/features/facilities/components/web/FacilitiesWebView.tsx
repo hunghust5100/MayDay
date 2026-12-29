@@ -22,6 +22,7 @@ import {
   WebFilterPill,
   WebPageHeader,
   WebStatusPill,
+  WEB_PAGE_PADDING,
   toast,
   type WebTableColumn,
 } from '@/shared/ui';
@@ -178,31 +179,30 @@ function BranchDetailPanel({
       {
         key: 'actions',
         header: 'Thao tác',
-        width: 152,
+        width: 160,
         align: 'right',
+        allowOverflow: true,
         render: (item) => (
           <View className="flex-row items-center justify-end gap-1.5">
             <Button
               title="Sửa"
-              size="sm"
+              size="xs"
               variant="outline"
               leftIcon={Pencil}
               onPress={(e) => {
                 e.stopPropagation();
                 onEditClinic(branch, item);
               }}
-              className="min-h-[32px] px-2.5"
             />
             <Button
               title="Xóa"
-              size="sm"
+              size="xs"
               variant="danger-soft"
               leftIcon={Trash2}
               onPress={(e) => {
                 e.stopPropagation();
                 setDeleteTarget(item);
               }}
-              className="min-h-[32px] px-2.5"
             />
           </View>
         ),
@@ -239,8 +239,8 @@ function BranchDetailPanel({
   };
 
   return (
-    <View className="gap-5">
-      <Card padding="lg" className="gap-4">
+    <View className="gap-3.5">
+      <Card padding="md" className="gap-3.5">
         <View className="flex-row flex-wrap items-start justify-between gap-4">
           <View className="min-w-0 flex-1 flex-row items-center gap-3.5">
             <View className="h-12 w-12 shrink-0 items-center justify-center rounded-tile bg-primary-soft">
@@ -402,10 +402,10 @@ export function FacilitiesWebView({
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1360px]">
+        <View className="w-full">
           <WebPageHeader
             breadcrumbs={[
               { label: 'Tổng quan', onPress: onNavigateHome },
@@ -484,7 +484,7 @@ export function FacilitiesWebView({
           ) : (
             <WebDetailLayout
               asidePosition="left"
-              asideWidth={330}
+              asideWidth={300}
               stickyAside
               aside={
                 <Card padding="md" className="gap-3">

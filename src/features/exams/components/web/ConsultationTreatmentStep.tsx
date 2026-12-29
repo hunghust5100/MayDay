@@ -435,12 +435,11 @@ export function ConsultationTreatmentStep({
                 {editable ? (
                   <Button
                     title="Xóa"
-                    size="sm"
+                    size="xs"
                     variant="danger-soft"
                     leftIcon={Trash2}
                     disabled={upsertStop.isPending}
                     onPress={() => handleRemoveStopItem(idx)}
-                    className="min-h-[30px] px-2.5"
                   />
                 ) : null}
               </View>
@@ -510,11 +509,10 @@ export function ConsultationTreatmentStep({
                   {lines.length > 1 ? (
                     <Button
                       title="Xóa dòng"
-                      size="sm"
+                      size="xs"
                       variant="danger-soft"
                       leftIcon={Trash2}
                       onPress={() => setLines((prev) => prev.filter((l) => l.key !== line.key))}
-                      className="min-h-[28px] px-2"
                     />
                   ) : null}
                 </View>

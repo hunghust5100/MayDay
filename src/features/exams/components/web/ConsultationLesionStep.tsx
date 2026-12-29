@@ -172,7 +172,7 @@ export function ConsultationLesionStep({
       {
         key: 'med',
         header: 'Dùng thuốc',
-        width: 132,
+        width: 150,
         render: (item) =>
           item.medication_status ? (
             <WebStatusPill
@@ -207,13 +207,14 @@ export function ConsultationLesionStep({
       {
         key: 'actions',
         header: 'Thao tác',
-        width: 84,
+        width: 88,
         align: 'right',
+        allowOverflow: true,
         render: (item) =>
           editable ? (
             <Button
               title="Xóa"
-              size="sm"
+              size="xs"
               variant="danger-soft"
               leftIcon={Trash2}
               onPress={() =>
@@ -223,7 +224,6 @@ export function ConsultationLesionStep({
                   label: item.location || `tổn thương #${item.lesion_detail_id}`,
                 })
               }
-              className="min-h-[30px] px-2.5"
             />
           ) : null,
       },

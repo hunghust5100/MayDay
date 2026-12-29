@@ -16,6 +16,7 @@ import {
   WebPageHeader,
   WebRecordStatusPill,
   WebStatusPill,
+  WEB_PAGE_PADDING,
   type WebTableColumn,
 } from '@/shared/ui';
 import { cn, formatPhone, removeDiacritics } from '@/shared/utils';
@@ -208,7 +209,7 @@ export function DoctorPatientsWebView({
       {
         key: 'type',
         header: 'Phân loại',
-        width: 112,
+        width: 120,
         render: ({ record }) =>
           record.record_type === 'CAP' ? (
             <WebStatusPill label="Cấp tính" tone="warning" />
@@ -221,7 +222,7 @@ export function DoctorPatientsWebView({
       {
         key: 'visitKind',
         header: 'Hình thức khám',
-        width: 122,
+        width: 146,
         render: ({ visitKind, latestVisitNumber }) =>
           visitKind === 'loading' ? (
             <WebStatusPill label="Đang kiểm tra…" tone="neutral" />
@@ -239,14 +240,15 @@ export function DoctorPatientsWebView({
       {
         key: 'status',
         header: 'Trạng thái',
-        width: 120,
+        width: 138,
         render: ({ record }) => <WebRecordStatusPill status={record.status} />,
       },
       {
         key: 'actions',
         header: 'Thao tác',
-        width: 215,
+        width: 176,
         align: 'right',
+        allowOverflow: true,
         render: ({ record, visitKind, latestExamId, onRetryExamCheck }) => {
           const closed = ['completed', 'cancelled'].includes(record.status);
           return (
@@ -254,45 +256,41 @@ export function DoctorPatientsWebView({
               {visitKind === 'unknown' ? (
                 <Button
                   title="Thử lại"
-                  size="sm"
+                  size="xs"
                   variant="outline"
                   onPress={(e) => {
                     e.stopPropagation();
                     onRetryExamCheck();
                   }}
-                  className="min-h-[30px] px-2.5"
                 />
               ) : latestExamId && !closed ? (
                 <Button
                   title="Mở khám"
-                  size="sm"
+                  size="xs"
                   onPress={(e) => {
                     e.stopPropagation();
                     onOpenConsultation(latestExamId);
                   }}
-                  className="min-h-[30px] px-2.5"
                 />
               ) : (
                 <Button
                   title={closed ? 'Lần khám' : visitKind === 'follow_up' ? 'Tái khám' : 'Khám mới'}
-                  size="sm"
+                  size="xs"
                   variant={closed ? 'soft' : 'primary'}
                   onPress={(e) => {
                     e.stopPropagation();
                     onOpenExams(record.medical_record_id);
                   }}
-                  className="min-h-[30px] px-2.5"
                 />
               )}
               <Button
                 title="Hồ sơ"
-                size="sm"
+                size="xs"
                 variant="soft"
                 onPress={(e) => {
                   e.stopPropagation();
                   onOpenRecord(record.medical_record_id);
                 }}
-                className="min-h-[30px] px-2.5"
               />
             </View>
           );
@@ -363,19 +361,19 @@ export function DoctorPatientsWebView({
       {
         key: 'actions',
         header: 'Thao tác',
-        width: 138,
+        width: 160,
         align: 'right',
+        allowOverflow: true,
         render: (item) => (
           <Button
             title="Hồ sơ & Tự khai"
-            size="sm"
+            size="xs"
             variant="soft"
             leftIcon={Eye}
             onPress={(e) => {
               e.stopPropagation();
               onOpenPatient(item);
             }}
-            className="min-h-[30px] px-2.5"
           />
         ),
       },
@@ -387,10 +385,10 @@ export function DoctorPatientsWebView({
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1360px] gap-4">
+        <View className="w-full gap-3">
           <WebPageHeader
             breadcrumbs={[
               { label: 'Tổng quan', onPress: onNavigateHome },

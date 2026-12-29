@@ -23,6 +23,7 @@ import {
   WebModal,
   WebPageHeader,
   WebStatusPill,
+  WEB_PAGE_PADDING,
   toast,
   type WebTableColumn,
 } from '@/shared/ui';
@@ -269,7 +270,7 @@ export function DoctorLabsWebView({
       {
         key: 'status',
         header: 'Trạng thái',
-        width: 126,
+        width: 142,
         render: (item) => (
           <WebStatusPill
             label={item.result_value ? 'Đã có kết quả' : 'Đang chờ'}
@@ -306,10 +307,10 @@ export function DoctorLabsWebView({
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1360px] gap-5">
+        <View className="w-full gap-3.5">
           <WebPageHeader
             breadcrumbs={[
               { label: 'Tổng quan', onPress: onNavigateHome },
@@ -474,11 +475,10 @@ export function DoctorLabsWebView({
                 {reqItems.length > 1 ? (
                   <Button
                     title="Xóa"
-                    size="sm"
+                    size="xs"
                     variant="danger-soft"
                     leftIcon={Trash2}
                     onPress={() => setReqItems((prev) => prev.filter((x) => x.key !== it.key))}
-                    className="min-h-[28px] px-2"
                   />
                 ) : null}
               </View>

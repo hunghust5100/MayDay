@@ -164,7 +164,7 @@ export function LoginWebLayout({
           <BrandBackdrop />
           <ScrollView
             className="flex-1"
-            contentContainerClassName="grow justify-between px-10 py-11 xl:px-14"
+            contentContainerClassName="grow justify-between px-8 py-8 xl:px-10"
             showsVerticalScrollIndicator={false}
           >
             <View className="flex-row items-center gap-3">
@@ -222,7 +222,7 @@ export function LoginWebLayout({
           <RightPanelBackdrop />
           <ScrollView
             className="flex-1"
-            contentContainerClassName="grow items-center justify-center px-8 py-10 xl:px-12"
+            contentContainerClassName="grow items-center justify-center px-6 py-6 xl:px-8"
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
@@ -235,7 +235,7 @@ export function LoginWebLayout({
               style={shadowStyle.raised}
             >
               <CardAccentBar />
-              <View className="gap-6 p-8">
+              <View className="gap-5 p-6">
                 <View className="gap-2">
                   {(badgeLabel || backAction) && (
                     <View className="flex-row items-center justify-between gap-2">

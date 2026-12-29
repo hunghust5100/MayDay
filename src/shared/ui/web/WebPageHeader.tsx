@@ -33,7 +33,7 @@ export function WebPageHeader({
   className,
 }: WebPageHeaderProps) {
   return (
-    <View className={cn('mb-6 gap-2.5', className)}>
+    <View className={cn('mb-3.5 gap-1.5', className)}>
       {breadcrumbs && breadcrumbs.length > 0 && (
         <View
           accessibilityRole="summary"
@@ -71,26 +71,26 @@ export function WebPageHeader({
         </View>
       )}
 
-      <View className="flex-row flex-wrap items-start justify-between gap-4">
-        <View className="min-w-0 flex-1 gap-1">
-          <View className="flex-row flex-wrap items-center gap-2.5">
+      <View className="flex-row flex-wrap items-center justify-between gap-3">
+        <View className="min-w-0 flex-1 gap-0.5">
+          <View className="flex-row flex-wrap items-center gap-2">
             <Text
               accessibilityRole="header"
-              className="font-sans-extrabold text-[25px] leading-[32px] tracking-[-0.45px] text-text"
+              className="font-sans-extrabold text-[22px] leading-[28px] tracking-[-0.4px] text-text"
             >
               {title}
             </Text>
             {badge}
           </View>
           {subtitle ? (
-            <Text variant="caption" tone="muted" className="max-w-[720px] leading-[20px]">
+            <Text variant="caption" tone="muted" className="max-w-[780px] leading-[19px]">
               {subtitle}
             </Text>
           ) : null}
         </View>
 
         {actions ? (
-          <View className="shrink-0 flex-row flex-wrap items-center gap-2.5">
+          <View className="shrink-0 flex-row flex-wrap items-center gap-2">
             {actions}
           </View>
         ) : null}

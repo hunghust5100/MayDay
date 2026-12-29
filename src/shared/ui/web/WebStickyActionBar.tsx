@@ -76,7 +76,7 @@ export function WebStickyActionBar({
   return (
     <View
       className={cn(
-        'w-full border-t border-border bg-surface/95 px-6 py-3',
+        'w-full border-t border-border bg-surface/95 px-4 py-2.5',
         className,
       )}
       style={[shadowStyle.card, positionStyle]}

@@ -26,6 +26,7 @@ import {
   WebDetailLayout,
   WebPageHeader,
   WebStatusPill,
+  WEB_PAGE_PADDING,
 } from '@/shared/ui';
 import { formatDate } from '@/shared/utils';
 
@@ -88,10 +89,10 @@ export function DoctorAdviceWebView({
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1280px] gap-5">
+        <View className="w-full gap-3.5">
           <WebPageHeader
             breadcrumbs={[
               { label: 'Trang chủ', onPress: onNavigateHome },

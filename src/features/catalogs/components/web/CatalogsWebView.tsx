@@ -17,6 +17,7 @@ import {
   WebModal,
   WebPageHeader,
   WebStatusPill,
+  WEB_PAGE_PADDING,
   type WebTableColumn,
 } from '@/shared/ui';
 import { cn, removeDiacritics } from '@/shared/utils';
@@ -213,7 +214,7 @@ export function CatalogsWebView({
       {
         key: 'code',
         header: 'Mã thuốc',
-        width: 135,
+        width: 128,
         render: (item) => (
           <View className="max-w-full self-start rounded-md bg-surface-2 px-2 py-1">
             <Text variant="tiny" weight="semibold" tone="muted" numberOfLines={1}>
@@ -236,7 +237,8 @@ export function CatalogsWebView({
       {
         key: 'treatment_group',
         header: 'Nhóm điều trị',
-        width: 150,
+        flex: 1.15,
+        minWidth: 224,
         render: (item) => {
           const label = treatmentGroupLabel(item.treatment_group);
           return label ? (
@@ -249,24 +251,24 @@ export function CatalogsWebView({
       {
         key: 'actions',
         header: 'Thao tác',
-        width: 152,
+        width: 160,
         align: 'right',
+        allowOverflow: true,
         render: (item) => (
           <View className="flex-row items-center justify-end gap-1.5">
             <Button
               title="Sửa"
-              size="sm"
+              size="xs"
               variant="outline"
               leftIcon={Pencil}
               onPress={(e) => {
                 e.stopPropagation();
                 onEditMedicine(item);
               }}
-              className="min-h-[32px] px-2.5"
             />
             <Button
               title="Xóa"
-              size="sm"
+              size="xs"
               variant="danger-soft"
               leftIcon={Trash2}
               onPress={(e) => {
@@ -277,7 +279,6 @@ export function CatalogsWebView({
                   label: item.medicine_name,
                 });
               }}
-              className="min-h-[32px] px-2.5"
             />
           </View>
         ),
@@ -331,24 +332,24 @@ export function CatalogsWebView({
       {
         key: 'actions',
         header: 'Thao tác',
-        width: 152,
+        width: 160,
         align: 'right',
+        allowOverflow: true,
         render: (item) => (
           <View className="flex-row items-center justify-end gap-1.5">
             <Button
               title="Sửa"
-              size="sm"
+              size="xs"
               variant="outline"
               leftIcon={Pencil}
               onPress={(e) => {
                 e.stopPropagation();
                 onEditTestType(item);
               }}
-              className="min-h-[32px] px-2.5"
             />
             <Button
               title="Xóa"
-              size="sm"
+              size="xs"
               variant="danger-soft"
               leftIcon={Trash2}
               onPress={(e) => {
@@ -359,7 +360,6 @@ export function CatalogsWebView({
                   label: item.test_type_name,
                 });
               }}
-              className="min-h-[32px] px-2.5"
             />
           </View>
         ),
@@ -400,24 +400,24 @@ export function CatalogsWebView({
       {
         key: 'actions',
         header: 'Thao tác',
-        width: 152,
+        width: 160,
         align: 'right',
+        allowOverflow: true,
         render: (item) => (
           <View className="flex-row items-center justify-end gap-1.5">
             <Button
               title="Sửa"
-              size="sm"
+              size="xs"
               variant="outline"
               leftIcon={Pencil}
               onPress={(e) => {
                 e.stopPropagation();
                 onEditWheal(item);
               }}
-              className="min-h-[32px] px-2.5"
             />
             <Button
               title="Xóa"
-              size="sm"
+              size="xs"
               variant="danger-soft"
               leftIcon={Trash2}
               onPress={(e) => {
@@ -428,7 +428,6 @@ export function CatalogsWebView({
                   label: item.characteristic_name,
                 });
               }}
-              className="min-h-[32px] px-2.5"
             />
           </View>
         ),
@@ -458,10 +457,10 @@ export function CatalogsWebView({
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1360px]">
+        <View className="w-full">
           <WebPageHeader
             breadcrumbs={[
               { label: 'Tổng quan', onPress: onNavigateHome },
@@ -479,7 +478,7 @@ export function CatalogsWebView({
           />
 
           {/* Tab ngang 3 danh mục */}
-          <View className="mb-5 flex-row flex-wrap items-center gap-6 border-b border-border">
+          <View className="mb-3 flex-row flex-wrap items-center gap-5 border-b border-border">
             {TAB_CONFIG.map((item) => {
               const active = tab === item.key;
               const count =
@@ -496,7 +495,7 @@ export function CatalogsWebView({
                   accessibilityState={{ selected: active }}
                   onPress={() => handleSwitchTab(item.key)}
                   className={cn(
-                    '-mb-[1px] flex-row items-center gap-2 border-b-2 px-1 pb-3 pt-1',
+                    '-mb-[1px] flex-row items-center gap-2 border-b-2 px-1 pb-2.5 pt-0.5',
                     active ? 'border-primary' : 'border-transparent hover:border-border',
                   )}
                 >
@@ -507,7 +506,7 @@ export function CatalogsWebView({
                   >
                     {item.label}
                   </Text>
-                  <Badge label={String(count)} tone={active ? 'primary' : 'neutral'} />
+                  <Badge label={String(count)} tone={active ? 'primary' : 'neutral'} dot={false} />
                 </Pressable>
               );
             })}
@@ -582,7 +581,7 @@ export function CatalogsWebView({
               }
               pagination={medPagination.pagination}
               totalCount={medPagination.totalCount}
-              minTableWidth={760}
+              minTableWidth={860}
             />
           ) : tab === 'test-types' ? (
             <WebDataTable
@@ -600,7 +599,7 @@ export function CatalogsWebView({
               onEmptyAction={hasFilter ? () => { setSearch(''); resetPages(); } : onOpenCreate}
               pagination={testPagination.pagination}
               totalCount={testPagination.totalCount}
-              minTableWidth={680}
+              minTableWidth={720}
             />
           ) : (
             <WebDataTable
@@ -618,7 +617,7 @@ export function CatalogsWebView({
               onEmptyAction={hasFilter ? () => { setSearch(''); resetPages(); } : onOpenCreate}
               pagination={whealPagination.pagination}
               totalCount={whealPagination.totalCount}
-              minTableWidth={620}
+              minTableWidth={640}
             />
           )}
         </View>

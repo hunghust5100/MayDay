@@ -12,6 +12,7 @@ import {
   WebFilterPill,
   WebPageHeader,
   WebStatusPill,
+  WEB_PAGE_PADDING,
   type WebTableColumn,
 } from '@/shared/ui';
 import { formatDateTime, removeDiacritics } from '@/shared/utils';
@@ -160,7 +161,7 @@ export function PatientLabsWebView({
       {
         key: 'status',
         header: 'Trạng thái',
-        width: 155,
+        width: 166,
         render: (item) =>
           item.result_value ? (
             <WebStatusPill label="Đã có kết quả" tone="success" size="md" />
@@ -198,10 +199,10 @@ export function PatientLabsWebView({
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1360px] gap-5">
+        <View className="w-full gap-3.5">
           <WebPageHeader
             breadcrumbs={[
               { label: 'Trang chủ', onPress: onNavigateHome },

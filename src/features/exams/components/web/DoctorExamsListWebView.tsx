@@ -15,6 +15,7 @@ import {
   WebModal,
   WebPageHeader,
   WebStatusPill,
+  WEB_PAGE_PADDING,
   toast,
   type WebTableColumn,
 } from '@/shared/ui';
@@ -120,7 +121,7 @@ export function DoctorExamsListWebView({
       {
         key: 'type',
         header: 'Loại bệnh án',
-        width: 112,
+        width: 118,
         render: (item) =>
           item.record_type === 'CAP' ? (
             <WebStatusPill label="Cấp tính" tone="warning" />
@@ -133,7 +134,7 @@ export function DoctorExamsListWebView({
       {
         key: 'status',
         header: 'Trạng thái',
-        width: 120,
+        width: 136,
         render: (item) => (
           <WebStatusPill
             label={item.status === 'completed' ? 'Đã hoàn tất' : 'Đang khám'}
@@ -169,19 +170,19 @@ export function DoctorExamsListWebView({
       {
         key: 'actions',
         header: 'Thao tác',
-        width: 118,
+        width: 116,
         align: 'right',
+        allowOverflow: true,
         render: (item) => (
           <Button
             title="Mở khám"
-            size="sm"
+            size="xs"
             variant="soft"
             leftIcon={Eye}
             onPress={(e) => {
               e.stopPropagation();
               onOpenConsultation(item.exam_id);
             }}
-            className="min-h-[30px] px-2.5"
           />
         ),
       },
@@ -193,10 +194,10 @@ export function DoctorExamsListWebView({
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1360px] gap-5">
+        <View className="w-full gap-3.5">
           <WebPageHeader
             breadcrumbs={[
               { label: 'Tổng quan', onPress: onNavigateHome },

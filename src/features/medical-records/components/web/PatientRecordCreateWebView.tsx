@@ -19,6 +19,7 @@ import {
   Text,
   WebPageHeader,
   WebStickyActionBar,
+  WEB_PAGE_PADDING,
 } from '@/shared/ui';
 
 import type { RecordType } from '../../types';
@@ -107,11 +108,11 @@ export function PatientRecordCreateWebView({
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1120px] gap-5">
+        <View className="w-full gap-3.5">
           <WebPageHeader
             breadcrumbs={[
               { label: 'Trang chủ', onPress: onNavigateHome },
@@ -303,7 +304,6 @@ export function PatientRecordCreateWebView({
       {showFooter ? (
         <WebStickyActionBar
           mode="static"
-          maxWidth={1120}
           statusText={hasDraft ? 'Đang nhập thông tin bệnh án' : 'Điền thông tin để tạo bệnh án'}
           statusTone={hasDraft ? 'warning' : 'neutral'}
         >

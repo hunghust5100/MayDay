@@ -15,6 +15,7 @@ import {
   WebPageHeader,
   WebRecordStatusPill,
   WebStatusPill,
+  WEB_PAGE_PADDING,
   type WebTableColumn,
 } from '@/shared/ui';
 import { formatDateTime, removeDiacritics } from '@/shared/utils';
@@ -152,7 +153,7 @@ export function AdminRecordsWebView({
       {
         key: 'type',
         header: 'Phân loại',
-        width: 120,
+        width: 132,
         render: (item) =>
           item.record_type === 'CAP' ? (
             <WebStatusPill label="Mày đay cấp" tone="warning" />
@@ -189,7 +190,7 @@ export function AdminRecordsWebView({
       {
         key: 'status',
         header: 'Trạng thái',
-        width: 122,
+        width: 138,
         render: (item) => <WebRecordStatusPill status={item.status} />,
       },
       {
@@ -205,19 +206,19 @@ export function AdminRecordsWebView({
       {
         key: 'actions',
         header: 'Thao tác',
-        width: 82,
+        width: 92,
         align: 'right',
+        allowOverflow: true,
         render: (item) => (
           <Button
             title="Xem"
-            size="sm"
+            size="xs"
             variant="soft"
             leftIcon={Eye}
             onPress={(e) => {
               e.stopPropagation();
               onOpenRecord(item.medical_record_id);
             }}
-            className="min-h-[32px] px-2.5"
           />
         ),
       },
@@ -229,10 +230,10 @@ export function AdminRecordsWebView({
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1360px]">
+        <View className="w-full">
           <WebPageHeader
             breadcrumbs={[
               { label: 'Tổng quan', onPress: onNavigateHome },
@@ -315,7 +316,7 @@ export function AdminRecordsWebView({
             onEmptyAction={hasFilters ? resetFilters : canCreate ? onCreate : undefined}
             pagination={pagination}
             totalCount={totalCount}
-            minTableWidth={780}
+            minTableWidth={820}
           />
         </View>
       </ScrollView>

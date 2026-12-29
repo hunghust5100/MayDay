@@ -16,6 +16,7 @@ import {
   Text,
   WebPageHeader,
   WebStickyActionBar,
+  WEB_PAGE_PADDING,
 } from '@/shared/ui';
 
 import type { editUserSchema } from '../../schemas';
@@ -54,11 +55,11 @@ export function UserEditWebView({
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1040px] gap-5">
+        <View className="w-full gap-3.5">
           <WebPageHeader
             breadcrumbs={[
               { label: 'Tổng quan', onPress: onNavigateHome },
@@ -178,7 +179,6 @@ export function UserEditWebView({
 
       <WebStickyActionBar
         mode="static"
-        maxWidth={1040}
         statusText={isDirty ? 'Có thay đổi chưa lưu' : 'Chưa có thay đổi'}
         statusTone={isDirty ? 'warning' : 'neutral'}
       >
@@ -214,8 +214,8 @@ export function UserEditWebFallback({
 }) {
   return (
     <View className="flex-1 bg-bg">
-      <ScrollView className="flex-1" contentContainerClassName="px-8 py-7 xl:px-10">
-        <View className="mx-auto w-full max-w-[1040px]">
+      <ScrollView className="flex-1" contentContainerClassName={WEB_PAGE_PADDING}>
+        <View className="w-full">
           <WebPageHeader
             breadcrumbs={[
               { label: 'Tổng quan', onPress: onNavigateHome },

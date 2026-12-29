@@ -8,7 +8,7 @@ import { Text } from '../text/Text';
 
 const statusPill = tv({
   slots: {
-    base: 'max-w-full flex-row items-center gap-1.5 self-start rounded-full px-2.5 py-1',
+    base: 'max-w-full flex-row items-center gap-1.5 self-start rounded-full px-2 py-0.5',
     dot: 'h-1.5 w-1.5 shrink-0 rounded-full',
     label: 'min-w-0 shrink font-sans-semibold text-xs leading-[16px]',
   },
@@ -16,7 +16,7 @@ const statusPill = tv({
     size: {
       sm: {},
       md: {
-        base: 'gap-2 px-3 py-1.5',
+        base: 'gap-2 px-2.5 py-1',
         dot: 'h-2 w-2',
         label: 'text-sm leading-[18px]',
       },
@@ -55,7 +55,7 @@ export function WebStatusPill({
 }: WebStatusPillProps) {
   const styles = statusPill({ tone, size });
   return (
-    <View className={styles.base({ className })}>
+    <View accessibilityLabel={label} className={styles.base({ className })}>
       {dot && <View className={styles.dot()} />}
       <Text className={styles.label()} numberOfLines={1}>
         {label}

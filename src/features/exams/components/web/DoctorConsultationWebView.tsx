@@ -24,6 +24,7 @@ import {
   WebModal,
   WebPageHeader,
   WebStickyActionBar,
+  WEB_PAGE_PADDING,
   toast,
 } from '@/shared/ui';
 import { cn, formatDate } from '@/shared/utils';
@@ -622,8 +623,8 @@ export function DoctorConsultationWebView({
   return (
     <View className="flex-1 bg-bg">
       {/* Header cố định phía trên: Breadcrumbs + Patient Header + 4 Tab A/B/C/D */}
-      <View className="border-b border-border bg-surface px-8 pt-4 xl:px-10">
-        <View className="mx-auto w-full max-w-[1360px]">
+      <View className="border-b border-border bg-surface px-4 pt-2.5">
+        <View className="w-full">
           <WebPageHeader
             breadcrumbs={[
               { label: 'Tổng quan', onPress: () => guardAction(onNavigateHome) },
@@ -797,11 +798,11 @@ export function DoctorConsultationWebView({
       <ScrollView
         ref={scrollRef}
         className="flex-1"
-        contentContainerClassName="px-8 py-6 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1360px] gap-4">
+        <View className="w-full gap-3.5">
           {errorMsg ? (
             <View className="rounded-input border border-danger/45 bg-danger-soft px-4 py-3">
               <Text variant="caption" weight="semibold" tone="danger">
@@ -904,7 +905,6 @@ export function DoctorConsultationWebView({
       {/* Action Bar cố định dưới đáy */}
       <WebStickyActionBar
         mode="static"
-        maxWidth={1360}
         statusText={
           !editable
             ? 'Bệnh án chỉ xem'

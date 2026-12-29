@@ -41,6 +41,7 @@ import {
   WebPageHeader,
   WebRecordStatusPill,
   WebStatusPill,
+  WEB_PAGE_PADDING,
   type ImageItem,
 } from '@/shared/ui';
 import { cn, formatDate, formatDateTime, parseApiDate, startOfDay, toApiDate } from '@/shared/utils';
@@ -285,10 +286,10 @@ export function PatientRecordDetailWebView({
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1280px] gap-5">
+        <View className="w-full gap-3.5">
           <WebPageHeader
             className="mb-1"
             breadcrumbs={[
@@ -853,8 +854,8 @@ export function PatientRecordDetailWebFallback({
 }) {
   return (
     <View className="flex-1 bg-bg">
-      <ScrollView className="flex-1" contentContainerClassName="px-8 py-7 xl:px-10">
-        <View className="mx-auto w-full max-w-[1280px]">
+      <ScrollView className="flex-1" contentContainerClassName={WEB_PAGE_PADDING}>
+        <View className="w-full">
           <WebPageHeader
             breadcrumbs={[
               { label: 'Trang chủ', onPress: onNavigateHome },

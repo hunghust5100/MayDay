@@ -151,9 +151,9 @@ export function DoctorWebShell({ children }: { children: ReactNode }) {
         unreadCount > 0 ? `Thông báo (${unreadCount} chưa đọc)` : 'Thông báo'
       }
       onPress={() => router.navigate('/doctor/notifications')}
-      className="relative h-9 w-9 items-center justify-center rounded-[10px] border border-white/20 bg-white/10 hover:bg-white/20 active:opacity-80"
+      className="relative h-8 w-8 items-center justify-center rounded-[9px] border border-white/20 bg-white/10 hover:bg-white/20 active:opacity-80"
     >
-      <Icon as={Bell} size={18} color="on-primary" />
+      <Icon as={Bell} size={17} color="on-primary" />
       {unreadCount > 0 && (
         <View className="absolute -right-1.5 -top-1.5 h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-primary bg-danger px-1">
           <Text className="font-sans-bold text-[10px] leading-3 text-on-primary">

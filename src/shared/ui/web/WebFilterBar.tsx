@@ -25,7 +25,7 @@ export function WebFilterPill({ label, active = false, count, onPress, className
       accessibilityState={{ selected: active }}
       onPress={onPress}
       className={cn(
-        'h-[36px] flex-row items-center gap-1.5 rounded-full border px-3.5',
+        'h-[32px] flex-row items-center gap-1.5 rounded-full border px-3',
         active
           ? 'border-primary bg-primary'
           : 'border-border bg-surface hover:border-primary/40 hover:bg-bg',
@@ -123,7 +123,7 @@ export function WebFilterBar({
   return (
     <View
       className={cn(
-        'mb-5 flex-row flex-wrap items-center gap-3 rounded-card border border-border bg-surface p-3.5',
+        'mb-3 flex-row flex-wrap items-center gap-2 rounded-card border border-border bg-surface p-2.5',
         className,
       )}
       style={shadowStyle.card}
@@ -131,7 +131,7 @@ export function WebFilterBar({
       {hasSearch && (
         <View
           className={cn(
-            'h-[40px] min-w-[240px] max-w-[380px] flex-1 flex-row items-center gap-2 rounded-[10px] border px-3',
+            'h-[36px] min-w-[200px] max-w-[340px] flex-1 flex-row items-center gap-2 rounded-[9px] border px-2.5',
             focused ? 'border-primary bg-surface' : 'border-border bg-bg',
             searchClassName,
           )}
@@ -168,16 +168,16 @@ export function WebFilterBar({
       )}
 
       {children ? (
-        <View className="flex-row flex-wrap items-center gap-2">{children}</View>
+        <View className="flex-row flex-wrap items-center gap-1.5">{children}</View>
       ) : null}
 
       {(showReset && onReset) || right ? (
-        <View className="ml-auto flex-row flex-wrap items-center gap-2">
+        <View className="ml-auto flex-row flex-wrap items-center gap-1.5">
           {showReset && onReset ? (
             <Pressable
               accessibilityRole="button"
               onPress={onReset}
-              className="h-[36px] flex-row items-center gap-1.5 rounded-[10px] px-2.5 hover:bg-surface-2 active:opacity-75"
+              className="h-[32px] flex-row items-center gap-1.5 rounded-[9px] px-2 hover:bg-surface-2 active:opacity-75"
             >
               <Icon as={RotateCcw} size={14} color="muted" />
               <Text variant="caption" weight="semibold" tone="muted">

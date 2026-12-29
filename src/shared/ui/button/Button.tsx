@@ -25,6 +25,7 @@ const button = tv({
     size: {
       md: { base: 'min-h-[48px] px-4 py-2 roomy:min-h-[52px] roomy:px-5', label: 'text-md' },
       sm: { base: 'min-h-[44px] px-3 py-1.5 roomy:px-4', label: 'text-sm' },
+      xs: { base: 'min-h-[30px] shrink-0 gap-1.5 rounded-[9px] px-2.5 py-1', label: 'text-xs' },
     },
     fullWidth: { true: { base: 'self-stretch' }, false: { base: 'self-start' } },
     disabled: { true: { base: 'opacity-50' } },
@@ -70,7 +71,7 @@ export function Button({
   const isDisabled = Boolean(disabled) || loading;
   const styles = button({ variant, size, fullWidth, disabled: isDisabled });
   const contentColor = CONTENT_COLOR[variant];
-  const iconSize = size === 'sm' ? 16 : 20;
+  const iconSize = size === 'xs' ? 14 : size === 'sm' ? 16 : 20;
   const hasShadow = variant === 'primary' && size === 'md' && !isDisabled;
 
   return (
@@ -86,7 +87,9 @@ export function Button({
       ) : (
         leftIcon && <Icon as={leftIcon} size={iconSize} color={contentColor} />
       )}
-      <Text className={styles.label()}>{title}</Text>
+      <Text className={styles.label()} numberOfLines={size === 'xs' ? 1 : undefined}>
+        {title}
+      </Text>
       {!loading && rightIcon && <Icon as={rightIcon} size={iconSize} color={contentColor} />}
     </Pressable>
   );

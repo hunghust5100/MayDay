@@ -14,6 +14,7 @@ import {
   Text,
   WebPageHeader,
   WebStickyActionBar,
+  WEB_PAGE_PADDING,
 } from '@/shared/ui';
 
 import { createTemplateSchema, updateTemplateSchema } from '../../schemas';
@@ -75,11 +76,11 @@ export function TemplateFormWebView({
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1040px] gap-5">
+        <View className="w-full gap-3.5">
           <WebPageHeader
             breadcrumbs={
               mode === 'edit' && initial
@@ -204,7 +205,6 @@ export function TemplateFormWebView({
 
       <WebStickyActionBar
         mode="static"
-        maxWidth={1040}
         statusText={
           isDirty
             ? 'Có thay đổi chưa lưu'
@@ -248,8 +248,8 @@ export function TemplateFormWebFallback({
 }) {
   return (
     <View className="flex-1 bg-bg">
-      <ScrollView className="flex-1" contentContainerClassName="px-8 py-7 xl:px-10">
-        <View className="mx-auto w-full max-w-[1040px]">
+      <ScrollView className="flex-1" contentContainerClassName={WEB_PAGE_PADDING}>
+        <View className="w-full">
           <WebPageHeader
             breadcrumbs={[
               { label: 'Tổng quan', onPress: onNavigateHome },

@@ -27,6 +27,7 @@ import {
   WebModal,
   WebPageHeader,
   WebStatusPill,
+  WEB_PAGE_PADDING,
   toast,
 } from '@/shared/ui';
 import { cn, formatDateTime } from '@/shared/utils';
@@ -143,7 +144,7 @@ export function TriageWebView({
   const publicTopbar = !isInDesktopShell ? (
     <View
       accessibilityRole="header"
-      className="h-[58px] shrink-0 flex-row items-center justify-between bg-primary px-6"
+      className="h-[50px] shrink-0 flex-row items-center justify-between bg-primary px-4"
       style={shadowStyle.primary}
     >
       <View className="flex-row items-center gap-2.5">
@@ -174,12 +175,12 @@ export function TriageWebView({
 
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         showsVerticalScrollIndicator={false}
       >
         {emergencyViewOpen ? (
           /* Màn 0.3 — Hướng dẫn sơ cứu 2 cột & Khối số khẩn cấp 115 */
-          <View className="mx-auto w-full max-w-[1120px] gap-6">
+          <View className="w-full gap-4">
             {isInDesktopShell ? (
               <WebPageHeader
                 breadcrumbs={[

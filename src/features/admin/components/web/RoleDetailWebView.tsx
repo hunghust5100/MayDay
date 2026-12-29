@@ -34,6 +34,7 @@ import {
   WebFilterPill,
   WebPageHeader,
   WebStickyActionBar,
+  WEB_PAGE_PADDING,
   toast,
 } from '@/shared/ui';
 import { cn, formatDate, removeDiacritics } from '@/shared/utils';
@@ -313,11 +314,11 @@ export function RoleDetailWebView({
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1360px]">
+        <View className="w-full">
           <WebPageHeader
             breadcrumbs={[
               { label: 'Tổng quan', onPress: () => guardAction(onNavigateHome) },
@@ -623,7 +624,6 @@ export function RoleDetailWebView({
       {diff.hasChanges && (
         <WebStickyActionBar
           mode="static"
-          maxWidth={1360}
           statusText={`Thay đổi quyền: +${diff.added} / -${diff.removed}`}
           statusTone="warning"
         >

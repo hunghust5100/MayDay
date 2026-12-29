@@ -14,6 +14,7 @@ import {
   WebFilterPill,
   WebPageHeader,
   WebStatusPill,
+  WEB_PAGE_PADDING,
   type WebTableColumn,
 } from '@/shared/ui';
 import { cn, removeDiacritics } from '@/shared/utils';
@@ -141,19 +142,19 @@ export function RbacWebView({
       {
         key: 'actions',
         header: 'Thao tác',
-        width: 146,
+        width: 136,
         align: 'right',
+        allowOverflow: true,
         render: (item) => (
           <Button
             title="Phân quyền"
             variant="soft"
-            size="sm"
+            size="xs"
             leftIcon={SlidersHorizontal}
             onPress={(e) => {
               e.stopPropagation();
               onOpenRole(item.id);
             }}
-            className="min-h-[32px] px-3"
           />
         ),
       },
@@ -195,7 +196,7 @@ export function RbacWebView({
       {
         key: 'group',
         header: 'Nhóm quyền',
-        width: 155,
+        width: 172,
         render: (item) =>
           item.permission_group ? (
             <WebStatusPill label={item.permission_group} tone="info" />
@@ -206,19 +207,19 @@ export function RbacWebView({
       {
         key: 'actions',
         header: 'Thao tác',
-        width: 96,
+        width: 92,
         align: 'right',
+        allowOverflow: true,
         render: (item) => (
           <Button
             title="Sửa"
             variant="outline"
-            size="sm"
+            size="xs"
             leftIcon={Pencil}
             onPress={(e) => {
               e.stopPropagation();
               onOpenPermission(item.id);
             }}
-            className="min-h-[32px] px-3"
           />
         ),
       },
@@ -238,10 +239,10 @@ export function RbacWebView({
     <View className="flex-1 bg-bg">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-8 py-7 xl:px-10"
+        contentContainerClassName={WEB_PAGE_PADDING}
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[1360px]">
+        <View className="w-full">
           <WebPageHeader
             breadcrumbs={[{ label: 'Tổng quan', onPress: onNavigateHome }, { label: 'Phân quyền' }]}
             title="Phân quyền (RBAC)"
@@ -258,7 +259,7 @@ export function RbacWebView({
           />
 
           {/* Tab ngang chuẩn Desktop */}
-          <View className="mb-5 flex-row items-center gap-6 border-b border-border">
+          <View className="mb-3 flex-row items-center gap-5 border-b border-border">
             {(
               [
                 { key: 'roles', label: 'Vai trò', count: roles.length, icon: ShieldCheck },
@@ -273,7 +274,7 @@ export function RbacWebView({
                   accessibilityState={{ selected: active }}
                   onPress={() => onTabChange(item.key)}
                   className={cn(
-                    '-mb-[1px] flex-row items-center gap-2 border-b-2 px-1 pb-3 pt-1',
+                    '-mb-[1px] flex-row items-center gap-2 border-b-2 px-1 pb-2.5 pt-0.5',
                     active ? 'border-primary' : 'border-transparent hover:border-border',
                   )}
                 >
@@ -294,6 +295,7 @@ export function RbacWebView({
                   <Badge
                     label={String(item.count)}
                     tone={active ? 'primary' : 'neutral'}
+                    dot={false}
                   />
                 </Pressable>
               );
