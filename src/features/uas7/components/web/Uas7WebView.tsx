@@ -185,7 +185,7 @@ export function Uas7WebView({
   error,
   onRetry,
   eligible,
-  medicalRecordId,
+  medicalRecordId: _medicalRecordId,
   canStartCycle,
   creatingCycle,
   onStartCycle,
@@ -437,7 +437,7 @@ export function Uas7WebView({
                                   : `Chấm điểm hôm nay (${weekdayShort(selectedDateKey)})`}
                             </Text>
                             <Text className="text-[15px] text-muted">
-                              Ngày {formatDate(selectedDateKey)} · Bệnh án #{medicalRecordId}
+                              Ngày {formatDate(selectedDateKey)} · Hồ sơ mày đay mạn
                             </Text>
                           </View>
                           {isBackfillYesterday ? (
@@ -673,7 +673,7 @@ export function Uas7WebView({
                               >
                                 <View className="flex-row items-center justify-between gap-2">
                                   <Text weight="semibold" className="text-[15px]">
-                                    Chu kỳ #{cycles.length - index}
+                                    Chu kỳ {cycles.length - index}
                                   </Text>
                                   <WebStatusPill label={meta.label} tone={meta.tone} />
                                 </View>

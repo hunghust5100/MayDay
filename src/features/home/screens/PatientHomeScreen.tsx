@@ -15,7 +15,7 @@ import { View } from 'react-native';
 
 import { useSession } from '@/core/auth';
 import { useExamsList } from '@/features/exams';
-import { useRecords } from '@/features/medical-records';
+import { getPatientRecordDescription, getPatientRecordTitle, useRecords } from '@/features/medical-records';
 import { INTAKE_START, usePatientIntake } from '@/features/patient-intake';
 import { useLayoutMode, useLazyTabEnabled } from '@/shared/hooks';
 import {
@@ -31,7 +31,7 @@ import {
   StatusBadge,
   Text,
 } from '@/shared/ui';
-import { formatDate, formatDateTime, parseApiDate, startOfDay } from '@/shared/utils';
+import { formatDate, parseApiDate, startOfDay } from '@/shared/utils';
 
 import { ActionBanner } from '../components/ActionBanner';
 import { QuickActions } from '../components/QuickActions';
@@ -135,10 +135,12 @@ export function PatientHomeScreen() {
           {hasResumeDraft && draft.lastRoute && (
             <Card padding="lg" className="gap-3 border-primary bg-primary-soft/55">
               <View className="flex-row items-center justify-between gap-2">
-                <Text variant="h3" tone="primary">
+                <Text variant="h3" tone="primary" className="min-w-0 flex-1">
                   Tiếp tục khai báo bệnh án dở
                 </Text>
-                <Badge label="Đã tự lưu" tone="primary" />
+                <View className="shrink-0">
+                  <Badge label="Đã tự lưu" tone="primary" />
+                </View>
               </View>
               <Text variant="caption" tone="muted" className="text-[14px]">
                 Bạn có bản khai báo đang thực hiện chưa gửi. Bấm tiếp tục để điền tiếp từ bước đang dừng.
@@ -163,15 +165,19 @@ export function PatientHomeScreen() {
           {hasAdviceOrFollowUp && latest && (
             <Card padding="lg" className="gap-3 border-primary/40">
               <View className="flex-row items-center justify-between gap-2">
-                <View className="flex-row items-center gap-2">
+                <View className="min-w-0 flex-1 flex-row items-center gap-2">
                   <Icon as={CalendarClock} size={18} color="primary" />
-                  <Text variant="h3">Lịch tái khám &amp; Dặn dò</Text>
+                  <Text variant="h3" className="min-w-0 flex-1">
+                    Lịch tái khám &amp; Dặn dò
+                  </Text>
                 </View>
                 {followUpDays !== null && followUpDays >= 0 && (
-                  <Badge
-                    label={followUpDays === 0 ? 'Hôm nay' : `Còn ${followUpDays} ngày`}
-                    tone={followUpDays <= 3 ? 'warning' : 'primary'}
-                  />
+                  <View className="shrink-0">
+                    <Badge
+                      label={followUpDays === 0 ? 'Hôm nay' : `Còn ${followUpDays} ngày`}
+                      tone={followUpDays <= 3 ? 'warning' : 'primary'}
+                    />
+                  </View>
                 )}
               </View>
               {upcomingExam?.follow_up_date ? (
@@ -235,8 +241,8 @@ export function PatientHomeScreen() {
             <Card padding="none" className="px-3">
               {latest ? (
                 <ListItem
-                  title={`Bệnh án #${latest.medical_record_id}`}
-                  description={formatDateTime(latest.created_at)}
+                  title={getPatientRecordTitle(latest)}
+                  description={getPatientRecordDescription(latest)}
                   trailing={<StatusBadge status={latest.status} />}
                   onPress={() => router.push(`/patient/records/${latest.medical_record_id}`)}
                   chevron={false}

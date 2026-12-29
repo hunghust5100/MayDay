@@ -58,6 +58,9 @@ export function PatientPrescriptionsWebView({
     () => prescriptions.find((rx) => rx.id === selectedRxId) ?? prescriptions[0] ?? null,
     [prescriptions, selectedRxId],
   );
+  const activeRxNumber = activeRx
+    ? prescriptions.findIndex((rx) => rx.id === activeRx.id) + 1
+    : 0;
 
   const stopQuery = useStopInstructions(activeRx?.id ?? null);
   const stopItems = stopQuery.data?.instructions ?? [];
@@ -181,7 +184,7 @@ export function PatientPrescriptionsWebView({
                   <Text variant="h3">Danh sách đơn thuốc ({prescriptions.length})</Text>
                   <Divider />
                   <View className="gap-2">
-                    {prescriptions.map((rx) => {
+                    {prescriptions.map((rx, idx) => {
                       const selected = rx.id === activeRx.id;
                       const hasStop =
                         Boolean(rx.stop_medication_next_time) ||
@@ -207,7 +210,7 @@ export function PatientPrescriptionsWebView({
                                 selected ? 'text-primary-strong' : 'text-text',
                               )}
                             >
-                              Đơn thuốc #{rx.id}
+                              Đơn thuốc {idx + 1}
                             </Text>
                             <WebStatusPill
                               label={`${rx.items.length} thuốc`}
@@ -238,7 +241,9 @@ export function PatientPrescriptionsWebView({
                   <Card padding="lg" className="gap-4">
                     <View className="flex-row flex-wrap items-center justify-between gap-3">
                       <View className="gap-1">
-                        <Text variant="h2">Chi tiết Đơn thuốc #{activeRx.id}</Text>
+                        <Text variant="h2">
+                          {activeRxNumber > 0 ? `Chi tiết Đơn thuốc ${activeRxNumber}` : 'Chi tiết đơn thuốc'}
+                        </Text>
                         <Text className="text-[15px] text-muted">
                           Ngày kê: {formatDateTime(activeRx.created_at)}
                           {activeRx.doctor_name ? ` · BS. ${activeRx.doctor_name}` : ''}

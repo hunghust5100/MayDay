@@ -21,7 +21,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { getErrorMessage } from '@/core/api';
 import type { SessionUser } from '@/core/auth';
 import type { ExamItem } from '@/features/exams';
-import type { MedicalRecord } from '@/features/medical-records';
+import { getPatientRecordTitle, type MedicalRecord } from '@/features/medical-records';
 import { useNotifications } from '@/features/notifications';
 import { usePrescriptions, useStopInstructions } from '@/features/prescriptions';
 import { useAas7History, useUas7Eligibility, useUas7History } from '@/features/uas7';
@@ -242,16 +242,16 @@ export function PatientHomeWebView({
       {
         key: 'record',
         header: 'Bệnh án',
-        width: 145,
+        width: 175,
         render: (item) => (
           <View className="gap-1">
-            <Text className="font-sans-bold text-[14.5px] text-primary-strong">
-              #{item.medical_record_id}
+            <Text className="font-sans-semibold text-[14.5px] text-text" numberOfLines={1}>
+              {getPatientRecordTitle(item)}
             </Text>
             {item.record_type === 'CAP' ? (
-              <WebStatusPill label="Mày đay cấp" tone="warning" size="sm" />
+              <WebStatusPill label="Cấp tính" tone="warning" size="sm" />
             ) : item.record_type === 'MAN' ? (
-              <WebStatusPill label="Mày đay mạn" tone="info" size="sm" />
+              <WebStatusPill label="Mạn tính" tone="info" size="sm" />
             ) : (
               <WebStatusPill label="Chưa phân loại" tone="neutral" size="sm" />
             )}

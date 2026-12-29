@@ -9,4 +9,5 @@ export { RecordList } from './components/RecordList';
 export { RecordSelector } from './components/RecordSelector';
 export { recordsApi } from './api/records-api';
 export { useRecord, useRecordDetail, useRecords, useRecordsPage } from './hooks/useRecords';
+export { getPatientRecordDescription, getPatientRecordTitle } from './utils/patient-labels';
 export type { MedicalRecord, RecordAnswer, RecordFilters, RecordType } from './types';

@@ -232,7 +232,7 @@ export function PatientRecordCreateWebView({
                         <QuestionImageField
                           question={question}
                           answer={values[question.question_id]}
-                          images={images[question.question_id]}
+                          images={images[question.question_id] ?? []}
                           onChange={(next) => onChangeImages(question.question_id, next)}
                           editable={canEdit && !createdId}
                           context={{ question_id: question.question_id }}

@@ -165,6 +165,8 @@ export function Screen({
             contentContainerClassName={cn('grow pb-4 roomy:pb-6', padX, contentWidth, contentClassName)}
             contentContainerStyle={tabBarPadding > 0 ? { paddingBottom: tabBarPadding + 16 } : undefined}
             keyboardShouldPersistTaps="handled"
+            directionalLockEnabled
+            nestedScrollEnabled
             showsVerticalScrollIndicator={false}
             scrollEventThrottle={16}
             onScroll={handleScroll}

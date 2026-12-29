@@ -132,7 +132,7 @@ export function ResetPasswordScreen() {
               ref={newPasswordRef}
               label="Mật khẩu mới"
               leftIcon={Lock}
-              placeholder="Tối thiểu 6 ký tự"
+              placeholder="Tối thiểu 8 ký tự"
               autoComplete="new-password"
               returnKeyType="next"
               submitBehavior="submit"

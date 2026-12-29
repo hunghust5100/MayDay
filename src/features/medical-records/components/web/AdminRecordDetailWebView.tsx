@@ -260,10 +260,10 @@ export function AdminRecordDetailWebView({
     if (!template) return undefined;
     const key = removeDiacritics(templateSearch.trim());
     if (!key) return template;
-    const sections = template.sections
+    const sections = (template.sections ?? [])
       .map((sec) => {
         if (removeDiacritics(sec.title).includes(key)) return sec;
-        const matchedQuestions = sec.questions.filter((q) =>
+        const matchedQuestions = (sec.questions ?? []).filter((q) =>
           removeDiacritics(`${q.question_text} ${q.question_id}`).includes(key),
         );
         return matchedQuestions.length > 0 ? { ...sec, questions: matchedQuestions } : null;
@@ -402,7 +402,7 @@ export function AdminRecordDetailWebView({
                                 <QuestionImageField
                                   question={question}
                                   answer={values[question.question_id]}
-                                  images={images[question.question_id]}
+                                  images={images[question.question_id] ?? []}
                                   onChange={(next) => onChangeImage(question.question_id, next)}
                                   editable={editable && canEdit}
                                   context={{

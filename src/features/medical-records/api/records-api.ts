@@ -143,8 +143,10 @@ export const recordsApi = {
     created_at: record.created_at,
   }),
 
-  answers: (id: number, signal?: AbortSignal) =>
-    api.get<RecordAnswer[]>(`/medical_records/${id}/answers`, { signal }),
+  answers: async (id: number, signal?: AbortSignal) => {
+    const rows = await api.get<RecordAnswer[]>(`/medical_records/${id}/answers`, { signal });
+    return Array.isArray(rows) ? rows : [];
+  },
 
   saveAnswers: (id: number, answers: AnswerInput[]) =>
     api.put<{ count: number }>(`/medical_records/${id}/answers`, { answers }),

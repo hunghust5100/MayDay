@@ -189,7 +189,9 @@ export function MedicalRecordCreateScreen() {
     } catch (error) {
       if (id) {
         toast.error(
-          `Bệnh án #${id} đã tạo; chưa hoàn tất ảnh: ${getErrorMessage(error)}. Bấm tiếp tục để thử lại, không tạo thêm bệnh án.`,
+          patient
+            ? `Hồ sơ bệnh án đã được tạo; chưa hoàn tất ảnh: ${getErrorMessage(error)}. Bấm tiếp tục để thử lại, không tạo thêm hồ sơ.`
+            : `Bệnh án #${id} đã tạo; chưa hoàn tất ảnh: ${getErrorMessage(error)}. Bấm tiếp tục để thử lại, không tạo thêm bệnh án.`,
         );
       } else {
         toast.error(
@@ -461,7 +463,7 @@ export function MedicalRecordCreateScreen() {
                     <QuestionImageField
                       question={question}
                       answer={values[question.question_id]}
-                      images={images[question.question_id]}
+                      images={images[question.question_id] ?? []}
                       onChange={(next) => setImages((prev) => ({ ...prev, [question.question_id]: next }))}
                       editable={canEdit && !createdId}
                       context={{ question_id: question.question_id }}

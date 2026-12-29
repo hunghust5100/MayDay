@@ -60,15 +60,17 @@ export const mediaApi = {
 
   answerImages: async (answerId: number, signal?: AbortSignal) => {
     const rows = await api.get<AnswerImage[]>(`/answer-images/${answerId}`, { signal });
-    return (Array.isArray(rows) ? rows : []).map((row) => ({
-      ...row,
-      id: String(row.id),
-      attachment: {
-        ...row.attachment,
-        attachment_id: String(row.attachment.attachment_id),
-        file_url: resolveMediaUrl(row.attachment.file_url) ?? row.attachment.file_url,
-      },
-    }));
+    return (Array.isArray(rows) ? rows : [])
+      .filter((row) => Boolean(row && row.attachment))
+      .map((row) => ({
+        ...row,
+        id: String(row.id),
+        attachment: {
+          ...row.attachment,
+          attachment_id: String(row.attachment.attachment_id),
+          file_url: resolveMediaUrl(row.attachment.file_url) ?? row.attachment.file_url,
+        },
+      }));
   },
 
   attach: (body: { answer_id: string | number; attachment_id: string | number; option_value?: string | null }) =>

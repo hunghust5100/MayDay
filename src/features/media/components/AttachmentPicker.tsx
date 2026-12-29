@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { isPatientUser, useSession } from '@/core/auth';
@@ -22,20 +22,21 @@ import type { UploadContext } from '../types';
 import { MediaUploadPanel } from './MediaUploadPanel';
 
 export function AttachmentPicker({
-  value,
+  value = [],
   onChange,
   label = 'Ảnh đính kèm',
   disabled = false,
   context,
   max = 10,
 }: {
-  value: ImageSelection[];
+  value?: ImageSelection[];
   onChange: (value: ImageSelection[]) => void;
   label?: string;
   disabled?: boolean;
   context?: UploadContext;
   max?: number;
 }) {
+  const safeValue = useMemo(() => (Array.isArray(value) ? value : []), [value]);
   const { user } = useSession();
   const isPatient = isPatientUser(user);
   const [open, setOpen] = useState(false);
@@ -46,10 +47,10 @@ export function AttachmentPicker({
     context?.medical_record_id,
   );
   const [viewer, setViewer] = useState<number | null>(null);
-  const latest = useRef(value);
+  const latest = useRef(safeValue);
   useEffect(() => {
-    latest.current = value;
-  }, [value]);
+    latest.current = safeValue;
+  }, [safeValue]);
   const add = (image: ImageSelection) => {
     const next = [...latest.current.filter((v) => v.attachment_id !== image.attachment_id), image].slice(
       0,
@@ -58,12 +59,12 @@ export function AttachmentPicker({
     latest.current = next;
     onChange(next);
   };
-  const remaining = Math.max(0, max - value.length);
+  const remaining = Math.max(0, max - safeValue.length);
   const term = removeDiacritics(search.trim());
   const items = (library.data ?? []).filter(
     (a) =>
       a.file_type?.startsWith('image/') &&
-      !value.some((image) => image.attachment_id === a.id) &&
+      !safeValue.some((image) => image.attachment_id === a.id) &&
       (!term ||
         removeDiacritics([a.file_name, a.category, a.description].filter(Boolean).join(' ')).includes(
           term,
@@ -87,7 +88,7 @@ export function AttachmentPicker({
 
   const doneButton = (
     <Button
-      title={`Xong (${value.length}/${max})`}
+      title={`Xong (${safeValue.length}/${max})`}
       disabled={uploading}
       fullWidth
       onPress={() => setOpen(false)}
@@ -97,25 +98,27 @@ export function AttachmentPicker({
   return (
     <View className="gap-2">
       <Text weight="semibold">{label}</Text>
-      {!!value.length && (
+      {!!safeValue.length && (
         <ImageThumbnailGrid
-          images={value.map((a) => ({ uri: a.file_url, key: a.attachment_id }))}
+          images={safeValue.map((a) => ({ uri: a.file_url, key: a.attachment_id }))}
           onPress={setViewer}
-          onRemove={disabled ? undefined : (index) => onChange(value.filter((_, i) => i !== index))}
+          onRemove={
+            disabled ? undefined : (index) => onChange(safeValue.filter((_, i) => i !== index))
+          }
         />
       )}
-      {!value.length && disabled && <Text tone="muted">Chưa có ảnh.</Text>}
+      {!safeValue.length && disabled && <Text tone="muted">Chưa có ảnh.</Text>}
       {!disabled && (
         <Button
           title={
-            value.length
-              ? `Chọn ảnh (${value.length}/${max})`
+            safeValue.length
+              ? `Chọn ảnh (${safeValue.length}/${max})`
               : isPatient
                 ? 'Chụp hoặc chọn ảnh'
                 : 'Chọn hoặc tải ảnh'
           }
           variant="soft"
-          disabled={value.length >= max}
+          disabled={safeValue.length >= max}
           onPress={() => {
             setSearch('');
             setOpen(true);
@@ -124,7 +127,7 @@ export function AttachmentPicker({
       )}
       <ImageViewer
         visible={viewer !== null}
-        images={value.map((a) => a.file_url)}
+        images={safeValue.map((a) => a.file_url)}
         initialIndex={viewer ?? 0}
         onClose={() => setViewer(null)}
       />

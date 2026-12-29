@@ -10,7 +10,8 @@ export function visibleRecordImages(
   values: FormValues,
   images: ImageSelections,
 ): ImageSelections {
-  const questions = template.sections.flatMap((s) => s.questions);
+  const sections = Array.isArray(template?.sections) ? template.sections : [];
+  const questions = sections.flatMap((s) => (Array.isArray(s.questions) ? s.questions : []));
   return Object.fromEntries(
     questions.map((q) => {
       const selected = values[q.question_id];
@@ -38,10 +39,11 @@ export async function saveRecordImages(
   current: ImageSelections = {},
 ) {
   const desired = visibleRecordImages(template, values, images);
+  const sections = Array.isArray(template?.sections) ? template.sections : [];
   const editable = new Set(
-    template.sections
+    sections
       .filter((s) => canFill(s.filled_by, actor))
-      .flatMap((s) => s.questions.map((q) => q.question_id)),
+      .flatMap((s) => (Array.isArray(s.questions) ? s.questions : []).map((q) => q.question_id)),
   );
   const changed = [...editable].filter(
     (questionId) => !sameImageSet(desired[questionId], current[questionId]),

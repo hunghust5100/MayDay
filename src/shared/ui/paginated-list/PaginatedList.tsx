@@ -115,6 +115,8 @@ export function PaginatedList<T>({
         contentContainerStyle,
       ]}
       showsVerticalScrollIndicator={false}
+      directionalLockEnabled
+      nestedScrollEnabled
       keyboardShouldPersistTaps="handled"
       scrollEventThrottle={16}
       onScroll={handleScroll}

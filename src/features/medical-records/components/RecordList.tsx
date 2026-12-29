@@ -20,6 +20,7 @@ import {
 import { formatDateTime } from '@/shared/utils';
 
 import { useRecords } from '../hooks/useRecords';
+import { getPatientRecordDescription, getPatientRecordTitle } from '../utils/patient-labels';
 
 const recordTypeLabel = (type?: string) =>
   type === 'CAP' ? 'Mày đay cấp' : type === 'MAN' ? 'Mày đay mạn' : undefined;
@@ -130,22 +131,26 @@ export function RecordList({
           <Card padding="none" className="px-3">
             <ListItem
               title={
-                group === 'patient' || patientId != null
-                  ? `Bệnh án #${item.medical_record_id}`
-                  : (item.patient_name ?? `Bệnh nhân #${item.patient_id}`)
+                group === 'patient'
+                  ? getPatientRecordTitle(item)
+                  : patientId != null
+                    ? `Bệnh án #${item.medical_record_id}`
+                    : (item.patient_name ?? `Bệnh nhân #${item.patient_id}`)
               }
               description={
-                group === 'patient' || patientId != null
-                  ? [recordTypeLabel(item.record_type), item.created_at ? formatDateTime(item.created_at) : null]
-                      .filter(Boolean)
-                      .join(' · ') || 'Hồ sơ bệnh án'
-                  : [
-                      `Bệnh án #${item.medical_record_id}`,
-                      recordTypeLabel(item.record_type),
-                      item.created_at ? formatDateTime(item.created_at) : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')
+                group === 'patient'
+                  ? getPatientRecordDescription(item)
+                  : patientId != null
+                    ? [recordTypeLabel(item.record_type), item.created_at ? formatDateTime(item.created_at) : null]
+                        .filter(Boolean)
+                        .join(' · ') || 'Hồ sơ bệnh án'
+                    : [
+                        `Bệnh án #${item.medical_record_id}`,
+                        recordTypeLabel(item.record_type),
+                        item.created_at ? formatDateTime(item.created_at) : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')
               }
               trailing={<StatusBadge status={item.status} />}
               onPress={() => router.push(`/${group}/records/${item.medical_record_id}`)}

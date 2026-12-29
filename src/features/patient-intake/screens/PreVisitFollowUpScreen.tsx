@@ -463,7 +463,7 @@ export function PreVisitFollowUpScreen() {
         ) : eligibleInfo ? (
           <Card padding="md" className="gap-1 border-primary/35 bg-primary-soft/45">
             <Text variant="caption" weight="semibold" tone="primary">
-              Áp dụng cho Lần khám #{eligibleInfo.visitNumber}
+              Áp dụng cho Lần khám {eligibleInfo.visitNumber}
               {eligibleInfo.followUpDate ? ` · Hẹn tái khám ${formatDate(eligibleInfo.followUpDate)}` : ''}
             </Text>
           </Card>

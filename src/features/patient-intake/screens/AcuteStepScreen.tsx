@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { AlertTriangle, PhoneCall } from 'lucide-react-native';
@@ -21,7 +22,7 @@ import {
 } from '@/shared/ui';
 import { cn } from '@/shared/utils';
 
-import { submitAcuteIntake } from '../api/submitIntake';
+import { IntakeRecordConflictError, submitAcuteIntake } from '../api/submitIntake';
 import { SelectableOptionCard } from '../components/SelectableOptionCard';
 import { StepProgressHeader } from '../components/StepProgressHeader';
 import { ThreeLevelComparePicker } from '../components/ThreeLevelComparePicker';
@@ -202,6 +203,7 @@ function OrganThreeTierSection({
 /** Màn khai báo chi tiết từng phần A.1 – A.9 (Nhánh A) — tải động 100% câu hỏi & lựa chọn từ `CAP_TU_KHAI`. */
 export function AcuteStepScreen() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { isDesktopWeb } = useLayoutMode();
   const { step } = useLocalSearchParams<{ step: string }>();
   const auth = useSession();
@@ -344,6 +346,11 @@ export function AcuteStepScreen() {
     [tpl],
   );
 
+  const goToPatientHome = () => {
+    if (router.canDismiss()) router.dismissAll();
+    router.replace('/patient');
+  };
+
   const markCompletedAndNext = async () => {
     const nextDone = Array.from(new Set([...draft.acute.completedSteps, current.id]));
     patchAcute((prev) => ({ ...prev, completedSteps: nextDone }));
@@ -359,19 +366,41 @@ export function AcuteStepScreen() {
     if (!patientId || submitting) return;
     setSubmitting(true);
     try {
-      const { recordId, missing } = await submitAcuteIntake(patientId, {
+      const { recordId, updatedExisting, missing } = await submitAcuteIntake(patientId, {
         ...draft,
         acute: { ...draft.acute, completedSteps: nextDone },
       });
       setCreatedRecordId(recordId);
       await resetDraft();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['medical-records'] }),
+        queryClient.invalidateQueries({ queryKey: ['uas7'] }),
+      ]);
       if (missing.length) {
-        toast.error(`Đã tạo bệnh án #${recordId}. Chưa lưu được ${missing.join(', ')}.`);
+        toast.error(
+          updatedExisting
+            ? `Đã cập nhật hồ sơ mày đay cấp. Chưa lưu được ${missing.join(', ')}.`
+            : `Đã lưu hồ sơ mày đay cấp. Chưa lưu được ${missing.join(', ')}.`,
+        );
       } else {
-        toast.success('Đã hoàn tất & lưu bệnh án mày đay cấp.');
+        toast.success(
+          updatedExisting
+            ? 'Đã cập nhật hồ sơ bệnh án mày đay cấp.'
+            : 'Đã hoàn tất & lưu hồ sơ bệnh án mày đay cấp.',
+        );
       }
-      router.replace(`/patient/records/${recordId}`);
+      goToPatientHome();
     } catch (error) {
+      if (error instanceof IntakeRecordConflictError) {
+        await resetDraft();
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['medical-records'] }),
+          queryClient.invalidateQueries({ queryKey: ['uas7'] }),
+        ]);
+        toast.info(error.message);
+        goToPatientHome();
+        return;
+      }
       toast.error(`Chưa lưu được bệnh án: ${getErrorMessage(error)}`);
     } finally {
       setSubmitting(false);

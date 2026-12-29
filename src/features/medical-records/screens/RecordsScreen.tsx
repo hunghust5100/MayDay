@@ -62,7 +62,7 @@ export function RecordsScreen() {
   return (
     <Screen scroll={false} header={<ScreenTitle title="Bệnh án" />}>
       <RecordList
-        patientId={group === 'patient' ? user.user_id : undefined}
+        patientId={group === 'patient' ? (user.person_id ?? user.user_id) : undefined}
         group={group === 'patient' ? 'patient' : 'doctor'}
         enabled={lazyEnabled}
         toolbarAction={

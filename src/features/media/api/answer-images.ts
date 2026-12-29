@@ -2,7 +2,8 @@ import type { ImageSelections } from '@/shared/types/clinical-form';
 import { mediaApi } from './media-api';
 
 /** Reconcile mappings, never delete the original media file. Retry is safe after partial success. */
-export async function syncAnswerImages(answerId: number, desired: ImageSelections[string]) {
+export async function syncAnswerImages(answerId: number, desired: ImageSelections[string] = []) {
+  const safeDesired = Array.isArray(desired) ? desired : [];
   const existing = await mediaApi.answerImages(answerId);
   const same = (
     attachmentId: string,
@@ -12,12 +13,12 @@ export async function syncAnswerImages(answerId: number, desired: ImageSelection
   ) => attachmentId === otherId && (option || null) === (otherOption || null);
   for (const link of existing)
     if (
-      !desired.some((d) =>
+      !safeDesired.some((d) =>
         same(d.attachment_id, d.option_value, link.attachment.attachment_id, link.option_value),
       )
     )
       await mediaApi.detach(link.id);
-  for (const item of desired)
+  for (const item of safeDesired)
     if (
       !existing.some((link) =>
         same(item.attachment_id, item.option_value, link.attachment.attachment_id, link.option_value),

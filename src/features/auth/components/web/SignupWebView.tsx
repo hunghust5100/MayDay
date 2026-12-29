@@ -168,7 +168,7 @@ export function SignupWebView({
                     label="Mật khẩu"
                     required
                     leftIcon={Lock}
-                    placeholder="Tối thiểu 6 ký tự"
+                    placeholder="Tối thiểu 8 ký tự"
                     autoComplete="new-password"
                     returnKeyType="next"
                     submitBehavior="submit"

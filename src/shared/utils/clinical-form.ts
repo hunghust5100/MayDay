@@ -157,9 +157,10 @@ export function validateForm(
   options: { images?: ImageSelections; deferImageRequirements?: boolean } = {},
 ): Record<string, string> {
   const errors: Record<string, string> = {};
-  const questions = template.sections.flatMap((s) => s.questions);
-  for (const section of template.sections)
-    for (const q of section.questions) {
+  const sections = Array.isArray(template?.sections) ? template.sections : [];
+  const questions = sections.flatMap((s) => (Array.isArray(s.questions) ? s.questions : []));
+  for (const section of sections)
+    for (const q of Array.isArray(section.questions) ? section.questions : []) {
       if (!canFill(section.filled_by, actor) || !questionVisible(q, values, questions)) continue;
       const value = values[q.question_id];
       const attached = options.images?.[q.question_id] ?? [];
@@ -224,10 +225,11 @@ export function serializeAnswers(
   actor: FormActor,
   images?: ImageSelections,
 ): AnswerInput[] {
-  const questions = template.sections.flatMap((s) => s.questions);
-  return template.sections.flatMap((section) =>
+  const sections = Array.isArray(template?.sections) ? template.sections : [];
+  const questions = sections.flatMap((s) => (Array.isArray(s.questions) ? s.questions : []));
+  return sections.flatMap((section) =>
     canFill(section.filled_by, actor)
-      ? section.questions.flatMap((q): AnswerInput[] => {
+      ? (Array.isArray(section.questions) ? section.questions : []).flatMap((q): AnswerInput[] => {
           const value = values[q.question_id];
           // Image mappings need the answer row ID, obtained after saving this placeholder.
           if (q.type_question === 'image_upload' && images !== undefined)
@@ -268,4 +270,127 @@ export function serializeAnswers(
         })
       : [],
   );
+}
+
+export type RawRecordAnswer = {
+  question_id: string;
+  question_option_id?: number | string | null;
+  answer_text?: string | null;
+  answer_value?: unknown;
+};
+
+/** Kiểm tra câu hỏi có khả năng đính kèm ảnh (image_upload, allow_image, hoặc option trigger_image_upload). */
+export function questionSupportsImages(q: FormQuestion): boolean {
+  return (
+    q.type_question === 'image_upload' ||
+    isRequired(q.allow_image) ||
+    (q.options ?? []).some((o) => isRequired(o.trigger_image_upload))
+  );
+}
+
+/** Chỉ giữ các câu trả lời thuộc câu hỏi hỗ trợ ảnh khi có template, tránh bão N+1 request. */
+export function filterImageCapableAnswers<T extends { id: number; question_id: string }>(
+  answers: readonly T[] | null | undefined,
+  template?: ClinicalTemplate | null,
+): T[] {
+  const safeAnswers = Array.isArray(answers) ? answers : [];
+  if (!template) return safeAnswers;
+  const imageQuestionIds = new Set(
+    (Array.isArray(template.sections) ? template.sections : [])
+      .flatMap((s) => (Array.isArray(s.questions) ? s.questions : []))
+      .filter(questionSupportsImages)
+      .map((q) => q.question_id),
+  );
+  return safeAnswers.filter((a) => imageQuestionIds.has(a.question_id));
+}
+
+function unwrapAnswerValue(raw: unknown): unknown {
+  const parsed = parseJsonIfString(raw);
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+    if ('value' in parsed) {
+      return (parsed as { value?: unknown }).value;
+    }
+    return null;
+  }
+  return parsed;
+}
+
+/**
+ * Chuyển danh sách câu trả lời BE (`AnswerResponse[]`) sang `FormValues`:
+ * giải nén `{ value: ... }`, fallback `question_option_id` cho radio, chuẩn hóa số & mảng checkbox.
+ */
+export function parseRecordAnswersToFormValues(
+  answers: readonly RawRecordAnswer[] | null | undefined,
+  template: ClinicalTemplate | null | undefined,
+): FormValues {
+  const values: FormValues = {};
+  if (!template || !Array.isArray(answers)) return values;
+
+  const allQuestions = (Array.isArray(template.sections) ? template.sections : []).flatMap((s) =>
+    Array.isArray(s.questions) ? s.questions : [],
+  );
+  const questionById = new Map(allQuestions.map((q) => [q.question_id, q]));
+
+  for (const answer of answers) {
+    if (!answer?.question_id) continue;
+    const q = questionById.get(answer.question_id);
+    if (!q) continue;
+
+    const unwrapped = unwrapAnswerValue(answer.answer_value);
+    const textVal =
+      typeof answer.answer_text === 'string' && answer.answer_text.length > 0
+        ? answer.answer_text
+        : null;
+
+    if (q.type_question === 'checkbox') {
+      if (Array.isArray(unwrapped)) {
+        values[q.question_id] = unwrapped.filter((v) => v != null && v !== '').map(String);
+      } else if (typeof unwrapped === 'string' && unwrapped.trim()) {
+        values[q.question_id] = [unwrapped.trim()];
+      } else if (textVal) {
+        values[q.question_id] = [textVal];
+      } else {
+        values[q.question_id] = null;
+      }
+      continue;
+    }
+
+    if (q.type_question === 'radio') {
+      if (unwrapped != null && unwrapped !== '' && !Array.isArray(unwrapped)) {
+        values[q.question_id] = String(unwrapped);
+      } else if (answer.question_option_id != null) {
+        const matched = (q.options ?? []).find(
+          (o) => String(o.id) === String(answer.question_option_id),
+        );
+        values[q.question_id] = matched ? matched.option_value : textVal;
+      } else {
+        values[q.question_id] = textVal;
+      }
+      continue;
+    }
+
+    if (q.type_question === 'number') {
+      const candidate = unwrapped ?? textVal;
+      if (candidate == null || candidate === '' || Array.isArray(candidate)) {
+        values[q.question_id] = null;
+      } else {
+        const num =
+          typeof candidate === 'number' ? candidate : Number(String(candidate).replace(',', '.'));
+        values[q.question_id] = Number.isFinite(num) ? num : null;
+      }
+      continue;
+    }
+
+    if (textVal !== null) {
+      values[q.question_id] = textVal;
+    } else if (Array.isArray(unwrapped)) {
+      values[q.question_id] = unwrapped.filter((v) => v != null && v !== '').map(String);
+    } else if (unwrapped != null && unwrapped !== '') {
+      values[q.question_id] = typeof unwrapped === 'number' ? unwrapped : String(unwrapped);
+    } else {
+      values[q.question_id] = null;
+    }
+  }
+
+  return values;
 }

@@ -143,7 +143,7 @@ export function UserCreateWebView({
                       label="Mật khẩu khởi tạo"
                       required
                       leftIcon={Lock}
-                      placeholder="Tối thiểu 6 ký tự"
+                      placeholder="Tối thiểu 8 ký tự"
                       {...field}
                     />
                   )}

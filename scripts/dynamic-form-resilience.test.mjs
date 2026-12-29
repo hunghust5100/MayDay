@@ -13,6 +13,11 @@ import {
   questionTree,
 } from '../src/features/dynamic-form/utils/tree.ts';
 import { cleanQuestionDescription } from '../src/features/triage/utils/description.ts';
+import {
+  filterImageCapableAnswers,
+  parseRecordAnswersToFormValues,
+  questionVisible,
+} from '../src/shared/utils/clinical-form.ts';
 import { clearAllToasts, getToasts, toast } from '../src/shared/ui/toast/toast-store.ts';
 
 registerHooks({
@@ -233,4 +238,86 @@ test('toast store deduplicates rapid identical error toasts without remounting',
   assert.notEqual(id3, id1);
   assert.equal(getToasts().length, 1);
   clearAllToasts();
+});
+
+test('parseRecordAnswersToFormValues unwraps { value } objects, JSON strings, option IDs, and preserves branching', () => {
+  const template = {
+    code_template: 'MAN_TU_KHAI',
+    name: 'Mạn tự khai',
+    sections: [
+      {
+        section_id: '1',
+        title: 'B.2',
+        questions: [
+          {
+            question_id: 'Q_RADIO',
+            question_text: 'Biểu hiện',
+            type_question: 'radio',
+            options: [
+              { id: 10, option_text: 'Sẩn phù', option_value: 'san_phu' },
+              { id: 11, option_text: 'Cả hai', option_value: 'ca_hai' },
+            ],
+          },
+          {
+            question_id: 'Q_RADIO_OPT_ONLY',
+            question_text: 'Chọn qua option_id',
+            type_question: 'radio',
+            options: [{ id: 20, option_text: 'Có', option_value: 'co' }],
+          },
+          {
+            question_id: 'Q_CHECKBOX',
+            question_text: 'Hoàn cảnh',
+            type_question: 'checkbox',
+            parent_question_id: 'Q_RADIO',
+            show_if_answer: { in: ['san_phu', 'ca_hai'] },
+            options: [
+              { id: 30, option_text: 'Ngẫu nhiên', option_value: 'ngau_nhien' },
+              { id: 31, option_text: 'Lạnh', option_value: 'lanh', trigger_image_upload: 1 },
+            ],
+          },
+          {
+            question_id: 'Q_NUM',
+            question_text: 'Số tuần',
+            type_question: 'number',
+          },
+          {
+            question_id: 'Q_TEXT',
+            question_text: 'Ghi chú',
+            type_question: 'text',
+          },
+          {
+            question_id: 'Q_IMG',
+            question_text: 'Ảnh tổn thương',
+            type_question: 'image_upload',
+            allow_image: 1,
+          },
+        ],
+      },
+    ],
+  };
+
+  const answers = [
+    { id: 1, question_id: 'Q_RADIO', question_option_id: 11, answer_value: { value: 'ca_hai' }, answer_text: null },
+    { id: 2, question_id: 'Q_RADIO_OPT_ONLY', question_option_id: 20, answer_value: null, answer_text: null },
+    { id: 3, question_id: 'Q_CHECKBOX', question_option_id: null, answer_value: '{"value":["ngau_nhien","lanh"]}', answer_text: null },
+    { id: 4, question_id: 'Q_NUM', question_option_id: null, answer_value: { value: '12' }, answer_text: null },
+    { id: 5, question_id: 'Q_TEXT', question_option_id: null, answer_value: null, answer_text: 'Đỏ rát về tối' },
+    { id: 6, question_id: 'Q_IMG', question_option_id: null, answer_value: null, answer_text: null },
+  ];
+
+  const values = parseRecordAnswersToFormValues(answers, template);
+  assert.equal(values.Q_RADIO, 'ca_hai');
+  assert.equal(values.Q_RADIO_OPT_ONLY, 'co');
+  assert.deepEqual(values.Q_CHECKBOX, ['ngau_nhien', 'lanh']);
+  assert.equal(values.Q_NUM, 12);
+  assert.equal(values.Q_TEXT, 'Đỏ rát về tối');
+
+  const allQ = template.sections[0].questions;
+  assert.equal(questionVisible(allQ[2], values, allQ), true);
+
+  const imageCandidates = filterImageCapableAnswers(answers, template);
+  assert.deepEqual(
+    imageCandidates.map((a) => a.question_id),
+    ['Q_CHECKBOX', 'Q_IMG'],
+  );
 });

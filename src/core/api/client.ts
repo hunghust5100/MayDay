@@ -168,7 +168,15 @@ const FIELD_REASON_MESSAGES: Record<string, string> = {
   too_long: 'Giá trị quá dài.',
 };
 
-function extractFieldErrors(data: unknown): Record<string, string> | undefined {
+const PASSWORD_FIELD_NAMES = new Set([
+  'password',
+  'newPassword',
+  'new_password',
+  'confirmPassword',
+  'confirm_password',
+]);
+
+export function extractFieldErrors(data: unknown): Record<string, string> | undefined {
   if (!data || typeof data !== 'object') return undefined;
   const record = data as { errors?: unknown; field_errors?: unknown };
   const rawErrors = Array.isArray(record.field_errors)
@@ -182,8 +190,16 @@ function extractFieldErrors(data: unknown): Record<string, string> | undefined {
     if (!item || typeof item !== 'object') continue;
     const { field, reason } = item as { field?: unknown; reason?: unknown };
     if (typeof field === 'string' && field.trim() && typeof reason === 'string' && reason.trim()) {
+      const cleanField = field.trim();
       const cleanReason = reason.trim();
-      out[field.trim()] = FIELD_REASON_MESSAGES[cleanReason] ?? cleanReason;
+      if (
+        PASSWORD_FIELD_NAMES.has(cleanField) &&
+        (cleanReason === 'too_long' || cleanReason === 'too_short')
+      ) {
+        out[cleanField] = 'Mật khẩu phải từ 8 đến 72 ký tự.';
+      } else {
+        out[cleanField] = FIELD_REASON_MESSAGES[cleanReason] ?? cleanReason;
+      }
     }
   }
   return Object.keys(out).length ? out : undefined;
@@ -245,7 +261,7 @@ async function request<T>(
     if (!onlineManager.isOnline()) markOnline();
   } catch (cause) {
     if (signal?.aborted) throw cause; // bị hủy chủ động → để react-query xử lý
-    if (__DEV__ && cause) {
+    if (typeof __DEV__ !== 'undefined' && __DEV__ && cause) {
       console.warn('[api] fetch failed:', method, path, cause);
     }
     throw new ApiError(timedOut ? 'TIMEOUT' : 'NETWORK');

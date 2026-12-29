@@ -43,6 +43,7 @@ export function PrescriptionsScreen() {
   }>();
   const auth = useSession();
   const user = auth.status === 'signedIn' ? auth.user : null;
+  const isPatient = isPatientUser(user);
   const prescribingRole = user ? canEditClinicalRecord(user.role_id, user.role_name) : false;
 
   const [recordId, setRecordId] = useState<number | null>(() => parseRecordId(paramRecordId));
@@ -158,9 +159,13 @@ export function PrescriptionsScreen() {
                   <View key={rx.id} className="gap-2">
                     {rxIndex > 0 ? <Divider className="mb-1.5" /> : null}
                     <View className="flex-row items-center justify-between gap-2">
-                      <Badge label={`Đơn #${rx.id}`} tone="primary" dot={false} />
+                      <Badge
+                        label={isPatient ? `Đơn thuốc ${rxIndex + 1}` : `Đơn #${rx.id}`}
+                        tone="primary"
+                        dot={false}
+                      />
                       <Text variant="caption" tone="muted">
-                        {rx.exam_id ? `Lần khám #${rx.exam_id} · ` : ''}
+                        {!isPatient && rx.exam_id ? `Lần khám #${rx.exam_id} · ` : ''}
                         {formatDateTime(rx.created_at)}
                       </Text>
                     </View>

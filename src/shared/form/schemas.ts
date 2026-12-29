@@ -4,7 +4,7 @@ import { isValidPhone } from '@/shared/utils';
 
 /**
  * Bộ quy tắc kiểm tra dùng chung, thông báo tiếng Việt, khớp ràng buộc của API
- * (SĐT VN 2004, mật khẩu ≥ 6 ký tự, ngày `YYYY-MM-DD` 2006...).
+ * (SĐT VN 2004, mật khẩu 8–72 ký tự, ngày `YYYY-MM-DD` 2006...).
  */
 export const rules = {
   /** Chuỗi bắt buộc, đã trim. */
@@ -26,9 +26,13 @@ export const rules = {
       .min(1, 'Vui lòng nhập số điện thoại')
       .refine(isValidPhone, 'Số điện thoại không hợp lệ (10 số, đầu 03/05/07/08/09)'),
 
-  /** Mật khẩu tối thiểu 6 ký tự. */
+  /** Mật khẩu từ 8 đến 72 ký tự (khớp @Size(min = 8, max = 72) của Backend). */
   password: (label = 'mật khẩu') =>
-    z.string().min(1, `Vui lòng nhập ${label}`).min(6, 'Mật khẩu tối thiểu 6 ký tự'),
+    z
+      .string()
+      .min(1, `Vui lòng nhập ${label}`)
+      .min(8, 'Mật khẩu tối thiểu 8 ký tự')
+      .max(72, 'Mật khẩu tối đa 72 ký tự'),
 
   /** Mã OTP gồm `length` chữ số. */
   otp: (length = 6) => z.string().regex(new RegExp(`^\\d{${length}}$`), `Mã OTP gồm ${length} chữ số`),

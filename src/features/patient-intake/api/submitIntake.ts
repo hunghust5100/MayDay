@@ -1,8 +1,10 @@
+import { ApiError } from '@/core/api';
 import { canEditClinicalRecord, session } from '@/core/auth';
 import { templatesApi } from '@/features/dynamic-form';
 import { mediaApi } from '@/features/media';
 import { recordsApi } from '@/features/medical-records';
 import type { PickedImage } from '@/shared/form';
+import type { AnswerInput } from '@/shared/types/clinical-form';
 
 import {
   ACUTE_TEMPLATE_CODE,
@@ -15,6 +17,98 @@ import {
 } from '../rules/chronicTemplateAnswers';
 import { allergyContext, allergyHistory, asOptionalBoolean, chronicHistory, familyHistory, positiveDetail, triState } from '../rules/riskRules';
 import type { PatientIntakeDraft } from '../types';
+
+export type IntakeSubmitResult = {
+  recordId: number;
+  updatedExisting: boolean;
+  missing: string[];
+};
+
+export class IntakeRecordConflictError extends Error {
+  readonly existingRecordId?: number;
+  readonly existingStatus?: string;
+
+  constructor(message: string, options?: { existingRecordId?: number; existingStatus?: string }) {
+    super(message);
+    this.name = 'IntakeRecordConflictError';
+    this.existingRecordId = options?.existingRecordId;
+    this.existingStatus = options?.existingStatus;
+  }
+}
+
+async function savePatientTemplateIntake({
+  patientId,
+  recordType,
+  templateCode,
+  buildAnswers,
+  missing,
+}: {
+  patientId: number;
+  recordType: 'CAP' | 'MAN';
+  templateCode: string;
+  buildAnswers: (template: Awaited<ReturnType<typeof templatesApi.getDetail>>) => AnswerInput[];
+  missing: Set<string>;
+}): Promise<{ recordId: number; updatedExisting: boolean; templateLoaded: boolean }> {
+  let templateLoaded = false;
+  let answers: AnswerInput[] = [];
+
+  // Tách riêng bước tải template khỏi recordsApi.create để lỗi nghiệp vụ (VD 1005) không bao giờ gọi create rỗng lần 2.
+  try {
+    const template = await templatesApi.getDetail(templateCode);
+    answers = buildAnswers(template);
+    templateLoaded = true;
+  } catch {
+    missing.add(`mẫu tự khai ${templateCode}`);
+  }
+
+  try {
+    const created = await recordsApi.create({
+      patient_id: patientId,
+      loai_benh_an: recordType,
+      ...(templateLoaded ? { template_id: templateCode } : {}),
+      answers,
+    });
+    return { recordId: created.medical_record_id, updatedExisting: false, templateLoaded };
+  } catch (error) {
+    if (!(error instanceof ApiError && error.code === '1005')) {
+      throw error;
+    }
+
+    // Xử lý xung đột 1005: bệnh nhân đã có hồ sơ đang hoạt động trên hệ thống.
+    const history = await recordsApi.history(patientId, 1, 20).catch(() => ({ items: [], total: 0 }));
+    const editableExisting = history.items.find(
+      (item) =>
+        (item.status === 'pending' || item.status === 'draft') &&
+        item.record_type === recordType &&
+        (!templateLoaded || !item.template_id || item.template_id === templateCode),
+    );
+
+    if (editableExisting) {
+      if (answers.length > 0) {
+        await recordsApi.saveAnswers(editableExisting.medical_record_id, answers);
+      }
+      return {
+        recordId: editableExisting.medical_record_id,
+        updatedExisting: true,
+        templateLoaded,
+      };
+    }
+
+    const activeOther = history.items.find(
+      (item) =>
+        item.status === 'in_progress' || item.status === 'pending' || item.status === 'draft',
+    );
+    throw new IntakeRecordConflictError(
+      activeOther?.status === 'in_progress'
+        ? 'Bạn đang có một hồ sơ bệnh án được bác sĩ tiếp nhận khám. Hệ thống sẽ đưa bạn về Trang chủ để theo dõi hồ sơ hiện tại.'
+        : 'Bạn đang có một hồ sơ bệnh án chưa hoàn tất trên hệ thống. Hệ thống sẽ đưa bạn về Trang chủ để xem hồ sơ hiện tại.',
+      {
+        existingRecordId: activeOther?.medical_record_id,
+        existingStatus: activeOther?.status,
+      },
+    );
+  }
+}
 
 async function uploadImagesSafe(
   recordId: number,
@@ -67,36 +161,20 @@ function canWriteClinicalSections(): boolean {
 export async function submitAcuteIntake(
   patientId: number,
   draft: PatientIntakeDraft,
-): Promise<{ recordId: number; missing: string[] }> {
+): Promise<IntakeSubmitResult> {
   const missing = new Set<string>();
   const { acute, risk, classify } = draft;
   const allowClinical = canWriteClinicalSections();
 
   // Bệnh nhân tự khai qua FormRecordController với template chuẩn `CAP_TU_KHAI`.
-  let templateLoaded = false;
-  let recordId = 0;
-
   if (!allowClinical) {
-    try {
-      const template = await templatesApi.getDetail(ACUTE_TEMPLATE_CODE);
-      const answers = buildAcuteTemplateAnswers(template, draft);
-      const created = await recordsApi.create({
-        patient_id: patientId,
-        loai_benh_an: 'CAP',
-        template_id: ACUTE_TEMPLATE_CODE,
-        answers,
-      });
-      recordId = created.medical_record_id;
-      templateLoaded = true;
-    } catch {
-      const created = await recordsApi.create({
-        patient_id: patientId,
-        loai_benh_an: 'CAP',
-        answers: [],
-      });
-      recordId = created.medical_record_id;
-      missing.add('mẫu tự khai CAP_TU_KHAI');
-    }
+    const { recordId, updatedExisting, templateLoaded } = await savePatientTemplateIntake({
+      patientId,
+      recordType: 'CAP',
+      templateCode: ACUTE_TEMPLATE_CODE,
+      buildAnswers: (template) => buildAcuteTemplateAnswers(template, draft),
+      missing,
+    });
 
     if (classify.photos.length > 0) {
       await uploadImagesSafe(
@@ -107,7 +185,7 @@ export async function submitAcuteIntake(
         templateLoaded ? 'CAP_A2_ANH' : undefined,
       );
     }
-    return { recordId, missing: [...missing] };
+    return { recordId, updatedExisting, missing: [...missing] };
   }
 
   // Luồng Bác sĩ / Admin: giữ nguyên ghi trực tiếp các bảng lâm sàng chi tiết.
@@ -119,7 +197,7 @@ export async function submitAcuteIntake(
     treated_before_first_visit: acute.treatmentBeforeVisit === 'yes',
   });
 
-  recordId = created.medical_record_id;
+  const recordId = created.medical_record_id;
   const jobs: Promise<unknown>[] = [];
 
   jobs.push(
@@ -167,13 +245,13 @@ export async function submitAcuteIntake(
     await uploadImagesSafe(recordId, classify.photos, 'lesion_intake', missing);
   }
 
-  return { recordId, missing: [...missing] };
+  return { recordId, updatedExisting: false, missing: [...missing] };
 }
 
 export async function submitChronicIntake(
   patientId: number,
   draft: PatientIntakeDraft,
-): Promise<{ recordId: number; missing: string[] }> {
+): Promise<IntakeSubmitResult> {
   const missing = new Set<string>();
   const { chronic, risk, classify } = draft;
   const allowClinical = canWriteClinicalSections();
@@ -182,29 +260,13 @@ export async function submitChronicIntake(
 
   // Bệnh nhân tự khai qua FormRecordController với template chuẩn `MAN_TU_KHAI` (71 câu B.1–B.8 + S.*).
   if (!allowClinical) {
-    let templateLoaded = false;
-    let recordId = 0;
-
-    try {
-      const template = await templatesApi.getDetail(CHRONIC_TEMPLATE_CODE);
-      const answers = buildChronicTemplateAnswers(template, draft);
-      const created = await recordsApi.create({
-        patient_id: patientId,
-        loai_benh_an: 'MAN',
-        template_id: CHRONIC_TEMPLATE_CODE,
-        answers,
-      });
-      recordId = created.medical_record_id;
-      templateLoaded = true;
-    } catch {
-      const created = await recordsApi.create({
-        patient_id: patientId,
-        loai_benh_an: 'MAN',
-        answers: [],
-      });
-      recordId = created.medical_record_id;
-      missing.add('mẫu tự khai MAN_TU_KHAI');
-    }
+    const { recordId, updatedExisting, templateLoaded } = await savePatientTemplateIntake({
+      patientId,
+      recordType: 'MAN',
+      templateCode: CHRONIC_TEMPLATE_CODE,
+      buildAnswers: (template) => buildChronicTemplateAnswers(template, draft),
+      missing,
+    });
 
     const photosToUpload = [
       ...classify.photos,
@@ -231,7 +293,7 @@ export async function submitChronicIntake(
         templateLoaded ? 'MAN_B6_ANH_THUOC' : undefined,
       );
     }
-    return { recordId, missing: [...missing] };
+    return { recordId, updatedExisting, missing: [...missing] };
   }
 
   // Luồng Bác sĩ / Admin: giữ nguyên ghi trực tiếp các bảng lâm sàng chi tiết.
@@ -340,5 +402,5 @@ export async function submitChronicIntake(
     await uploadImagesSafe(recordId, medPhotos, 'medication_pack', missing);
   }
 
-  return { recordId, missing: [...missing] };
+  return { recordId, updatedExisting: false, missing: [...missing] };
 }

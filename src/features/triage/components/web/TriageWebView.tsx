@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   Copy,
   LogIn,
-  MapPin,
   PhoneCall,
   ShieldCheck,
 } from 'lucide-react-native';
@@ -57,7 +56,6 @@ export type TriageWebViewProps = {
   onOpenEmergencyView: () => void;
   onAckSupport: () => void;
   onWebEmergencyCall: () => void;
-  onSendLocationHint: () => void;
   onNavigateHome: () => void;
   onGoToLogin?: () => void;
 };
@@ -115,7 +113,6 @@ export function TriageWebView({
   onOpenEmergencyView,
   onAckSupport,
   onWebEmergencyCall,
-  onSendLocationHint,
   onNavigateHome,
   onGoToLogin,
 }: TriageWebViewProps) {
@@ -284,12 +281,6 @@ export function TriageWebView({
                 ) : null}
 
                 <View className="flex-row flex-wrap gap-3">
-                  <Button
-                    title="Cách báo vị trí cho tổng đài"
-                    variant="outline"
-                    leftIcon={MapPin}
-                    onPress={onSendLocationHint}
-                  />
                   <Button
                     title="Tôi đã có người hỗ trợ"
                     variant="soft"

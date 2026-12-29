@@ -385,7 +385,7 @@ export function Uas7Screen() {
                 {isBackfillYesterday && <Badge label="Điền bù" tone="warning" dot={false} />}
               </View>
               <Text variant="caption" tone="muted">
-                Ngày {formatDate(selectedDateKey)} · Bệnh án #{eligibility.data.medical_record_id}
+                Ngày {formatDate(selectedDateKey)} · Hồ sơ mày đay mạn
               </Text>
             </View>
 

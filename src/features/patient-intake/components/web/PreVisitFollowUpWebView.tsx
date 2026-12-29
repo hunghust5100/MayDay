@@ -231,7 +231,7 @@ export function PreVisitFollowUpWebView({
       ) : eligibleExam ? (
         <Card padding="md" className="border-primary/35 bg-primary-soft/45">
           <Text weight="semibold" tone="primary" className="text-[14.5px]">
-            Áp dụng cho Lần khám #{eligibleExam.visitNumber}
+            Áp dụng cho Lần khám {eligibleExam.visitNumber}
             {eligibleExam.followUpDate
               ? ` · Hẹn tái khám ${formatDate(eligibleExam.followUpDate)}`
               : ''}

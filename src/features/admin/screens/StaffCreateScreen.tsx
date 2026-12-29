@@ -88,6 +88,7 @@ export function StaffCreateScreen() {
               label="Mật khẩu khởi tạo"
               required
               leftIcon={Lock}
+              placeholder="Tối thiểu 8 ký tự"
               value={value}
               onChange={onChange}
               onBlur={onBlur}

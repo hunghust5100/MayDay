@@ -14,7 +14,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useSession } from '@/core/auth';
 import { useEpisodes } from '@/features/lesions';
 import { useMedia } from '@/features/media';
-import { useRecords } from '@/features/medical-records';
+import { getPatientRecordTitle, useRecords } from '@/features/medical-records';
 import { useTriageHistory } from '@/features/triage';
 import { useAas7History, useUas7Eligibility, useUas7History } from '@/features/uas7';
 import { shadowStyle } from '@/shared/theme';
@@ -226,11 +226,11 @@ export function PatientTrackingWebView({
         title: 'Dặn dò bác sĩ & Tái khám',
         description: 'Xem lời dặn chăm sóc, thuốc cần ngưng trước hẹn và lịch tái khám sắp tới.',
         summary: latestRecord
-          ? `Bệnh án gần nhất #${latestRecord.medical_record_id}`
+          ? getPatientRecordTitle(latestRecord)
           : 'Chưa có hồ sơ bệnh án để hiển thị lịch hẹn.',
         icon: CalendarClock,
         tone: 'indigo',
-        statusLabel: latestRecord ? `BA #${latestRecord.medical_record_id}` : 'Chưa có BA',
+        statusLabel: latestRecord ? 'Đang theo dõi' : 'Chưa có hồ sơ',
         statusTone: latestRecord ? 'primary' : 'neutral',
         ctaLabel: 'Xem dặn dò & lịch hẹn',
         onPress: () => onNavigateFollowUp(latestRecord?.medical_record_id),

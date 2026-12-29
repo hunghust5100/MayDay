@@ -59,6 +59,8 @@
     "build:apk:local": "bash scripts/build-apk-local.sh",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
+    "test": "node --test scripts/auth-upload-resilience.test.mjs scripts/doctor-clinical.test.mjs scripts/dynamic-form-resilience.test.mjs scripts/intake-risk.test.mjs scripts/patient-to-doctor-flow.test.mjs",
+    "test:e2e:live": "node scripts/e2e-patient-doctor-live.cjs",
     "smoke:api": "node scripts/smoke-live-api.cjs"
   },
   "overrides": {

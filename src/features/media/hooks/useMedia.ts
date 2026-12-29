@@ -1,6 +1,8 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import type { UploadFile } from '@/core/api';
-import type { ImageSelections } from '@/shared/types/clinical-form';
+import type { ClinicalTemplate, ImageSelections } from '@/shared/types/clinical-form';
+import { filterImageCapableAnswers } from '@/shared/utils/clinical-form';
 import { mediaApi } from '../api/media-api';
 import type { UploadContext } from '../types';
 
@@ -29,24 +31,35 @@ export function useDeleteMedia() {
   });
 }
 
-export function useRecordImages(answers: { id: number; question_id: string }[]) {
+export function useRecordImages(
+  answers: { id: number; question_id: string }[],
+  template?: ClinicalTemplate | null,
+) {
+  const targetAnswers = useMemo(
+    () => filterImageCapableAnswers(answers, template),
+    [answers, template],
+  );
   const queries = useQueries({
-    queries: answers.map((answer) => ({
+    queries: targetAnswers.map((answer) => ({
       queryKey: ['media', 'answer', answer.id],
       queryFn: ({ signal }: { signal: AbortSignal }) => mediaApi.answerImages(answer.id, signal),
       enabled: answer.id > 0,
+      staleTime: 60_000,
+      retry: 1,
     })),
   });
   const images: ImageSelections = {};
-  answers.forEach((answer, index) => {
+  targetAnswers.forEach((answer, index) => {
     const items = queries[index]?.data;
     if (items?.length) {
-      images[answer.question_id] = items.map((item) => ({
-        attachment_id: item.attachment.attachment_id,
-        file_url: item.attachment.file_url,
-        file_name: item.attachment.file_name,
-        option_value: item.option_value ?? undefined,
-      }));
+      images[answer.question_id] = items
+        .filter((item) => Boolean(item?.attachment))
+        .map((item) => ({
+          attachment_id: item.attachment.attachment_id,
+          file_url: item.attachment.file_url,
+          file_name: item.attachment.file_name,
+          option_value: item.option_value ?? undefined,
+        }));
     }
   });
   return { images, loading: queries.some((query) => query.isLoading) };

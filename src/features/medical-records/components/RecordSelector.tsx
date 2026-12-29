@@ -10,6 +10,7 @@ import { formatDateTime } from '@/shared/utils';
 
 import { useRecordDetail, useRecords } from '../hooks/useRecords';
 import type { MedicalRecord } from '../types';
+import { getPatientRecordDescription, getPatientRecordTitle } from '../utils/patient-labels';
 
 export type RecordSelectorProps = {
   value: number | null;
@@ -70,12 +71,20 @@ export function RecordSelector({
 
   const options = useMemo<SelectOption<number>[]>(
     () =>
-      records.map((r: MedicalRecord) => ({
-        value: r.medical_record_id,
-        label: `Bệnh án #${r.medical_record_id} · ${getRecordStatusMeta(r.status).label}`,
-        description: `${r.patient_name ?? `BN #${r.patient_id}`}${r.created_at ? ` · ${formatDateTime(r.created_at)}` : r.record_type ? ` · ${r.record_type === 'CAP' ? 'Cấp tính' : 'Mạn tính'}` : ''}`,
-      })),
-    [records],
+      records.map((r: MedicalRecord) =>
+        patientId !== undefined
+          ? {
+              value: r.medical_record_id,
+              label: `${getPatientRecordTitle(r)} · ${getRecordStatusMeta(r.status).label}`,
+              description: getPatientRecordDescription(r),
+            }
+          : {
+              value: r.medical_record_id,
+              label: `Bệnh án #${r.medical_record_id} · ${getRecordStatusMeta(r.status).label}`,
+              description: `${r.patient_name ?? `BN #${r.patient_id}`}${r.created_at ? ` · ${formatDateTime(r.created_at)}` : r.record_type ? ` · ${r.record_type === 'CAP' ? 'Cấp tính' : 'Mạn tính'}` : ''}`,
+            },
+      ),
+    [records, patientId],
   );
 
   if (query.isLoading && value === null) {

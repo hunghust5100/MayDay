@@ -51,7 +51,8 @@ import {
   Text,
   toast,
 } from '@/shared/ui';
-import { canFill, serializeAnswers } from '@/shared/utils/clinical-form';
+import { canFill, parseRecordAnswersToFormValues, serializeAnswers } from '@/shared/utils/clinical-form';
+import type { ImageSelections } from '@/shared/types/clinical-form';
 import { formatDate, formatDateTime, formatPhone, removeDiacritics, toApiDate } from '@/shared/utils';
 
 import { saveRecordImages, visibleRecordImages } from '../api/record-media';
@@ -60,20 +61,7 @@ import { PatientRecordDetailWebFallback, PatientRecordDetailWebView } from '../c
 import { useRecord, useRecordMutations } from '../hooks/useRecords';
 import { recordUpdateSchema } from '../schemas';
 import type { MedicalRecord, RecordAnswer, RecordSummary } from '../types';
-
-function toValues(answers: RecordAnswer[], template: ClinicalTemplate): FormValues {
-  const values: FormValues = {};
-  const allQuestions = template.sections.flatMap((s) => s.questions);
-  for (const answer of answers) {
-    const q = allQuestions.find((item) => item.question_id === answer.question_id);
-    if (!q) continue;
-    const raw = answer.answer_value ?? answer.answer_text ?? null;
-    values[answer.question_id] = (
-      typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? null : raw
-    ) as FormValues[string];
-  }
-  return values;
-}
+import { getPatientRecordTitle } from '../utils/patient-labels';
 
 function ActionLink({
   icon: LinkIcon,
@@ -256,13 +244,18 @@ function DetailBody({
   const mutations = useRecordMutations(record.medical_record_id);
 
   const initialValues = useMemo(
-    () => (template ? toValues(answers, template) : {}),
+    () => (template ? parseRecordAnswersToFormValues(answers, template) : {}),
     [answers, template],
   );
-  const linkedImages = useRecordImages(answers);
-  const [values, setValues] = useState<FormValues>(initialValues);
+  const linkedImages = useRecordImages(answers, template);
+  const [valueEdits, setValueEdits] = useState<FormValues | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [images, setImages] = useState(linkedImages.images);
+  const [imageEdits, setImageEdits] = useState<ImageSelections | null>(null);
+  const values = valueEdits ?? initialValues;
+  const images = imageEdits ?? linkedImages.images;
+  const setValues = (next: FormValues) => setValueEdits(next);
+  const handleChangeImage = (questionId: string, next: ImageSelections[string]) =>
+    setImageEdits((prev) => ({ ...(prev ?? linkedImages.images), [questionId]: next }));
   const [insuranceOutcome, setInsuranceOutcome] = useState(record.insurance_treatment_outcome ?? '');
   const [confirm, setConfirm] = useState<'completed' | 'cancelled' | 'delete' | null>(null);
   const [templateSearch, setTemplateSearch] = useState('');
@@ -347,7 +340,8 @@ function DetailBody({
   };
 
   const editable = template
-    ? (patient || doctor) && template.sections.some((s) => canFill(s.filled_by, actor)) &&
+    ? (patient || doctor) &&
+      (template.sections ?? []).some((s) => canFill(s.filled_by, actor)) &&
       record.status !== 'completed' &&
       record.status !== 'cancelled'
     : false;
@@ -362,10 +356,10 @@ function DetailBody({
     if (!template) return undefined;
     const key = removeDiacritics(templateSearch.trim());
     if (!key) return template;
-    const sections = template.sections
+    const sections = (template.sections ?? [])
       .map((sec) => {
         if (removeDiacritics(sec.title).includes(key)) return sec;
-        const matchedQuestions = sec.questions.filter((q) =>
+        const matchedQuestions = (sec.questions ?? []).filter((q) =>
           removeDiacritics(`${q.question_text} ${q.question_id}`).includes(key),
         );
         return matchedQuestions.length > 0 ? { ...sec, questions: matchedQuestions } : null;
@@ -383,6 +377,8 @@ function DetailBody({
     const payload = serializeAnswers(template, values, actor, desired);
     await mutations.saveAnswers.mutateAsync(payload);
     await saveRecordImages(record.medical_record_id, template, values, desired, actor, linkedImages.images);
+    setValueEdits(null);
+    setImageEdits(null);
     return true;
   };
 
@@ -503,9 +499,7 @@ function DetailBody({
         errors={errors}
         linkedImagesLoading={linkedImages.loading}
         images={images}
-        onChangeImage={(questionId, next) =>
-          setImages((prev) => ({ ...prev, [questionId]: next }))
-        }
+        onChangeImage={handleChangeImage}
         saveAnswersPending={mutations.saveAnswers.isPending}
         onSaveAnswers={() => {
           void (async () => {
@@ -627,9 +621,7 @@ function DetailBody({
         errors={errors}
         linkedImagesLoading={linkedImages.loading}
         images={images}
-        onChangeImage={(questionId, next) =>
-          setImages((prev) => ({ ...prev, [questionId]: next }))
-        }
+        onChangeImage={handleChangeImage}
         saveAnswersPending={mutations.saveAnswers.isPending}
         onSaveAnswers={() => {
           void (async () => {
@@ -686,7 +678,7 @@ function DetailBody({
     <Screen
       header={
         <AppHeader
-          title={`Bệnh án #${record.medical_record_id}`}
+          title={patient ? getPatientRecordTitle(record) : `Bệnh án #${record.medical_record_id}`}
           onBack={() =>
             guardAction(() =>
               router.canGoBack()
@@ -717,7 +709,9 @@ function DetailBody({
             ) : null}
           </View>
           <Text variant="h3">
-            {patientDetail?.full_name ?? summary?.patient_name ?? `Bệnh nhân #${record.patient_id}`}
+            {patient
+              ? (record.patient_name ?? user?.full_name ?? 'Hồ sơ của bạn')
+              : (patientDetail?.full_name ?? summary?.patient_name ?? `Bệnh nhân #${record.patient_id}`)}
           </Text>
           {record.initial_clinic_diagnosis && (
             <InfoRow label="Chẩn đoán ban đầu" value={record.initial_clinic_diagnosis} layout="stacked" />
@@ -826,10 +820,8 @@ function DetailBody({
                         <QuestionImageField
                           question={question}
                           answer={values[question.question_id]}
-                          images={images[question.question_id]}
-                          onChange={(next) =>
-                            setImages((prev) => ({ ...prev, [question.question_id]: next }))
-                          }
+                          images={images[question.question_id] ?? []}
+                          onChange={(next) => handleChangeImage(question.question_id, next)}
                           editable={editable && canEdit}
                           context={{
                             medical_record_id: record.medical_record_id,
@@ -1240,18 +1232,19 @@ function RecordDetail({ id }: { id: number }) {
     (needsTemplate && (answers.isLoading || template.isLoading));
 
   if (!detail.data || (needsTemplate && (!answers.data || !template.data))) {
+    const loadErrorMessage = detail.error
+      ? getErrorMessage(detail.error)
+      : answers.error
+        ? getErrorMessage(answers.error)
+        : template.error
+          ? getErrorMessage(template.error)
+          : 'Không tải được chi tiết bệnh án.';
     if (isDesktopWeb && !isPatient) {
       return (
         <AdminRecordDetailWebFallback
           title={`Bệnh án #${id}`}
           isLoading={loading}
-          errorMessage={
-            detail.error
-              ? getErrorMessage(detail.error)
-              : template.error
-                ? getErrorMessage(template.error)
-                : 'Không tải được chi tiết bệnh án.'
-          }
+          errorMessage={loadErrorMessage}
           onRetry={() => {
             void detail.refetch();
             if (needsTemplate) {
@@ -1268,15 +1261,9 @@ function RecordDetail({ id }: { id: number }) {
     if (isDesktopWeb && isPatient) {
       return (
         <PatientRecordDetailWebFallback
-          title={`Bệnh án #${id}`}
+          title="Chi tiết bệnh án"
           isLoading={loading}
-          errorMessage={
-            detail.error
-              ? getErrorMessage(detail.error)
-              : template.error
-                ? getErrorMessage(template.error)
-                : 'Không tải được chi tiết bệnh án.'
-          }
+          errorMessage={loadErrorMessage}
           onRetry={() => {
             void detail.refetch();
             if (needsTemplate) {
@@ -1303,13 +1290,7 @@ function RecordDetail({ id }: { id: number }) {
           <Spinner />
         ) : (
           <ErrorState
-            description={
-              detail.error
-                ? getErrorMessage(detail.error)
-                : template.error
-                  ? getErrorMessage(template.error)
-                  : 'Không tải được chi tiết bệnh án.'
-            }
+            description={loadErrorMessage}
             onRetry={() => {
               void detail.refetch();
               if (needsTemplate) {

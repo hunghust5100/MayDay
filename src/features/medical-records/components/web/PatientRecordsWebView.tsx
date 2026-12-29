@@ -21,6 +21,7 @@ import { formatDateTime, removeDiacritics } from '@/shared/utils';
 
 import { useRecords } from '../../hooks/useRecords';
 import type { MedicalRecord, RecordType } from '../../types';
+import { getPatientRecordTitle } from '../../utils/patient-labels';
 
 export type PatientRecordsWebViewProps = {
   patientId: number;
@@ -64,12 +65,10 @@ export function PatientRecordsWebView({
       if (!key) return true;
       return removeDiacritics(
         [
-          `#${item.medical_record_id}`,
-          String(item.medical_record_id),
+          getPatientRecordTitle(item),
           item.initial_clinic_diagnosis,
           item.referral_diagnosis,
           item.assigned_doctor_name,
-          item.template_id,
         ]
           .filter(Boolean)
           .join(' '),
@@ -96,16 +95,17 @@ export function PatientRecordsWebView({
   const columns = useMemo<readonly WebTableColumn<MedicalRecord>[]>(
     () => [
       {
-        key: 'id',
-        header: 'Mã bệnh án',
-        width: 115,
-        render: (item) => (
-          <View className="self-start rounded-md bg-surface-2 px-2.5 py-1">
-            <Text className="font-sans-bold text-[15px] text-primary-strong">
-              #{item.medical_record_id}
-            </Text>
-          </View>
-        ),
+        key: 'type',
+        header: 'Loại bệnh án',
+        width: 184,
+        render: (item) =>
+          item.record_type === 'CAP' ? (
+            <WebStatusPill label="Mày đay cấp" tone="warning" size="md" />
+          ) : item.record_type === 'MAN' ? (
+            <WebStatusPill label="Mày đay mạn" tone="info" size="md" />
+          ) : (
+            <WebStatusPill label="Hồ sơ bệnh án" tone="neutral" size="md" />
+          ),
       },
       {
         key: 'created_at',
@@ -116,19 +116,6 @@ export function PatientRecordsWebView({
             {item.created_at ? formatDateTime(item.created_at) : '—'}
           </Text>
         ),
-      },
-      {
-        key: 'type',
-        header: 'Loại bệnh án',
-        width: 164,
-        render: (item) =>
-          item.record_type === 'CAP' ? (
-            <WebStatusPill label="Mày đay cấp" tone="warning" size="md" />
-          ) : item.record_type === 'MAN' ? (
-            <WebStatusPill label="Mày đay mạn" tone="info" size="md" />
-          ) : (
-            <WebStatusPill label="Chưa phân loại" tone="neutral" size="md" />
-          ),
       },
       {
         key: 'diagnosis',
@@ -219,7 +206,7 @@ export function PatientRecordsWebView({
           <WebFilterBar
             searchValue={search}
             onSearchChange={setSearch}
-            searchPlaceholder="Tìm theo mã bệnh án, chẩn đoán, tên bác sĩ…"
+            searchPlaceholder="Tìm theo loại bệnh án, chẩn đoán, tên bác sĩ…"
             showReset={hasFilters}
             onReset={resetFilters}
           >

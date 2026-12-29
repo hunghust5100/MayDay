@@ -25,13 +25,14 @@ export function ClinicalForm({
   searchQuery?: string;
   renderAttachments?: (question: FormQuestion, editable: boolean) => ReactNode;
 }) {
-  const allQuestions = template.sections.flatMap((s) => s.questions);
+  const safeSections = Array.isArray(template?.sections) ? template.sections : [];
+  const allQuestions = safeSections.flatMap((s) => (Array.isArray(s.questions) ? s.questions : []));
   const queryKey = removeDiacritics((searchQuery ?? '').trim());
 
-  const renderedSections = ordered(template.sections)
+  const renderedSections = ordered(safeSections)
     .map((section) => {
-      const visible = ordered(section.questions).filter((q) =>
-        questionVisible(q, values, allQuestions),
+      const visible = ordered(Array.isArray(section.questions) ? section.questions : []).filter(
+        (q) => questionVisible(q, values, allQuestions),
       );
       if (!queryKey) return { section, questions: visible };
       const sectionMatches = removeDiacritics(section.title).includes(queryKey);

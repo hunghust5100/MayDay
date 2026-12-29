@@ -16,11 +16,29 @@ import { useExamDetail } from '../hooks/useExams';
 
 type Draft = Record<string, Values>;
 
+async function readDraft(key: string): Promise<Draft> {
+  if (Platform.OS === 'web') {
+    try {
+      const raw = sessionStorage.getItem(key);
+      if (!raw) return {};
+      const parsed: unknown = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Draft) : {};
+    } catch {
+      return {};
+    }
+  }
+  return (await secureStorage.getJSON<Draft>(key)) ?? {};
+}
+
 async function writeDraft(key: string, draft: Draft) {
   const empty = !Object.keys(draft).length;
   if (Platform.OS === 'web') {
-    if (empty) sessionStorage.removeItem(key);
-    else sessionStorage.setItem(key, JSON.stringify(draft));
+    try {
+      if (empty) sessionStorage.removeItem(key);
+      else sessionStorage.setItem(key, JSON.stringify(draft));
+    } catch {
+      // Bỏ qua khi trình duyệt chặn sessionStorage (chế độ ẩn danh / đầy bộ nhớ).
+    }
   } else if (empty) await secureStorage.remove(key);
   else await secureStorage.setJSON(key, draft);
 }
@@ -38,10 +56,7 @@ export function ConsultationScreen() {
     queryKey: ['visit-draft', key],
     gcTime: 0,
     staleTime: Infinity,
-    queryFn: async () =>
-      Platform.OS === 'web'
-        ? JSON.parse(sessionStorage.getItem(key) ?? '{}')
-        : ((await secureStorage.getJSON<Draft>(key)) ?? {}),
+    queryFn: () => readDraft(key),
   });
 
   if (!user || !exam.data || !record.data || !draft.data) {

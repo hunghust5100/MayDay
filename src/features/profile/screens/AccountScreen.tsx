@@ -1,5 +1,5 @@
 import Constants from 'expo-constants';
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
   Building2,
@@ -46,6 +46,7 @@ function SectionHeading({ icon, title }: { icon: LucideIcon; title: string }) {
 /** Tab "Tài khoản" — dùng chung cho bệnh nhân, nhân viên y tế và admin. */
 export function AccountScreen() {
   const { isDesktopWeb } = useLayoutMode();
+  const isFocused = useIsFocused();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const auth = useSession();
@@ -139,7 +140,7 @@ export function AccountScreen() {
 
   return (
     <Screen padded={false} safeTop={false}>
-      <StatusBar style="light" />
+      {isFocused ? <StatusBar style="light" /> : null}
       <View className="relative overflow-hidden" style={{ minHeight: 164 + insets.top }}>
         <View pointerEvents="none" className="absolute inset-0">
           <Svg width="100%" height="100%" viewBox="0 0 400 220" preserveAspectRatio="none">

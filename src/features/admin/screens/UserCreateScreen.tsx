@@ -119,7 +119,7 @@ export function UserCreateScreen() {
         <FormField
           control={control}
           name="password"
-          render={(field) => <PasswordField label="Mật khẩu khởi tạo" required leftIcon={Lock} placeholder="Tối thiểu 6 ký tự" {...field} />}
+          render={(field) => <PasswordField label="Mật khẩu khởi tạo" required leftIcon={Lock} placeholder="Tối thiểu 8 ký tự" {...field} />}
         />
         <FormField
           control={control}

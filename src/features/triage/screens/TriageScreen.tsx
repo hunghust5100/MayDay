@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
-  MapPin,
   PhoneCall,
   ShieldAlert,
   ShieldCheck,
@@ -175,11 +174,6 @@ export function TriageScreen() {
           setSupportAckOpen(true);
         }}
         onWebEmergencyCall={triggerPhoneDialer}
-        onSendLocationHint={() =>
-          toast.info(
-            `Vui lòng bật GPS trên điện thoại và đọc rõ địa chỉ hiện tại cho tổng đài ${emergencyPhone}.`,
-          )
-        }
         onNavigateHome={() => router.navigate('/patient')}
         onGoToLogin={() => router.replace('/login')}
       />
@@ -227,21 +221,6 @@ export function TriageScreen() {
                   • Nếu có bút Adrenalin, tiêm mặt ngoài giữa đùi.
                 </Text>
               </View>
-
-              <Pressable
-                accessibilityRole="button"
-                onPress={() =>
-                  toast.info(
-                    `Bật GPS trên máy và đọc rõ địa chỉ hiện tại cho tổng đài ${emergencyPhone}.`,
-                  )
-                }
-                className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-btn border border-white/40 bg-white/10 px-4 py-3 active:opacity-80"
-              >
-                <Icon as={MapPin} size={18} color="on-primary" />
-                <Text weight="semibold" tone="inverse" className="text-[15px]">
-                  Gửi vị trí cho tổng đài
-                </Text>
-              </Pressable>
 
               <Pressable
                 accessibilityRole="button"

@@ -47,6 +47,7 @@ import {
 import { cn, formatDate, formatDateTime, parseApiDate, startOfDay, toApiDate } from '@/shared/utils';
 
 import type { MedicalRecord, RecordSummary } from '../../types';
+import { getPatientRecordTitle } from '../../utils/patient-labels';
 
 type DetailTab = 'overview' | 'advice' | 'photos';
 
@@ -282,6 +283,19 @@ export function PatientRecordDetailWebView({
     },
   ];
 
+  const recordTitle = getPatientRecordTitle(record);
+  const displayPatientName =
+    record.patient_name ||
+    (summary?.patient_name && !summary.patient_name.startsWith('Bệnh nhân #')
+      ? summary.patient_name
+      : '');
+  const recordSubtitle = [
+    displayPatientName || null,
+    record.created_at ? `Ngày tạo ${formatDateTime(record.created_at)}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
   return (
     <View className="flex-1 bg-bg">
       <ScrollView
@@ -295,12 +309,10 @@ export function PatientRecordDetailWebView({
             breadcrumbs={[
               { label: 'Trang chủ', onPress: onNavigateHome },
               { label: 'Hồ sơ bệnh án', onPress: onNavigateRecords },
-              { label: `Bệnh án #${record.medical_record_id}` },
+              { label: recordTitle },
             ]}
-            title={`Bệnh án #${record.medical_record_id}`}
-            subtitle={`${summary?.patient_name ?? `Bệnh nhân #${record.patient_id}`}${
-              record.created_at ? ` · Ngày tạo ${formatDateTime(record.created_at)}` : ''
-            }`}
+            title={recordTitle}
+            subtitle={recordSubtitle || undefined}
             badge={
               <View className="flex-row items-center gap-2">
                 <WebRecordStatusPill status={record.status} size="md" />
@@ -472,7 +484,7 @@ export function PatientRecordDetailWebView({
                                 <QuestionImageField
                                   question={question}
                                   answer={values[question.question_id]}
-                                  images={images[question.question_id]}
+                                  images={images[question.question_id] ?? []}
                                   onChange={(next) => onChangeImage(question.question_id, next)}
                                   editable={editable && canEdit}
                                   context={{

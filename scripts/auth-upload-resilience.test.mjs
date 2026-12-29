@@ -427,4 +427,27 @@ const mockUser = {
   assert.equal(okResp.headers.get('content-type'), 'image/jpeg');
 }
 
-console.log('ALL 9 auth/token/upload/media-proxy resilience checks PASSED!');
+// 10. Password schema (8–72 chars) & friendly BE `too_long` password error translation
+{
+  const { rules } = cjsRequire('../src/shared/form/schemas.ts');
+  const { extractFieldErrors } = cjsRequire('../src/core/api/client.ts');
+  const pw = rules.password();
+  assert.equal(pw.safeParse('123456').success, false, '6-char password must fail');
+  assert.equal(pw.safeParse('1234567').success, false, '7-char password must fail');
+  assert.equal(pw.safeParse('12345678').success, true, '8-char password must pass');
+  assert.equal(pw.safeParse('x'.repeat(72)).success, true, '72-char password must pass');
+  assert.equal(pw.safeParse('x'.repeat(73)).success, false, '73-char password must fail');
+
+  const fieldErrors = extractFieldErrors({
+    errors: [
+      { field: 'password', reason: 'too_long' },
+      { field: 'new_password', reason: 'too_short' },
+      { field: 'full_name', reason: 'too_long' },
+    ],
+  });
+  assert.equal(fieldErrors?.password, 'Mật khẩu phải từ 8 đến 72 ký tự.');
+  assert.equal(fieldErrors?.new_password, 'Mật khẩu phải từ 8 đến 72 ký tự.');
+  assert.equal(fieldErrors?.full_name, 'Giá trị quá dài.');
+}
+
+console.log('ALL 10 auth/token/upload/media-proxy/password resilience checks PASSED!');

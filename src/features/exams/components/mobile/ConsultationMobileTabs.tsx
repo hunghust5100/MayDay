@@ -17,8 +17,8 @@ import { Pressable, TextInput, View } from 'react-native';
 
 import { getErrorMessage } from '@/core/api';
 import { canUploadMedia, useSession } from '@/core/auth';
-import { ClinicalForm, useTemplate, type ClinicalTemplate, type FormValues } from '@/features/dynamic-form';
-import { useRecord, type MedicalRecord, type RecordAnswer } from '@/features/medical-records';
+import { ClinicalForm, useTemplate, type ClinicalTemplate } from '@/features/dynamic-form';
+import { useRecord, type MedicalRecord } from '@/features/medical-records';
 import { MediaUploadPanel, QuestionImageField, useMedia, useRecordImages } from '@/features/media';
 import type { Patient } from '@/features/patients';
 import { occupationLabel } from '@/features/profile';
@@ -40,25 +40,12 @@ import {
   Text,
 } from '@/shared/ui';
 import { formatDate, formatPhone, parseApiDate, removeDiacritics, startOfDay, toApiDate } from '@/shared/utils';
+import { parseRecordAnswersToFormValues } from '@/shared/utils/clinical-form';
 
 import type { ExamItem } from '../../types';
 import { PreVisitReportCard } from '../PreVisitReportCard';
 import { ClinicalRadioChips, CollapsibleSectionCard } from '../web/ClinicalWebPrimitives';
 import { CreateExamSheet } from './ExamSheets';
-
-function toFormValues(answers: RecordAnswer[], template: ClinicalTemplate): FormValues {
-  const values: FormValues = {};
-  const allQuestions = template.sections.flatMap((s) => s.questions);
-  for (const answer of answers) {
-    const q = allQuestions.find((item) => item.question_id === answer.question_id);
-    if (!q) continue;
-    const raw = answer.answer_value ?? answer.answer_text ?? null;
-    values[answer.question_id] = (
-      typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? null : raw
-    ) as FormValues[string];
-  }
-  return values;
-}
 
 const INSURANCE_OUTCOME_OPTIONS = [
   { value: 'Khoi benh', label: 'Khỏi bệnh' },
@@ -127,10 +114,10 @@ export function ConsultationMobileAdminTab({
   const { answers } = useRecord(record.medical_record_id);
   const templateQuery = useTemplate(record.template_id ?? undefined);
   const answerRows = useMemo(() => answers.data ?? [], [answers.data]);
-  const linkedImages = useRecordImages(answerRows);
+  const linkedImages = useRecordImages(answerRows, templateQuery.data);
 
   const selfValues = useMemo(
-    () => (templateQuery.data ? toFormValues(answerRows, templateQuery.data) : {}),
+    () => (templateQuery.data ? parseRecordAnswersToFormValues(answerRows, templateQuery.data) : {}),
     [answerRows, templateQuery.data],
   );
 
@@ -138,10 +125,10 @@ export function ConsultationMobileAdminTab({
     if (!templateQuery.data) return undefined;
     const key = removeDiacritics(selfSearch.trim());
     if (!key) return templateQuery.data;
-    const matchedSections = templateQuery.data.sections
+    const matchedSections = (templateQuery.data.sections ?? [])
       .map((sec) => {
         if (removeDiacritics(sec.title).includes(key)) return sec;
-        const qs = sec.questions.filter((q) =>
+        const qs = (sec.questions ?? []).filter((q) =>
           removeDiacritics(`${q.question_text} ${q.question_id}`).includes(key),
         );
         return qs.length > 0 ? { ...sec, questions: qs } : null;
@@ -403,7 +390,7 @@ export function ConsultationMobileAdminTab({
                         <QuestionImageField
                           question={question}
                           answer={selfValues[question.question_id]}
-                          images={linkedImages.images[question.question_id]}
+                          images={linkedImages.images[question.question_id] ?? []}
                           onChange={() => {}}
                           editable={false}
                           context={{
