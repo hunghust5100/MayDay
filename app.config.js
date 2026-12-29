@@ -38,6 +38,14 @@ module.exports = ({ config }) => {
     ios: {
       ...config.ios,
       bundleIdentifier: process.env.MAYDAY_IOS_BUNDLE_ID || 'vn.drmayday.app',
+      infoPlist: {
+        ...config.ios?.infoPlist,
+        ITSAppUsesNonExemptEncryption: false,
+        // Cho phép gọi API & tải ảnh MinIO qua HTTP trong giai đoạn demo (đồng bộ usesCleartextTraffic trên Android).
+        NSAppTransportSecurity: {
+          NSAllowsArbitraryLoads: true,
+        },
+      },
       ...(ios && {
         ...(iosFile && { googleServicesFile: iosFile }),
         entitlements: {
